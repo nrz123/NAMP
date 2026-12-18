@@ -1,0 +1,15 @@
+__pycache__/
+*.egg-info/
+.ruff_cache/
+build/
+dist/
+runs/
+.venv/
+*.py[cod]
+*.json.lock
+.pytest_cache/
+.env
+.env.*
+!.env.example
+replay130/
+replay131/

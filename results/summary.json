@@ -1,0 +1,106 @@
+{
+  "single": {
+    "reset": {
+      "cases": 30,
+      "success": 18,
+      "steps": 337,
+      "calls": 198998,
+      "windows": 89,
+      "visits": 674,
+      "updates": 1290,
+      "mean_score": -0.03530024276266099,
+      "mean_quality": 0.2523656233117934
+    },
+    "control": {
+      "cases": 30,
+      "success": 18,
+      "steps": 332,
+      "calls": 190523,
+      "windows": 87,
+      "visits": 664,
+      "updates": 1264,
+      "mean_score": -0.048538004568718957,
+      "mean_quality": 0.25045135244601385
+    },
+    "reset_only": 1,
+    "control_only": 1
+  },
+  "regular": {
+    "reset": {
+      "cases": 18,
+      "success": 16,
+      "steps": 200,
+      "calls": 148042,
+      "windows": 51,
+      "visits": 400,
+      "updates": 792,
+      "mean_score": 0.2982594137849883,
+      "mean_quality": 0.3106799860105162
+    },
+    "control": {
+      "cases": 18,
+      "success": 15,
+      "steps": 200,
+      "calls": 148735,
+      "windows": 51,
+      "visits": 400,
+      "updates": 784,
+      "mean_score": 0.22331246931010756,
+      "mean_quality": 0.3054137892986301
+    },
+    "reset_only": 1,
+    "control_only": 0
+  },
+  "low": {
+    "reset": {
+      "cases": 12,
+      "success": 4,
+      "steps": 64,
+      "calls": 23272,
+      "windows": 20,
+      "visits": 128,
+      "updates": 224,
+      "mean_score": -0.5762166221558775,
+      "mean_quality": -0.10359866906712603
+    },
+    "control": {
+      "cases": 12,
+      "success": 4,
+      "steps": 64,
+      "calls": 23272,
+      "windows": 20,
+      "visits": 128,
+      "updates": 224,
+      "mean_score": -0.5762166221558775,
+      "mean_quality": -0.10359866906712603
+    },
+    "reset_only": 0,
+    "control_only": 0
+  },
+  "all": {
+    "reset": {
+      "cases": 60,
+      "success": 38,
+      "steps": 601,
+      "calls": 370312,
+      "windows": 160,
+      "visits": 1202,
+      "updates": 2306,
+      "mean_score": -0.0434156216770095,
+      "mean_quality": 0.19866707364562636
+    },
+    "control": {
+      "cases": 60,
+      "success": 37,
+      "steps": 596,
+      "calls": 362530,
+      "windows": 158,
+      "visits": 1192,
+      "updates": 2272,
+      "mean_score": -0.07251858592250272,
+      "mean_quality": 0.19613007919917075
+    },
+    "reset_only": 2,
+    "control_only": 1
+  }
+}

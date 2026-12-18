@@ -1,0 +1,35 @@
+﻿arm,group,case,step,horizon,action,original_unknown,checked,alternatives
+baseline,low,435001,1,2,-0.5,,False,"[0.0, 1.0, 0.5]"
+baseline,low,435100,1,2,-0.5,,False,"[1.0, 0.5, 0.8690133]"
+baseline,low,435101,1,2,0.5,,False,"[0.0, -1.0, -0.5]"
+baseline,low,435102,1,2,-0.5,,False,"[1.0, 0.5, 0.5253922]"
+baseline,low,435201,1,2,-0.5,,False,"[0.0, 1.0, 0.5, 0.3511986]"
+baseline,regular,235105,3,1,-1.0,,False,"[0.0, 1.0, -0.5, 0.5]"
+baseline,single,135006,1,3,-0.5,,False,"[1.0, 0.6641002]"
+baseline,single,135007,1,3,-0.5,,False,[1.0]
+baseline,single,135107,2,5,-0.5,,False,"[0.0, 1.0, 0.5]"
+baseline,single,135108,1,5,0.0,,False,[1.0]
+check,regular,235105,3,1,-1.0,0.0,False,"[0.0, 1.0, -0.5, 0.5]"
+check,single,135006,1,3,-0.5,1.0,True,"[1.0, 0.6641002]"
+check,single,135007,1,3,-0.5,1.0,True,[1.0]
+check,single,135107,2,5,-0.5,0.25,True,"[0.0, 1.0, 0.5]"
+check,single,135108,1,5,0.0,0.0,False,[1.0]
+economy,single,135001,5,1,-0.5,0.0,False,"[0.0, 1.0, 0.5, 0.3347809]"
+economy,single,135006,1,3,-0.5,1.0,True,"[1.0, 0.6641002]"
+economy,single,135007,1,3,-0.5,1.0,True,[1.0]
+economy,single,135100,15,1,1.0,0.0,False,"[0.0, -1.0, -0.5, 0.5]"
+economy,single,135104,12,2,0.5,0.0,False,[1.0]
+economy,single,135107,2,5,-0.5,0.2857142857142857,True,"[0.0, 1.0, 0.5]"
+economy,single,135108,1,5,0.0,0.0,False,[1.0]
+sampling,low,435001,1,2,-0.5,1.0,False,"[0.0, 1.0, 0.5]"
+sampling,low,435100,1,2,-0.5,1.0,False,"[1.0, 0.5, 0.8219473]"
+sampling,low,435101,1,2,0.5,1.0,False,"[0.0, -1.0, -0.5]"
+sampling,low,435102,1,2,-0.5,1.0,False,"[1.0, 0.5, 0.5607302]"
+sampling,low,435201,1,2,-0.5,1.0,False,"[0.0, 1.0, 0.5, 0.3511986]"
+sampling,single,135001,5,1,-0.5,0.0,False,"[0.0, 1.0, 0.5, 0.3347809]"
+sampling,single,135006,1,3,-0.5,1.0,False,"[1.0, 0.6641002]"
+sampling,single,135007,1,3,-0.5,1.0,False,[1.0]
+sampling,single,135100,15,1,1.0,0.0,False,"[0.0, -1.0, -0.5, 0.5]"
+sampling,single,135104,12,2,0.5,0.0,False,[1.0]
+sampling,single,135107,2,5,-0.5,0.2857142857142857,False,"[0.0, 1.0, 0.5]"
+sampling,single,135108,1,5,0.0,0.0,False,[1.0]

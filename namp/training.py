@@ -1,0 +1,186 @@
+"""跨进程持续训练。只持久化 C 与 PUCT 学习状态，环境和本轮价值表独立。"""
+
+import gzip
+import hashlib
+import json
+import os
+from contextlib import contextmanager
+from pathlib import Path
+from tempfile import NamedTemporaryFile
+
+import numpy as np
+
+from .attention import SparseChain, output_heads
+
+
+def _encode(obj):
+    return json.dumps(
+        obj,
+        sort_keys=True,
+        separators=(",", ":"),
+        allow_nan=False,
+        default=lambda x: x.tolist(),
+    ).encode("utf-8")
+
+
+def _digest(obj):
+    return hashlib.sha256(_encode(obj)).hexdigest()
+
+
+def _identity(p):
+    env = p.boundary.env
+    # 模型和任务语义相同即可接续。种子、执行步数、日志路径和采样预算不分库。
+    return json.loads(
+        _encode(
+            dict(
+                env=type(env).__name__,
+                goal=getattr(env, "goal", None),
+                nuisance=getattr(env, "nuisance_step", None),
+                geometry=None,
+                actions=p.actions,
+                dim=p.d,
+                revision=112,
+                window=p.c.c_window,
+                max_exp=p.c.max_exp,
+                exit_horizon=0,
+                use_b=p.c.use_b,
+            )
+        )
+    )
+
+
+def _array(values, shape):
+    x = np.asarray(values, dtype=float)
+    if x.shape != shape or not np.isfinite(x).all():
+        raise ValueError(f"invalid checkpoint array, expected {shape}")
+    return x
+
+
+def _snapshot(p, identity, updates):
+    tree = []
+    for (exp, summary, directions), node in p.tree.items():
+        key = summary.entries
+        tree.append([exp, key, directions, node["n"], node["w"]])
+    state = dict(
+        format=1,
+        identity=identity,
+        branch=p.branch,
+        updates=updates + len(p.C.updates),
+        weights=p.C.params,
+        successful=p.successful_directions,
+        tree=tree,
+    )
+    return state
+
+
+def _restore(p, state, identity):
+    if state["format"] != 1 or state["identity"] != identity:
+        raise ValueError("incompatible training checkpoint")
+    weights = p.C.params
+    if weights.keys() != state["weights"].keys():
+        raise ValueError("incompatible C parameters")
+    for key, param in weights.items():
+        param[:] = _array(state["weights"][key], param.shape)
+    p.successful_directions = [_array(v, (p.d,)) for v in state["successful"]]
+    p.branch = state["branch"]
+    if any(type(n) is not int or n < 0 for n in (p.branch, state["updates"])):
+        raise ValueError("invalid training counter")
+    p.tree.clear()
+    for exp, key, dirs, n, w in state["tree"]:
+        directions = tuple(map(tuple, dirs))
+        size = (len(directions),)
+        node = dict(n=_array(n, size), w=_array(w, size), restored=True)
+        if (node["n"] < 0).any() or (np.abs(node["w"]) > node["n"] + 1e-8).any():
+            raise ValueError("invalid PUCT statistics")
+        summary = SparseChain((p.c.c_window,) * p.d, tuple((tuple(i), v) for i, v in key))
+        node["output"] = {
+            "heads": output_heads(np.asarray(directions), np.array(exp) < p.c.max_exp)
+        }
+        # 先验由恢复后的 C 对本次输入重新计算。绝不复用旧网络输出。
+        p.tree[tuple(exp), summary, directions] = node
+    if len(p.tree) != len(state["tree"]):
+        raise ValueError("duplicate PUCT context")
+    return state["updates"]
+
+
+def _save(path, state):
+    # 先写同目录临时文件，完成同步后再替换，故障时保留上一个完整分支。
+    raw = _encode(state)
+    with NamedTemporaryFile(dir=path.parent, delete=False) as out:
+        temp = Path(out.name)
+    try:
+        with temp.open("wb") as stream:
+            stream.write(gzip.compress(raw, compresslevel=3, mtime=0))
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.replace(temp, path)
+    finally:
+        temp.unlink(missing_ok=True)
+
+
+@contextmanager
+def _exclusive(path):
+    # 同一个训练流只允许一个写入者。进程退出后操作系统自动释放锁。
+    with path.open("a+b") as lock:
+        try:
+            if os.name == "nt":
+                import msvcrt
+
+                lock.seek(0)
+                msvcrt.locking(lock.fileno(), msvcrt.LK_NBLCK, 1)
+            else:
+                import fcntl
+
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError as exc:
+            raise RuntimeError(f"cannot lock training stream {path}") from exc
+        yield
+
+
+def _summary(state):
+    return dict(
+        branches=state["branch"],
+        c_updates=state["updates"],
+        contexts=len(state["tree"]),
+        visits=sum(float(np.sum(t[3])) for t in state["tree"]),
+        returns=sum(float(np.sum(t[4])) for t in state["tree"]),
+        successful_directions=len(state["successful"]),
+        c_sha256=_digest([state["weights"], state.get("locations"), state.get("seed")]),
+        tree_sha256=_digest(state["tree"]),
+        state_sha256=_digest(state),
+    )
+
+
+@contextmanager
+def training_session(p, path, *, initialize=False, source=None):
+    """先加锁再恢复。同名工作存档优先，初次可从指定只读快照导入。"""
+    path = Path(path)
+    path.parent.mkdir(exist_ok=True, parents=True)
+    identity = _identity(p)
+    if source is not None and Path(source).resolve() == path.resolve():
+        raise ValueError("the read-only source must differ from the working path")
+    with _exclusive(path.with_suffix(".lock")):
+        origin = path if path.exists() or source is None else Path(source)
+        loaded = origin.is_file()
+        if not loaded and (source is not None or not initialize):
+            raise FileNotFoundError(f"training checkpoint required: {origin}")
+        updates = 0
+        if loaded:
+            with gzip.open(origin, "rb") as stream:
+                state = json.load(stream)
+            updates = _restore(p, state, identity)
+            if _digest(_snapshot(p, identity, updates)) != _digest(state):
+                raise ValueError(f"training checkpoint failed round-trip check: {path}")
+        else:
+            state = _snapshot(p, identity, 0)
+        before = _summary(state)
+        info = dict(checkpoint=path.name, loaded=loaded, before=before, after=before)
+
+        def commit():
+            if p.branch != info["after"]["branches"] + 1:
+                raise RuntimeError("expected one newly settled branch")
+            current = _snapshot(p, identity, updates)
+            _save(path, current)
+            info["after"] = _summary(current)
+
+        yield info, commit

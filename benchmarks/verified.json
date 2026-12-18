@@ -1,0 +1,104 @@
+{
+  "release": "R129",
+  "reference": "R128 full",
+  "python": "3.12.16",
+  "numpy": "2.3.5",
+  "scipy": "1.17.0",
+  "core_lines": {
+    "R128": 4937,
+    "R129": 2686
+  },
+  "tests_passed": 9,
+  "replay": "exact match",
+  "totals": {
+    "cases": 60,
+    "steps": 625,
+    "windows": 164
+  },
+  "streams": [
+    {
+      "group": "single",
+      "series": "main",
+      "cases": 10,
+      "steps": 146,
+      "windows": 37
+    },
+    {
+      "group": "single",
+      "series": "rep2",
+      "cases": 10,
+      "steps": 120,
+      "windows": 31
+    },
+    {
+      "group": "single",
+      "series": "rep3",
+      "cases": 10,
+      "steps": 110,
+      "windows": 28
+    },
+    {
+      "group": "regular",
+      "series": "main",
+      "cases": 6,
+      "steps": 62,
+      "windows": 16
+    },
+    {
+      "group": "regular",
+      "series": "rep2",
+      "cases": 6,
+      "steps": 72,
+      "windows": 18
+    },
+    {
+      "group": "regular",
+      "series": "rep3",
+      "cases": 6,
+      "steps": 61,
+      "windows": 16
+    },
+    {
+      "group": "low",
+      "series": "main",
+      "cases": 4,
+      "steps": 18,
+      "windows": 6
+    },
+    {
+      "group": "low",
+      "series": "rep2",
+      "cases": 4,
+      "steps": 18,
+      "windows": 6
+    },
+    {
+      "group": "low",
+      "series": "rep3",
+      "cases": 4,
+      "steps": 18,
+      "windows": 6
+    }
+  ],
+  "core_sha256": {
+    "namp/__init__.py": "57282cb1b49092ea3d4bae6b9397c22d43facec2ffc1ff2a3a7d7f0a4675fbf2",
+    "namp/abstraction.py": "4da62309b4c3c8fedc24ac6f791850234bbef769093d8000b3f20133012d3e96",
+    "namp/attention.py": "c25d046a15de0d129ed30090b0c58a7bd5bd771facb939432b3a421099b9f214",
+    "namp/config.py": "8901567dd113cc86497efe758e0dd95ef45e9513a25f36b8426f3c7c48e342fc",
+    "namp/coordinates.py": "a45e5fd55da988d93293c38265507571204d0cb9aa72947b1ea62ae64c29d86d",
+    "namp/diffusion.py": "a16e7c0f68efc18f3817d3a1cdc6e65aee6948392980e1f50a3b959d4595a9f3",
+    "namp/dynamics.py": "e876c16666549d8e08dc910679ceec27ed053d8ad377a650bbcfe575e477bbc5",
+    "namp/environment.py": "7c9698d8ee3f3ee979669a694b88c8945b8dc69f29e27a8d55a8b4f724240da4",
+    "namp/episode.py": "1a6f8f89e346208525fe7f72f836cc1d9acfd3f9bdab7f9d9a27aa7562e769cd",
+    "namp/fine.py": "473f9e8a50331302af7f043f65830079042e16da277f7924da778f86cb0145e2",
+    "namp/frontier.py": "d950ec6a99e5003207c3e722885c239ced83ea62f46ed812d76b646728948846",
+    "namp/graph.py": "517f92e571f4c9f302e5ca29c5d3eff49efcae0030fe340c502d5ba41e3aba09",
+    "namp/models.py": "0ffba9a517437452740b4b52030c5b4df4a0aa53a2f1ef58508dca1169b1662a",
+    "namp/planner.py": "6e5dc691b3eb34c7f1b1516a42fa567cfad17adbfbc9812640efc2b6b7f72d3b",
+    "namp/policy.py": "059c67fb2ed5def9a4559077fbb3560c19dec5462701e81e44bf658700533c3c",
+    "namp/regression.py": "4cb93e1a58860018d2a119b6b5f812b557d5f768e2a79050ad6882f397ae04f1",
+    "namp/sampling.py": "c1deaca0f126c5c21a5654e8a6a15050df3fb601887cf70ea213d95b5aeaca30",
+    "namp/search.py": "b9460af21c0e6059ac2240578aeafaf2dd8a7d1ac5feaf006c7ed79975d36f05",
+    "namp/training.py": "4ac383dbbd9799a44907831897af4523feb2dd2b71941ea24be0c47760c060b0"
+  }
+}
