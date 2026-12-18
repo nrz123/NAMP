@@ -8,7 +8,7 @@ from dataclasses import dataclass
 import numpy as np
 from scipy.special import ndtr, ndtri
 
-from .graph import FAIL, GOAL, action_key, event_of
+from .graph import FAIL, GOAL, event_of, move
 from .models import distribution
 
 
@@ -16,6 +16,43 @@ from .models import distribution
 class OffsetStats:
     mean: np.ndarray
     variance: np.ndarray
+
+
+def cell_key(planner, handle):
+    return planner.boundary.point(handle), planner.c.samples, float(planner.c.gaussian_sigma)
+
+
+def row_key(planner, handle, action):
+    # 代表动作和拟合动作在入口处均已由 action_key 量化。
+    return cell_key(planner, handle), action
+
+
+def label(planner, source, target):
+    event = planner.boundary.event(target)
+    anchor = GOAL if event == 1 else FAIL if event else None
+    return move(source, planner.boundary.point(target), anchor), 1
+
+
+def record_transition(planner, root, action, target):
+    """执行后校正采样证据。方向网络和树的反馈另按窗口结算。"""
+    sim = planner.boundary
+    source = sim.point(root)
+    key = row_key(planner, root, action)
+    samples = planner.raw.pop(key)
+    actual = label(planner, source, target)
+    known = any(label(planner, source, h) == actual for group in samples for h in group)
+    planner.metrics["novel_outcomes"] += int(not known)
+    if sim.b is not None:
+        residual = sim.local(target) - sim.b.predict(sim.local(root), np.asarray(action, float))
+        n, old = planner.local_residual.get(key, (0, np.zeros_like(residual)))
+        planner.local_residual[key] = (n + 1, (n * old + residual) / (n + 1))
+        planner.metrics["local_deterministic_B_corrections"] += 1
+    planner.source_visits[source] += 1
+    evidence = (root, action, target)
+    if evidence not in planner.observed_transitions:
+        planner.observed_transitions.add(evidence)
+        planner.observations[source] += 1
+    observe(planner, source, sim.local(root))
 
 
 def observe(planner, point, local):
@@ -44,7 +81,7 @@ def observe(planner, point, local):
 
 def bank(planner, k, count=None):
     """后续只追加样本，每次翻倍使用独立种子。"""
-    key = planner.cell_key(k)
+    key = cell_key(planner, k)
     point, base, sigma = key
     old = planner.gaussian_banks.get(key, ((), ()))
     start = len(old[0])
@@ -75,9 +112,9 @@ def bank(planner, k, count=None):
             u = mean + sigma * ndtri(rng.uniform(lo, hi, planner.d))
             local = center + u
             for axis in planner.boundary.env.fixed_axes:
-                local[axis] = planner.feat(k)[axis]
+                local[axis] = planner.boundary.local(k)[axis]
             handle = planner.boundary.realize(local)
-            if handle is None or planner.point(handle, planner._fine_exp) != point:
+            if handle is None or planner.boundary.point(handle) != point:
                 planner.metrics["gaussian_chart_rejections"] += 1
                 continue
             keys.append(handle)
@@ -89,16 +126,27 @@ def bank(planner, k, count=None):
 
 
 def suffix(planner, k, action, sources):
-    key = planner.row_key(k, action)
+    key = row_key(planner, k, action)
     correction = planner.local_residual.get(key, (0, None))[1]
     result = []
+    counter = "model_samples" if planner.boundary.b is not None else "oracle_samples"
     for source in sources:
-        if planner.event(source):
+        if planner.boundary.event(source):
             result.append(source)
         else:
             result.append(planner.boundary.transition(source, action, correction))
-            planner.metrics["model_samples" if planner.b is not None else "oracle_samples"] += 1
+            planner.metrics[counter] += 1
     return result
+
+
+def raw_row(planner, k, action):
+    key = row_key(planner, k, action)
+    if key not in planner.raw:
+        planner.raw[key] = [
+            suffix(planner, k, action, group[: planner.c.samples])
+            for group in bank(planner, k)
+        ]
+    return planner.raw[key]
 
 
 def ensure(planner, k, action, count):
@@ -106,39 +154,52 @@ def ensure(planner, k, action, count):
     sources = bank(planner, k, count)
     actions = [action]
     if planner.c.effect and any(action):
-        actions.append(action_key(np.zeros(len(action))))
+        actions.append((0.0,) * len(action))
     for a in actions:
-        targets = planner.rawrow(k, a)
+        targets = raw_row(planner, k, a)
         for group, source in zip(targets, sources):
             if len(group) < count:
                 group.extend(suffix(planner, k, a, source[len(group) : count]))
 
 
-def estimate(planner, k, action, source, exp, *, fitted):
+def impacts(planner, k, action, targets):
+    """同一个源样本分别执行该动作和零动作，比较受影响的坐标比例。"""
+    if not planner.c.effect or not any(action):
+        return [0.0] * len(targets)
+    zero = (0.0,) * len(action)
+    neutral = raw_row(planner, k, zero)[0]
+    if len(neutral) < len(targets):
+        ensure(planner, k, zero, len(targets))
+    local = planner.boundary.local
+    return [
+        float(np.mean(np.abs(local(y) - local(z)) >= planner.c.effect_threshold))
+        for y, z in zip(targets, neutral)
+    ]
+
+
+def estimate(planner, k, action, source, *, fitted):
     cfg = planner.c
-    previous = 0
+    samples = raw_row(planner, k, action)
     while True:
-        samples = planner.primitive(k, action)
         labels, validation = [
-            [planner.label_sample(sample, source, exp) for sample in split] for split in samples
+            [label(planner, source, target) for target in split] for split in samples
         ]
         prob, holdout = distribution(labels), distribution(validation)
         n = len(labels)
-        if n <= previous:
-            raise RuntimeError("sampling failed to extend a transition row")
-        previous = n
-        if n >= cfg.sample_cap:
+        if n >= min(cfg.sample_cap, 2 * cfg.samples):
             break
         # 对有风险、接近目标、连续拟合或根点有分歧的行，优先追加一批复核。
         terminal = any(
             event_of(label) in (GOAL, FAIL) for label, _ in prob.keys() | holdout.keys()
         )
         root = planner.plan_root
-        at_root = root is not None and planner.point(root, planner._fine_exp) == source
+        at_root = root is not None and planner.boundary.point(root) == source
         priority = terminal or fitted or (at_root and len(prob.keys() | holdout.keys()) > 1)
-        if not priority or n >= 2 * cfg.samples:
+        if not priority:
             break
         ensure(planner, k, action, min(2 * n, cfg.sample_cap))
+        if len(samples[0]) <= n:
+            raise RuntimeError("sampling failed to extend a transition row")
         planner.metrics["sample_refinements"] += 1
     planner.metrics["largest_split"] = max(n, planner.metrics["largest_split"])
     return samples[0], labels, prob, holdout

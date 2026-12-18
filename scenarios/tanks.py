@@ -10,6 +10,12 @@ from namp import Environment
 class Pump(Environment):
     actions = np.array([0.0, -1.0, 1.0, -0.5, 0.5])[:, None]
 
+    def training_identity(self):
+        """沿用 R131 储罐存档的字段，保持现有 C 与 PUCT 可直接接续。"""
+        return dict(
+            env=type(self).__name__, goal=self.goal, nuisance=None, geometry=None, exit_horizon=0
+        )
+
     def transition(self, state, action):
         return self.next_state(*state, min(1.0, max(-1.0, float(action[0]))))
 

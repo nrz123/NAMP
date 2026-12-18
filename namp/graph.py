@@ -33,13 +33,20 @@ def action_key(a):
     return tuple(np.round(np.asarray(a, float), 7))
 
 
-def should_prune(label, probability, threshold, zero):
-    """保留普通零增量和停止质量；剪枝不对其他目标重新归一化。"""
-    return (
-        probability < threshold
-        and label != zero
-        and label not in (DEAD, PRUNED, REPEAT, UNKNOWN)
-    )
+def effective_law(law, threshold):
+    """停止和剪枝质量单列记账。终止锚点保留，不归一化。"""
+    out = Counter()
+    for (label, duration), weight in law.items():
+        if event_of(label) is None:
+            if not any(label[1]):
+                if duration == 1 and weight >= 1 - 1e-12:
+                    return {(DEAD, 1): 1.0}
+            elif weight < threshold:
+                label = PRUNED
+        out[label, duration] += weight
+    if not math.isclose(sum(out.values()), 1, abs_tol=1e-10, rel_tol=1e-5):
+        raise AssertionError("effective mass")
+    return dict(out)
 
 
 def discounted_coefficients(probabilities, decay: float) -> dict:
@@ -53,7 +60,7 @@ def discounted_coefficients(probabilities, decay: float) -> dict:
 @dataclass
 class Row:
     action: tuple
-    # (integer delta label, duration) -> probability; event labels are non-spatial.
+    # (格点增量或终止事件, 持续步数) -> 概率
     prob: dict
     coefficient: dict  # delta/event -> discounted weight
     cost: float
@@ -76,7 +83,7 @@ class Row:
 
 @dataclass(frozen=True)
 class ChildEdge:
-    """Only immediate-child edge identity; never a physical snapshot handle."""
+    """跨层只传相邻下层的边编号，物理样本仅在细层解析。"""
 
     source: int
     row_id: int  # opaque local lower-row index, no physical action identity
@@ -93,11 +100,13 @@ class LawRow:
     inferred: bool = False
 
 
+def _valid_index(index):
+    return isinstance(index, Integral) and not isinstance(index, (bool, np.bool_)) and index >= 0
+
+
 @dataclass(frozen=True)
 class LawView:
-    """The ONLY input to higher-scale dynamics construction.
-    No states, simulator, B, witnesses, raw keys or lower-scale values.
-    """
+    """粗层唯一接收的下层信息。仅含离散坐标与规律，不含物理状态或价值。"""
 
     exp: tuple
     points: tuple
@@ -105,26 +114,17 @@ class LawView:
     root: int
 
     def __post_init__(self):
-        # A law view is a local coordinate contract, not a physical state view.
-        # Validate even a manually supplied view, before any abstraction.
         dim = len(exponent(self.exp))
         pts = tuple(integer_vector(k, dim) for k in self.points)
         if not pts or len(set(pts)) != len(pts) or len(self.rows) != len(pts):
             raise ValueError("one selected law per unique local lattice point required")
-        if (
-            isinstance(self.root, (bool, np.bool_))
-            or not isinstance(self.root, Integral)
-            or not 0 <= self.root < len(pts)
-        ):
+        if not _valid_index(self.root) or self.root >= len(pts):
             raise ValueError("invalid local root index")
         for r in self.rows:
             if not isinstance(r, LawRow):
                 raise TypeError("expected selected local LawRow")
             ids = (r.row_id, *r.anchors)
-            if any(
-                isinstance(i, (bool, np.bool_)) or not isinstance(i, Integral) or i < 0
-                for i in ids
-            ):
+            if not all(map(_valid_index, ids)):
                 raise ValueError(
                     "row and anchor evidence IDs must be opaque nonnegative integers"
                 )
@@ -179,16 +179,9 @@ class Model:
             raise ValueError("duplicate lattice point")
         if any(not rs for rs in rows):
             raise ValueError("every modeled point requires a candidate row")
-        if (
-            isinstance(root_index, (bool, np.bool_))
-            or not isinstance(root_index, Integral)
-            or not 0 <= root_index < len(self.points)
-        ):
+        if not _valid_index(root_index) or root_index >= len(self.points):
             raise ValueError("invalid local root index")
         self.source_exp = None if source_exp is None else exponent(source_exp, len(self.exp))
-        self.ix = (
-            {k: i for i, g in enumerate(groups) for k in g} if self.source_exp is None else {}
-        )
         self.store = {}
         self.root = root_index
         self.bonus = None
@@ -199,9 +192,9 @@ class Model:
 
     def _index_rows(self) -> None:
         rows = self.rows
-        self.mask = np.zeros((self.n, self.maxa), bool)
         self.D = np.zeros((self.n, self.maxa, self.n))
-        self.b = np.zeros((self.n, self.maxa))
+        # 各格点候选数可不同，未填入的动作永远不能赢得 argmax。
+        self.b = np.full((self.n, self.maxa), -np.inf)
         # 图拓扑在一次构造后固定；跨轮改动的是 store 中的价值。
         self._outside = [[] for _ in rows]
         self._dead = [
@@ -219,7 +212,6 @@ class Model:
 
     def _index_row(self, i: int, a: int, row: Row) -> None:
         """将一条行为的折扣权重拆成图内、终止和图外三部分。"""
-        self.mask[i, a] = True
         self.b[i, a] = -row.cost
         for law in (row.prob, row.validation, row.front):
             for label, _ in law:
@@ -237,7 +229,7 @@ class Model:
                 self._outside[i].append((a, target[1], weight))
 
     def resolve(self, i, lab):
-        """Decode only at graph access; known/unknown is NOT part of the law."""
+        """同一条转移在不同的图中可能指向图内节点或图外坐标。"""
         if lab[0] != "delta":
             return lab
         if event_of(lab) is not None:
@@ -245,11 +237,10 @@ class Model:
         pt = shift(self.points[i], lab[1])
         return ("known", self.point_ix[pt]) if pt in self.point_ix else ("unknown", pt)
 
-    def law_view(self):
-        """Export ONE locally selected law per modeled point, not raw actions.
-        The row ID is a route handle only, not a physical control or value.
-        """
-        chosen = self.plan_select(self.scores())
+    def law_view(self, chosen=None):
+        """每个格点只导出一条选中的运动规律。"""
+        if chosen is None:
+            chosen = self.plan_select()
         out = []
         for i, j in enumerate(chosen):
             r = self.rows[i][int(j)]
@@ -257,9 +248,6 @@ class Model:
                 LawRow(int(j), dict(r.law), dict(r.holdout), frozenset(r.anchors), r.inferred)
             )
         return LawView(tuple(self.exp), tuple(self.points), tuple(out), self.root)
-
-    def root_index(self, root):
-        return self.root if self.source_exp is not None else self.ix[root]
 
     def dead(self, i):
         return self._dead[i]
@@ -275,43 +263,36 @@ class Model:
     def values(self):
         return np.array([self.read(i) for i in range(self.n)])
 
-    def scores(self, i=None):
-        """Read CURRENT values, never perform a speculative value backup.
-        Measured out-of-graph sources with an assigned value remain readable.
-        Unassigned destinations, including unobserved/pruned mass, contribute 0.
-        """
-        v = self.values()
-        if i is None:
-            return np.stack([self._score_row(j, v) for j in range(self.n)])
-        return self._score_row(i, v)
+    def scores(self, i=None, values=None):
+        """整图批量评分或单点回传，共用 Q = D @ V + b 和图外价值查询。"""
+        values = self.values() if values is None else values
+        if i is not None:
+            return self._add_outside(i, self.D[i] @ values + self.b[i])
+        q = self.D @ values + self.b
+        for j in range(self.n):
+            self._add_outside(j, q[j])
+        return q
+
+    def _add_outside(self, i, q):
+        for action, target, weight in self._outside[i]:
+            q[action] += weight * self.store.get(target, 0.0)
+        return q
+
+    def plan_select(self):
+        """扩散和规律导出使用探索奖励，价值回传和动作拟合使用纯 Q。"""
+        q = self.scores()
+        return np.argmax(q if self.bonus is None else q + self.bonus, axis=1)
 
     def best_action(self, index, values):
-        scores = self._score_row(index, values)
+        scores = self.scores(index, values)
         action = int(np.argmax(scores))
         return action, float(scores[action])
 
-    def _score_row(self, i, v):
-        q = self.D[i] @ v + self.b[i]
-        for action, target, weight in self._outside[i]:
-            q[action] += weight * self.store.get(target, 0.0)
-        return np.where(self.mask[i], q, -np.inf)
-
     def assign(self, i, new, p):
-        """One assignment event; immediate, source-independent, explicit zero is assigned."""
-        had = self.assigned(i)
-        old = self.read(i)
+        """只在已有值时融合。已赋值的 0 也算已有值。"""
         if self.dead(i):
-            value = 0.0
-        elif had:
-            value = p * old + (1 - p) * new
-        else:
-            value = float(new)
-        self.store[self.points[i]] = float(value)
-        return had, old, float(value)
-
-    def plan_select(self, q):
-        """扩散、规律导出、验证共用一套选择规则。价值回归和动作拟合仍使用纯 Q。"""
-        return self.select(q if self.bonus is None else q + self.bonus)
-
-    def select(self, q):
-        return np.argmax(np.where(self.mask, q, -np.inf), axis=1)
+            new = 0.0
+        elif self.assigned(i):
+            new = p * self.read(i) + (1 - p) * new
+        self.store[self.points[i]] = float(new)
+        return float(new)

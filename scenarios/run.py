@@ -11,8 +11,6 @@ from .tanks import Dual, PeakTank
 ROOT = Path(__file__).resolve().parents[1]
 STREAMS = {"main": 73, "rep2": 311, "rep3": 907}
 GROUPS = {"single": (PeakTank, 133000), "regular": (Dual, 233000), "low": (Dual, 433000)}
-
-
 ARMS = {
     "baseline": {},
     "check": {"verify_unknown": True},
@@ -23,20 +21,26 @@ ARMS = {
 
 def run(group, series, case, work, arm=None):
     """显式选分支时读 R131 各组末态。arm=None 兼容历史复现入口。"""
-    task, base = GROUPS[group]
+    _, base = GROUPS[group]
     if case is None:
         case = base + (3000 if arm else 2000) + list(STREAMS).index(series) * 100
-    if task is Dual and (case >= 324000) != (group == "low"):
-        raise ValueError("Dual cases >= 324000 belong to the low group")
     if arm is None:
         (source,) = (ROOT / "checkpoints" / group).glob(f"{series}_*.json.gz")
-        config = Config(seed=STREAMS[series])
     else:
         source = ROOT / "paired131" / arm / "models" / group / f"{series}.json.gz"
-        config = Config(seed=STREAMS[series], **ARMS[arm])
         work = Path(work) / arm
-    env = task(case)
     path = Path(work) / group / f"{series}.json.gz"
+    return run_case(group, series, case, path, source, arm)
+
+
+def run_case(group, series, case, path, source, arm=None):
+    """命令行和批量实验共用的场景适配层。到达期限算成功是储罐任务的规则。"""
+    task, _ = GROUPS[group]
+    if task is Dual and (case >= 324000) != (group == "low"):
+        raise ValueError("Dual cases >= 324000 belong to the low group")
+    env = task(case)
+    options = {} if arm is None else ARMS[arm]
+    config = Config(seed=STREAMS[series], **options)
     result = run_episode(env, path, config, source=source)
     status = env.event(env.s) or int(env.steps == env.limit)
     return dict(group=group, series=series, case=case, status=status, arm=arm, **result)

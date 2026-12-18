@@ -10,7 +10,6 @@ class Environment(ABC):
     limit: int
     gamma = 0.97
     fixed_axes: tuple[int, ...] = ()  # 格内重采样时保留原始值的维度
-    goal = None
 
     def __init__(self, seed: int):
         self.seed = seed
@@ -41,6 +40,10 @@ class Environment(ABC):
     @abstractmethod
     def score(self, state) -> float:
         """返回 [-1, 1] 内的任务得分。"""
+
+    def training_identity(self):
+        """任务提供存档标识。若目标或动力学可变，子类须把关键参数加入标识。"""
+        return {"task": type(self).__name__}
 
     def feat(self, state):
         return state

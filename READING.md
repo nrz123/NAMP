@@ -1,0 +1,64 @@
+# 从一次决策读懂 NAMP
+
+建议先跟踪一个问题。双罐当前有两个并列最高分的动作，为什么程序先选了 `-0.5`，最后却执行 `+0.5`？
+
+在工程根目录运行 `python -m scenarios.walkthrough`。演示用 R131 的 check 设置，从当时的 R130 低液位 rep2 快照重放案例 435100，退出时删除临时存档。首次运行的依赖见 [README](README.md)。在 PyCharm 中可把运行目标设为模块 `scenarios.walkthrough`，工作目录设为项目根目录。
+
+## 第一遍只跟踪一个真实动作
+
+1. 打开 [walkthrough.py](scenarios/walkthrough.py) 的 `main`。输入为环境、配置、工作存档路径和只读起点。输出中的 `windows[0]["steps"][0]` 是第一次实际行动的记录。
+2. 进入 [episode.py](namp/episode.py) 的 `run_episode` 和 `_run_window`。先在 `decision = planner.plan()` 处暂停，单步越过这一行。此时已完成三轮推演，`env.steps` 仍为 0。
+3. 查看 [planner.py](namp/planner.py) 中的 `Decision`。看 `candidates` 找到各动作的 Q，看 `verification` 了解复核过程，看 `action` 确定将执行的动作。越过 `planner.execute(decision)` 后，`env.steps` 才变成 1。
+
+具体计算见 [tanks.py](scenarios/tanks.py) 的 `Dual.next_state`。初始状态为两罐液位与相位，约为 `(0.515281, 0.453841, 5)`。两个动作的 Q 均为 −0.001。候选顺序让 −0.5 先入选。它的普通后继有 100% 的概率质量尚未赋值，触发了 [policy.py](namp/policy.py) 的 `verify_execution`。
+
+| 第一步动作 | 第一步后 A 罐液位 | 下一步 A 罐尽量多进水后的液位 | 复核结果 |
+|---|---:|---:|---|
+| −0.5 | 0.515281 | 0.515281 + 1.2 − 2.1 = −0.384719 | 无法避免 A 罐耗尽 |
+| +0.5 | 1.115281 | 1.115281 + 1.2 − 2.1 = 0.215281 | 下一步取 +1 时两罐均安全 |
+
+这里第二步仅用于试算。实际只执行 +0.5，得到 `(1.115281, 0.453841, 0)`，然后重新规划。复核只枚举第二步代表动作，通常不能从 `no_witness` 推出所有连续动作都不可行。本例额外利用泵的上限验证了这一点。通用配置默认关闭复核，check 组启用。
+
+## 第二遍进入 Planner.plan
+
+先区分三个量。**V** 是格点已有的价值，**Q** 是在该格点采用某个动作的估计价值，**branch_reward** 是实际走完一段轨迹后才得到的反馈。
+
+| 完整迭代 | 调用方向搜索 | 细、中、粗图节点数 | 根格点 V 的变化 |
+|---|---|---|---|
+| 1 | 是 | 6、6、6 | 0 → −0.237774 |
+| 2 | 否 | 2、2、2 | −0.237774 → −0.228603 |
+| 3 | 否 | 5、5、5 | −0.228603 → −0.228873 |
+
+调试时在 `regression.coarse_to_fine(self, levels)` 处暂停三次。每次比较 `path`、`graph.points` 和 `graph.store`。本步初始格长为 `(0.3, 0.3, 0.25)`。粗化指数依次为 `(0,1,1)` 和 `(0,2,2)`，各维格长为初始格长乘以 2 的对应次幂。
+
+**固定的是尺度序列。** `attach_values` 按尺度指数找到价值表，再用整数格点坐标查值。后两轮在同一套坐标上用最新价值重新建链。节点、动作和扩散路径可以变化，也可以完全相同。下一次真实行动会重新搜索尺度。
+
+### 顺着函数调用读一轮
+
+1. [fine.build](namp/fine.py) 从根点按到达概率补点。[sampling.estimate](namp/sampling.py) 将动作对应的后继样本汇成转移分布。连续动作拟合只负责提出新候选，拟合出的 0.8690133 也要重新采样评分。
+2. [diffuse](namp/diffusion.py) 让概率从根点的 1 开始传播。同层抵达同一点的概率先相加，之前层已到达的点记为重复。正负锚点停止扩散，价值贡献分别按 +1、−1 计算。双罐只有失败锚点，安全撑到期限由场景判为成功。
+3. [select_path](namp/search.py) 只在首轮执行。[SparseChain](namp/attention.py) 用相对格点坐标和首达概率表示根点周围的非零项。C 给出粗化方向先验，PUCT 结合历史回报和访问次数选出候选。满足分数及相似度条件的方向才加权融合。最终方向确定后才构造粗图。
+4. [Model.law_view](namp/graph.py) 为每个下层格点导出一条选中的运动规律。[Projection](namp/abstraction.py) 分别投影起点与终点。多个下层起点落入同一粗点时，各条规律分别成为可选抽象行为。普通粗层自循环记为停止质量，其他概率保持原值。缺少直接来源时可插值，邻点的终止事件不会复制为本点锚点。
+5. [frontier.expand](namp/frontier.py) 把粗层边界请求追溯到细层，在预算内补点。[coarse_to_fine](namp/regression.py) 先固定本轮各尺度前向链，再从最粗到最细逐级回传。各尺度内沿链逆序更新，全部完成才算一轮。
+
+### 对着代码看一条价值公式
+
+在 [Model.scores](namp/graph.py) 里，先看 `self.D @ values + self.b`，再看 `_add_outside`。对格点 $i$ 的一个有效动作 $a$，三部分合起来是
+
+$$
+Q(i,a)=\sum_{j\in G}D_{iaj}V(j)+b_{ia}+\sum_{z\notin G}D_{iaz}V_{\mathrm{store}}(z).
+$$
+
+$G$ 是当前图。转移持续 $t$ 步、概率为 $p$ 时，折扣权重为 $p\gamma_{\rm layer}^t$。$b$ 包括正负锚点的折扣贡献并扣除成本。图外普通格点仍可查历史价值。查不到时数值暂按 0 计算，复核时用 `assigned` 区分未赋值和明确赋值为 0。
+
+扩散通过 `plan_select` 使用 Q 加探索奖励。回传用 `best_action` 取最大 Q。首次写入直接保存，已有值按 `value_fusion_p` 融合。跨尺度的 `_inherit` 另用 `scale_decay` 衰减父点价值，并根据规律相似度和真实证据调节融合权重。
+
+## 第三遍跟踪学习和存档
+
+回到 `_run_window`，在 `settle(planner, pending, reward)` 暂停。第一窗口已走 4 步，累计 8 条方向记录，窗口回报约 0.128677。每步执行后都更新真实转移证据。只有窗口满、任务终止或达到期限才统一结算 PUCT 和 C。随后 [training_session](namp/training.py) 保存训练状态。单次任务的格点价值留在本次规划器中，下一案例从存档继承 C、PUCT 和成功方向历史。
+
+## 换一个应用时改哪里
+
+从 [一维 Line 示例](tests/test_refactor.py) 开始。继承 [Environment](namp/environment.py)，提供代表动作矩阵 `actions`、步数上限 `limit` 以及 `initial`、`transition`、`event`、`score`。试算用的 `transition` 必须保持当前真实状态不变。任务如何判定到期成功、选哪份存档，放到场景入口，参考 [run_case](scenarios/run.py)。
+
+若目标或动力学可变，在 `training_identity()` 中提供区分任务的可序列化参数。旧自定义任务接续 R131 存档时，须返回原有的 `env`、`goal`、`nuisance`、`geometry` 和 `exit_horizon` 字段及原值，参考 `Pump.training_identity`。已有储罐任务已处理。只有全新任务首次创建独立存档时才使用 `initialize=True`。

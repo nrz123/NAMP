@@ -5,9 +5,10 @@ import gzip
 import json
 from concurrent.futures import ProcessPoolExecutor, as_completed
 from pathlib import Path
+from time import perf_counter
 
 from namp.training import _save, _summary
-from scenarios.run import GROUPS, ROOT, STREAMS, run
+from scenarios.run import GROUPS, ROOT, STREAMS, run_case
 
 COUNTS = {"single": 10, "regular": 6, "low": 4}
 
@@ -31,20 +32,35 @@ def prepare(group, series, folder):
 
 
 def train_lane(group, series, arm, folder):
-    raw = folder / arm / group / series
-    raw.mkdir(parents=True, exist_ok=False)
     (source,) = (ROOT / "history/R129" / group).glob(f"{series}_*.json.gz")
     if arm == "reset":
         source = folder / "start" / group / f"{series}.json.gz"
-    work = folder / arm / "models"
-    target = work / group / f"{series}.json.gz"
-    target.parent.mkdir(parents=True, exist_ok=True)
-    target.write_bytes(source.read_bytes())
-    previous = _summary(read_state(target))
-    first = GROUPS[group][1] + 1000 + list(STREAMS).index(series) * 100
+    return run_stream(folder, group, series, arm, source, offset=1000)
+
+
+def run_stream(folder, group, series, arm, source, *, offset, config_arm=None):
+    """R130 与 R131 各自选择档案和参数，共用连续训练及校验流程。"""
+    raw = folder / arm / group / series
+    raw.mkdir(parents=True, exist_ok=False)
+    target = folder / arm / "models" / group / f"{series}.json.gz"
+    if target.exists():
+        raise FileExistsError(target)
+    previous = _summary(read_state(source))
+    if config_arm and not (previous["visits"] and previous["c_updates"]):
+        raise ValueError("R131 requires both trained C and PUCT")
+    first = GROUPS[group][1] + offset + list(STREAMS).index(series) * 100
     successes = 0
     for case in range(first, first + COUNTS[group]):
-        row = run(group, series, case, work)
+        start = perf_counter()
+        row = run_case(group, series, case, target, source, config_arm)
+        if config_arm:
+            row["elapsed"] = perf_counter() - start
+        metrics = row["metrics"]
+        if (
+            metrics["direction_searches"] != row["steps"]
+            or metrics["complete_iterations"] != 3 * row["steps"]
+        ):
+            raise RuntimeError("unexpected planning schedule")
         training = row["training"]
         if not training["loaded"] or previous != training["before"]:
             raise RuntimeError("learner continuity failed")

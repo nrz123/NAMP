@@ -8,7 +8,8 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 
-from .coordinates import exponent, neighbor_weights, shift
+from .coordinates import exponent, neighbor_weights, project, shift
+from .diffusion import diffuse
 from .graph import (
     DEAD,
     FAIL,
@@ -19,6 +20,7 @@ from .graph import (
     Model,
     Row,
     discounted_coefficients,
+    effective_law,
     event_of,
     move,
 )
@@ -41,8 +43,8 @@ def _mix(laws, weights):
 
 def _abstract_row(planner, probabilities, holdout, action, *, inferred):
     # 先投影或融合，再剪枝；剪掉的概率不会补入其他目标。
-    law = planner.effective_law(probabilities)
-    validation = planner.effective_law(holdout)
+    law = effective_law(probabilities, planner.c.prune)
+    validation = effective_law(holdout, planner.c.prune)
     effect = sum(
         probability * float(np.mean(np.abs(label[1]) >= planner.c.effect_threshold))
         for (label, _), probability in law.items()
@@ -75,13 +77,11 @@ def drop_self_loops(projected):
 class Projection:
     """只持有离散数据；每个点使用自己的起点相位计算粗增量。"""
 
-    def __init__(self, lower: LawView, scale, project_point):
+    def __init__(self, lower: LawView, scale):
         self.lower = lower
         self.scale = scale
-        self.project_point = project_point
-        self.indices = {point: i for i, point in enumerate(lower.points)}
-        self.known = self.indices.keys()
-        self.mapped = [project_point(point, lower.exp, scale) for point in lower.points]
+        self.known = set(lower.points)
+        self.mapped = [project(point, lower.exp, scale) for point in lower.points]
         self.buckets = defaultdict(list)
         for index, point in enumerate(self.mapped):
             self.buckets[point].append(index)
@@ -90,14 +90,14 @@ class Projection:
         if label[0] != "delta":
             return label
         target = shift(self.lower.points[index], label[1])
-        mapped_target = self.project_point(target, self.lower.exp, self.scale)
+        mapped_target = project(target, self.lower.exp, self.scale)
         return move(self.mapped[index], mapped_target, event_of(label))
 
     def law(self, index, distribution):
         out = Counter()
         for (label, t), weight in distribution.items():
             out[self.label(index, label), t] += weight
-        if not np.isclose(sum(out.values()), 1, atol=1e-10):
+        if not math.isclose(sum(out.values()), 1, abs_tol=1e-10, rel_tol=1e-5):
             raise AssertionError("projection mass")
         return drop_self_loops(out)
 
@@ -162,7 +162,7 @@ def abstract_model(planner: Planner, lower: LawView, exp) -> Model:
     if np.any(scale < source) or np.array_equal(scale, source):
         raise ValueError("strict coarsening required")
     planner.metrics["law_abstraction_attempts"] += 1
-    projection = Projection(lower, scale, planner.project_point)
+    projection = Projection(lower, scale)
     points = list(projection.buckets)
     groups = list(projection.buckets.values())
     rows = _direct_rows(planner, projection)
@@ -185,7 +185,7 @@ def abstract_model(planner: Planner, lower: LawView, exp) -> Model:
     graph = assemble()
     limit = min(planner.c.interp_budget, planner.point_budget - direct)
     for _ in range(limit):
-        chain = planner.diffusion(graph, graph.scores(), None)
+        chain = diffuse(planner, graph)
         unknown = Counter(
             {label[1]: w for label, w in chain["events"].items() if label[0] == "unknown"}
         )

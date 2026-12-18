@@ -1,10 +1,37 @@
-# NAMP R131 · 未赋值后继的执行前复核
+# NAMP 1.3.2 · 神经网络引导的多尺度马尔可夫链规划
 
-本版在 R130 的基础上增加可关闭的确定性两步复核。主对照组 check 只改最终执行动作的复核，原有价值更新、锚点、精度扩张、方向融合、重新建链和多步反馈保持原样。另设两组减少采样，检验预算影响。结果与限制见 NAMP_R131_实验报告.md。
+[从一次决策读懂 NAMP](READING.md) 用双罐案例 435100 解释建链、锚点、精度扩张、价值回传与真实轨迹反馈。建议在项目根目录用 Python 3.12 运行。演示从已有 C 和 PUCT 快照起步，只在临时目录写入。
+
+```bash
+python -m pip install -r requirements-replay.txt
+python -m scenarios.walkthrough
+```
+
+- [namp](namp/) 提供通用算法。公共接口为 `Environment`、`Config` 和 `run_episode`。单独安装 `pip install .` 只安装这一层。
+- [scenarios](scenarios/) 定义储罐动力学、锚点、任务评分、成功条件与存档位置。
+- [experiments](experiments/) 组织多条训练流和对照实验。[benchmarks](benchmarks/) 核对历史结果。[tests](tests/) 包含独立于储罐的一维任务。
+
+本次重构将方向评分与粗图构造分开，仅为选中的方向建图。采样证据集中在 `sampling.py`，同一步内复用只读转移行和相同 Q 输入的拟合结果。原有储罐存档可直接接续。自定义任务接续旧存档的方法见阅读指南。
+
+## 重构核对
+
+```bash
+python -m unittest discover -s tests -v
+python -m benchmarks.check_r131 --first-only
+python -m benchmarks.check_r131
+```
+
+加 `--first-only` 只核对每条训练流的首例。完整核对默认重放 R131 的 check 组，比较每步决策日志、环境结果、动力学调用次数及每例前后的训练状态摘要。可用 `--arm` 指定其他组。历史 baseline 缺少复核日志，脚本先确认本次未调用复核且动作未被复核改动，再比较其余字段。复现时建议按下文设置单线程和哈希种子。
+
+在同一环境下，旧版 `14703db` 与本版分别从九份 R130 快照运行一次 check 组。60 个案例共 654 步，以上核对项一致。两版动力学调用均为 403,162 次，粗图构建从 11,032 次降至 5,800 次。单线程累计 `run_episode` 耗时分别为 131.18 秒和 69.66 秒，含存档读写。该数字只描述本次重放，未测其他硬件或任务。
+
+## R131 实验背景
+
+R131 在 R130 的基础上增加可关闭的确定性两步复核。主对照组 check 只改最终执行动作的复核，原有价值更新、锚点、精度扩张、方向融合、重新建链和多步反馈保持原样。另设两组减少采样，检验预算影响。结果与限制见 NAMP_R131_实验报告.md。
 
 ## 继续训练
 
-建议 Python 3.12。解压到新目录，进入工程根目录。三条命令分别运行一个新案例。
+进入工程根目录。三条命令分别运行一个新案例。
 
 ```bash
 python -m pip install -r requirements-replay.txt

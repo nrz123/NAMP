@@ -7,7 +7,7 @@ from collections import Counter
 
 import numpy as np
 
-from .coordinates import shift
+from .coordinates import project, shift
 from .graph import FAIL, event_of
 
 
@@ -75,7 +75,7 @@ def observed_counts(planner, levels):
     for child, parent in zip(levels, levels[1:]):
         counts = Counter()
         for point, count in result[-1].items():
-            counts[planner.project_point(point, child.exp, parent.exp)] += count
+            counts[project(point, child.exp, parent.exp)] += count
         result.append(counts)
     return result
 

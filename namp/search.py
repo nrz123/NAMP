@@ -9,6 +9,7 @@ import numpy as np
 
 from .abstraction import abstract_model
 from .attention import SparseChain, output_heads
+from .diffusion import diffuse
 
 if TYPE_CHECKING:
     from .planner import Planner
@@ -18,7 +19,6 @@ if TYPE_CHECKING:
 class Blend:
     indices: tuple[int, ...]
     weights: tuple[float, ...]
-    continuous: tuple[float, ...]
     direction: tuple[int, ...]
 
 
@@ -52,7 +52,6 @@ def top_blend(cfg, directions, scores, ranked):
     return Blend(
         tuple(int(i) for i in group),
         tuple(weights.tolist()),
-        tuple(mean.tolist()),
         tuple(discrete.tolist()),
     )
 
@@ -97,7 +96,7 @@ class Credit:
 
 
 def _choose(planner, graph, features, directions):
-    """PUCT 确定试算顺序。只给实际选中的增量保留一笔待结算记录。"""
+    """按 PUCT 入围，再按历史回报和先验排序。建图推迟到方向确定后。"""
     context = (tuple(graph.exp), features, tuple(map(tuple, directions)))
     if context not in planner.tree:
         heads = output_heads(directions, graph.exp < planner.c.max_exp)
@@ -112,29 +111,24 @@ def _choose(planner, graph, features, directions):
     n, w = node["n"], node["w"]
     means = np.divide(w, n, out=np.zeros_like(w), where=n > 0)
     priority = means + 1.4 * prior * np.sqrt(1 + n.sum()) / (1 + n)
-    view = graph.law_view()
-    tried = {}
-    for _ in range(min(planner.c.search_budget, len(directions))):
-        i = int(np.argmax(priority))
-        priority[i] = -np.inf
-        tried[i] = abstract_model(planner, view, graph.exp + directions[i])
+    # 两次稳定排序保留原来的同分优先级，未入选的方向不产生建图开销。
+    shortlist = np.argsort(-priority, kind="stable")[: planner.c.search_budget]
     scores = final_scores(node)
-    ranked = sorted(tried, key=lambda i: -scores[i])
+    ranked = sorted(shortlist, key=lambda i: -scores[i])
     blend = top_blend(planner.c, directions, scores, ranked)
     direction = directions[ranked[0]] if blend is None else np.array(blend.direction)
     target = np.zeros_like(n)
     for i in ranked:
         if np.array_equal(direction, directions[i]):
             target[i] = 1.0
-            return tried[i], Credit(node, features, target, direction)
-    # 取整产生全新方向时，按权重分摊一次访问量。
-    target[list(blend.indices)] = blend.weights
-    return abstract_model(planner, view, graph.exp + direction), Credit(
-        node, features, target, direction
-    )
+            break
+    else:
+        # 仅融合产生全新方向时才分摊访问量。
+        target[list(blend.indices)] = blend.weights
+    return Credit(node, features, target, direction)
 
 
-def select_path(planner, finest, root):
+def select_path(planner, finest):
     levels, credits = [finest], []
     planner.metrics["direction_searches"] += 1
     for _ in range(planner.c.max_scales - 1):
@@ -142,10 +136,11 @@ def select_path(planner, finest, root):
         directions = candidates(planner, graph.exp)
         if not directions:
             break
-        chain = planner.diffusion(graph, graph.scores(), root)
+        chain = diffuse(planner, graph)
         features = SparseChain.from_chain(graph, chain, planner.c.c_window)
-        candidate, credit = _choose(planner, graph, features, directions)
-        levels.append(candidate)
+        credit = _choose(planner, graph, features, directions)
+        view = graph.law_view(chain["selected"])
+        levels.append(abstract_model(planner, view, graph.exp + credit.direction))
         credits.append(credit)
     return levels, credits
 

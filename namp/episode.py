@@ -10,7 +10,7 @@ from .training import training_session
 
 
 def trajectory_return(scores, event, progress_weight):
-    """Mean of the realized step scores. An actual terminal event gets half the weight."""
+    """普通窗口取进展项均值，终止窗口再与末步锚点分数各占一半。"""
     if len(scores) < 2 or not all(map(math.isfinite, scores)):
         raise ValueError("expected an initial score and finite observed scores")
     terms = [max(-1.0, min(1.0, b - progress_weight * a)) for a, b in zip(scores, scores[1:])]

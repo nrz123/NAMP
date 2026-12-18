@@ -5,9 +5,8 @@ from __future__ import annotations
 from collections import Counter, defaultdict
 from typing import TYPE_CHECKING
 
-import numpy as np
-
 from . import abstraction, fine
+from .diffusion import diffuse
 from .graph import ChildEdge
 
 if TYPE_CHECKING:
@@ -45,13 +44,12 @@ def rebuild_path(planner, finest, scales):
     return levels
 
 
-def _new_witnesses(planner, active, resolved):
-    known = {planner.point(key, planner._fine_exp) for key in active}
+def _new_witnesses(planner, known, resolved):
     buckets = defaultdict(Counter)
     ranking = Counter()
     for handle, weight in resolved.items():
-        point = planner.point(handle, planner._fine_exp)
-        if point in known or planner.event(handle):
+        point = planner.boundary.point(handle)
+        if point in known or planner.boundary.event(handle):
             continue
         buckets[point][handle] += weight
         ranking[point] += weight
@@ -65,13 +63,13 @@ def _new_witnesses(planner, active, resolved):
     ]
 
 
-def expand(planner: Planner, active, levels, root):
-    if len(levels) < 2 or planner.point_count(active) >= planner.point_budget:
+def expand(planner: Planner, active, levels):
+    if len(levels) < 2 or levels[0].n >= planner.point_budget:
         return levels
 
     resolved = Counter()
     for index, graph in enumerate(levels[1:], start=1):
-        chain = planner.diffusion(graph, graph.scores(), root)
+        chain = diffuse(planner, graph)
         if not chain["front"]:
             continue
         ranked = chain["front"]
@@ -79,11 +77,9 @@ def expand(planner: Planner, active, levels, root):
         for key, score in descend_frontier(levels[: index + 1], ranked).items():
             resolved[key] = max(resolved[key], score)
 
-    if not resolved:
-        return levels
-    additions = _new_witnesses(planner, active, resolved)
+    additions = _new_witnesses(planner, levels[0].point_ix, resolved)
     if not additions:
         return levels
     active.extend(additions)
-    finest = fine.model(planner, active, np.zeros(planner.d, int))
+    finest = fine.model(planner, active)
     return rebuild_path(planner, finest, [level.exp for level in levels[1:]])

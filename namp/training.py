@@ -28,25 +28,17 @@ def _digest(obj):
 
 
 def _identity(p):
-    env = p.boundary.env
-    # 模型和任务语义相同即可接续。种子、执行步数、日志路径和采样预算不分库。
-    return json.loads(
-        _encode(
-            dict(
-                env=type(env).__name__,
-                goal=getattr(env, "goal", None),
-                nuisance=getattr(env, "nuisance_step", None),
-                geometry=None,
-                actions=p.actions,
-                dim=p.d,
-                revision=112,
-                window=p.c.c_window,
-                max_exp=p.c.max_exp,
-                exit_horizon=0,
-                use_b=p.c.use_b,
-            )
-        )
+    # 任务描述由场景提供，网络尺寸与表示版本由核心补充。
+    identity = dict(
+        **p.boundary.env.training_identity(),
+        actions=p.actions,
+        dim=p.d,
+        revision=112,
+        window=p.c.c_window,
+        max_exp=p.c.max_exp,
+        use_b=p.c.use_b,
     )
+    return json.loads(_encode(identity))
 
 
 def _array(values, shape):
