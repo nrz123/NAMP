@@ -8,6 +8,7 @@ from unittest.mock import patch
 import numpy as np
 
 from namp import Config, Environment, run_episode, search
+from namp.diffusion import diffuse
 from namp.graph import (
     FAIL,
     GOAL,
@@ -56,13 +57,39 @@ class RefactorTest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "incompatible"):
                 run_episode(changed, path)
 
-    def test_one_build_per_selected_scale(self):
-        planner = Planner(Line(1), Config())
-        with patch.object(search, "abstract_model", wraps=search.abstract_model) as build:
+    def test_each_direction_uses_the_previous_chain(self):
+        planner = Planner(Line(1), Config(max_scales=4, max_exp=6))
+        built = []
+
+        def record_chain(planner, graph):
+            chain = diffuse(planner, graph)
+            built.append((graph, chain))
+            return chain
+
+        with (
+            patch("namp.planner.diffuse", side_effect=record_chain),
+            patch.object(search, "choose_direction", wraps=search.choose_direction) as choose,
+        ):
             decision = planner.plan()
-        self.assertEqual(build.call_count, len(decision.credits))
-        self.assertGreater(build.call_count, 0)
+
+        # 3 次完整迭代各建 3 级粗链。只有首轮选方向，第二、三次读取上一级的结果。
+        self.assertEqual(choose.call_count, 3)
+        self.assertEqual(len(decision.credits), 3)
+        self.assertEqual(choose.call_args_list[0].args[1].exp.tolist(), [0])
+        for call, (graph, chain) in zip(choose.call_args_list[1:], built[:2], strict=True):
+            self.assertIs(call.args[1], graph)
+            self.assertIs(call.args[2], chain)
+        path = decision.passes[0]["path"]
+        self.assertEqual([g.exp.tolist() for g, _ in built], path * 3)
+        self.assertEqual(len({id(g) for g, _ in built}), 9)
         self.assertEqual([p["search"] for p in decision.passes], [True, False, False])
+
+    def test_replay_stops_at_the_actual_scale_limit(self):
+        planner = Planner(Line(1), Config(max_scales=5, max_exp=1))
+        with patch.object(planner.C, "prior", wraps=planner.C.prior) as prior:
+            decision = planner.plan()
+        self.assertEqual(prior.call_count, 1)
+        self.assertEqual([p["path"] for p in decision.passes], [[[1]], [[1]], [[1]]])
 
     def test_batched_scores_match_local_backup(self):
         def row(target):

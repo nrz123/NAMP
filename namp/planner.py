@@ -6,8 +6,10 @@ from dataclasses import dataclass
 import numpy as np
 
 from . import fine, frontier, policy, regression, sampling, search
+from .abstraction import abstract_model
 from .attention import AttentionPriorC
 from .config import Config
+from .diffusion import diffuse
 from .dynamics import FineDynamics
 from .environment import Environment
 from .graph import action_key
@@ -80,21 +82,43 @@ class Planner:
         step = self.boundary.env.steps
         passes = []
         # path 存从细到粗的尺度指数，不记录运动经过的格点。每次真实决策重新选一次。
-        path = None
+        path = []
+        credits = []
+        self.metrics["direction_searches"] += 1
         for iteration in range(self.c.value_iterations):
             # 第 1 步  根据最新价值重新建细图。清空上一轮链缓存，保留 value_cache。
             # active 是连续状态编号列表，finest 将落在同一格点的状态合并为一个节点。
             self.chain_cache.clear()
             active, finest, fine_chain = fine.build(self, root)
-            # 第 2 步  首轮用 C 和 PUCT 选粗化方向。levels[0] 最细，levels[-1] 最粗。
-            if path is None:
-                levels, credits = search.select_path(self, finest, fine_chain)
-                path = [level.exp.tolist() for level in levels[1:]]
-            else:
-                # 其余轮次沿用格长，重新选每个格点的行为并向上投影。链相同也合法。
-                levels = frontier.rebuild_path(self, finest, path)
-            # 第 3 步  粗层发现值得补充的边界点时，回到细层采样并按原尺度重建。
-            levels = frontier.expand(self, active, levels)
+
+            # 第 2 步  每次只粗化一级。首轮逐级搜索，后续轮次按已选的尺度数重建。
+            levels = [finest]
+            chain = fine_chain
+            expansions = self.c.max_scales - 1 if iteration == 0 else len(path)
+            for level in range(expansions):
+                graph = levels[-1]
+                if iteration == 0:
+                    credit = search.choose_direction(self, graph, chain)
+                    if credit is None:  # 所有维度都已达到格长上限
+                        break
+                    credits.append(credit)
+                    # direction 是本级增量，path[level] 是下一张图的累计格长指数。
+                    path.append((graph.exp + credit.direction).tolist())
+
+                # 用当前链实际选中的行为建粗图。下一次选方向要读这张粗图的链。
+                view = graph.law_view(chain["selected"])
+                coarse = abstract_model(self, view, path[level])
+                levels.append(coarse)
+                chain = diffuse(self, coarse)
+
+            # 第 3 步  仅在粗层请求到新细格点时，按原尺度重新投影补点后的图。
+            additions = frontier.find_additions(self, levels)
+            if additions:
+                active.extend(additions)
+                levels = [fine.model(self, active)]
+                for scale in path:
+                    levels.append(abstract_model(self, levels[-1].law_view(), scale))
+
             graph = levels[0]
             index = graph.root
             before = graph.read(index)

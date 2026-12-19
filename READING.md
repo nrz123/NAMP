@@ -33,6 +33,17 @@
 
 **固定的是尺度序列。** `attach_values` 按尺度指数找到价值表，再用整数格点坐标查值。后两轮在同一套坐标上用最新价值重新建链。节点、动作和扩散路径可以变化，也可以完全相同。下一次真实行动会重新搜索尺度。
 
+### 逐级跟踪两次粗化
+
+在 [Planner.plan](namp/planner.py) 的 `credit = search.choose_direction(self, graph, chain)` 处设断点。案例 435100 的第一次真实决策中，这个断点只在 `iteration == 0` 命中两次。每次先看 `graph.exp` 和 `chain["layers"]`，再按 F8 查看 `credit.direction`。
+
+| 内层循环 | 送入 C 的链 | 本次指数增量 | 建图使用的累计指数 |
+|---|---|---|---|
+| `level == 0` | 细链，指数为 (0,0,0) | (0,1,1) | (0,1,1) |
+| `level == 1` | 第一次粗化得到的链，指数为 (0,1,1) | (0,1,1) | (0,2,2) |
+
+在 `chain = diffuse(self, coarse)` 处再设一个断点，按 F8 查看新链。三轮迭代各粗化两次，这一行共执行六次。若粗层发现需要补充的细格点，`for scale in path` 会在补点后依次重建粗图，沿用刚才的累计指数。最后在 `regression.coarse_to_fine` 里查看参与回传的链。
+
 ### 查看每一层的概率
 
 在 [Planner.plan](namp/planner.py) 的 `active, finest, fine_chain = fine.build(self, root)` 处按 F8，按 Alt + F8 查看 `fine_chain["layers"]`。案例 435100 第一次真实决策的第一轮完整迭代得到以下结果。列表下标表示扩散深度，字典把图内节点编号映射到首达概率。
@@ -69,9 +80,9 @@
 
 1. [fine.build](namp/fine.py) 从根点按到达概率补点。[sampling.estimate](namp/sampling.py) 将动作对应的后继样本汇成转移分布。连续动作拟合只负责提出新候选，拟合出的 0.8035629 也要重新采样评分。
 2. [diffuse](namp/diffusion.py) 让概率从根点的 1 开始传播。同层抵达同一点的概率先相加，之前层已到达的点记为重复。正负锚点停止扩散，价值贡献分别按 +1、−1 计算。双罐只有失败锚点，安全撑到期限由场景判为成功。
-3. [select_path](namp/search.py) 只在首轮执行。[SparseChain](namp/attention.py) 用相对格点坐标和首达概率表示根点周围的非零项。C 给出粗化方向先验，PUCT 结合历史回报和访问次数选出候选。满足分数及相似度条件的方向才加权融合。最终方向确定后才构造粗图。
+3. [choose_direction](namp/search.py) 在首轮每次粗化前调用一次。[SparseChain](namp/attention.py) 用相对格点坐标和首达概率表示根点周围的非零项。C 给出粗化方向先验，PUCT 结合历史回报和访问次数选出候选。满足分数及相似度条件的方向才加权融合。最终方向确定后才构造粗图。
 4. [Model.law_view](namp/graph.py) 为每个下层格点导出一条选中的运动规律。[Projection](namp/abstraction.py) 分别投影起点与终点。多个下层起点落入同一粗点时，各条规律分别成为可选抽象行为。普通粗层自循环记为停止质量，其他概率保持原值。缺少直接来源时可插值，邻点的终止事件不会复制为本点锚点。
-5. [frontier.expand](namp/frontier.py) 把粗层边界请求追溯到细层，在预算内补点。[coarse_to_fine](namp/regression.py) 先固定本轮各尺度前向链，再从最粗到最细逐级回传。各尺度内沿链逆序更新，全部完成才算一轮。
+5. [frontier.find_additions](namp/frontier.py) 把粗层边界请求追溯到细层，返回预算内可补充的样本。[coarse_to_fine](namp/regression.py) 先固定本轮各尺度前向链，再从最粗到最细逐级回传。各尺度内沿链逆序更新，全部完成才算一轮。
 
 ### 对着代码看一条价值公式
 
@@ -102,7 +113,7 @@ $G$ 是当前图。转移持续 $t$ 步、概率为 $p$ 时，折扣权重为 $p
 
 ### 跟着案例 435100 读一次 PUCT
 
-在 [search.py](namp/search.py) 的 `_choose` 里，`directions[i]` 是第 i 个方向，`heads[i]` 才是它对应的 C 输出槽。第一步第一次粗化时会看到以下数值。各列下标从 0 开始，表中分数保留四位小数。
+在 [search.py](namp/search.py) 的 `choose_direction` 里，`directions[i]` 是第 i 个方向，`heads[i]` 才是它对应的 C 输出槽。第一步第一次粗化时会看到以下数值。各列下标从 0 开始，表中分数保留四位小数。
 
 | 候选下标 i | 方向增量 | 输出槽 | 先验 P | 最终分数 S |
 |---:|---|---:|---:|---:|

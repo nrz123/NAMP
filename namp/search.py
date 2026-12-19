@@ -10,9 +10,7 @@ import torch
 from torch import Tensor
 from torch.nn import functional as F
 
-from .abstraction import abstract_model
 from .attention import SparseChain, output_heads
-from .diffusion import diffuse
 from .puct import PUCT
 
 if TYPE_CHECKING:
@@ -94,7 +92,13 @@ class Credit:
     direction: np.ndarray  # 给整数格点投影使用的最终增量
 
 
-def _choose(planner, graph, features, directions):
+def choose_direction(planner: Planner, graph, chain) -> Credit | None:
+    """根据当前尺度的链选一次粗化方向。没有可扩维度时返回 None。"""
+    directions = candidates(planner, graph.exp)
+    if not len(directions):
+        return None
+    features = SparseChain.from_chain(graph, chain, planner.c.c_window)
+
     # 匹配完整上下文。即使两个节点的格长相同，首达概率不同也要分别统计。
     context = (tuple(graph.exp), features, tuple(map(tuple, directions)))
     if context not in planner.tree:
@@ -110,27 +114,6 @@ def _choose(planner, graph, features, directions):
     scores, ranked = node.rank(prior, planner.c.search_budget)
     direction, target = top_blend(planner.c, directions, scores, ranked)
     return Credit(node, features, heads, target, direction)
-
-
-def select_path(planner: Planner, finest, fine_chain):
-    """每次真实决策只在首轮调用。后续迭代固定指数序列，沿用同一套格点坐标。"""
-    levels, credits = [finest], []
-    planner.metrics["direction_searches"] += 1
-    for _ in range(planner.c.max_scales - 1):
-        # 每次都以刚生成的图为起点，所以下一级看到的是当前精度的首达概率。
-        graph = levels[-1]
-        directions = candidates(planner, graph.exp)
-        if not len(directions):
-            break
-        # 首次直接读取建细图时保存的链。以后每次都在刚生成的粗图上取链。
-        chain = fine_chain if graph is finest else diffuse(planner, graph)
-        features = SparseChain.from_chain(graph, chain, planner.c.c_window)
-        credit = _choose(planner, graph, features, directions)
-        # 只为最终方向建图。上层继承刚才扩散实际采用的下层规律。
-        view = graph.law_view(chain["selected"])
-        levels.append(abstract_model(planner, view, graph.exp + credit.direction))
-        credits.append(credit)
-    return levels, credits
 
 
 def settle(planner, pending, reward):

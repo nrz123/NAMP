@@ -1,11 +1,10 @@
-"""把粗层前沿请求逐层回溯到细层，在预算内补点并重建。"""
+"""把粗层前沿请求逐层回溯到细层，在预算内选出待补样本。"""
 
 from __future__ import annotations
 
 from collections import Counter, defaultdict
 from typing import TYPE_CHECKING
 
-from . import abstraction, fine
 from .diffusion import diffuse
 from .graph import ChildEdge
 
@@ -39,15 +38,6 @@ def descend_frontier(levels, front):
     return masses
 
 
-def rebuild_path(planner, finest, scales):
-    """固定格长序列。逐层读取当前下层所选的抽象行为。"""
-    # 每次用新下层图的当前最优探索选择生成上层。固定指数保证能读到原尺度的价值。
-    levels = [finest]
-    for scale in scales:
-        levels.append(abstraction.abstract_model(planner, levels[-1].law_view(), scale))
-    return levels
-
-
 def _new_witnesses(planner, known, resolved):
     buckets = defaultdict(Counter)
     ranking = Counter()
@@ -68,9 +58,9 @@ def _new_witnesses(planner, known, resolved):
     ]
 
 
-def expand(planner: Planner, active, levels):
+def find_additions(planner: Planner, levels):
     if len(levels) < 2 or levels[0].n >= planner.point_budget:
-        return levels
+        return []
 
     resolved = Counter()
     for index, graph in enumerate(levels[1:], start=1):
@@ -82,10 +72,4 @@ def expand(planner: Planner, active, levels):
         for key, score in descend_frontier(levels[: index + 1], ranked).items():
             resolved[key] = max(resolved[key], score)
 
-    additions = _new_witnesses(planner, levels[0].point_ix, resolved)
-    if not additions:
-        return levels
-    # 仅在找到有效新样本后重建图，仍沿用本次决策已经选好的全部尺度。
-    active.extend(additions)
-    finest = fine.model(planner, active)
-    return rebuild_path(planner, finest, [level.exp for level in levels[1:]])
+    return _new_witnesses(planner, levels[0].point_ix, resolved)
