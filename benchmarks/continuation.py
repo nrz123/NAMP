@@ -76,7 +76,11 @@ def check_frozen(rows, expected, config=Config()):
             )
             check_path(step["path"], config)
             assert len(step["path"]) == len(step["inputs"])
-            assert len(step["reach"]) == config.value_iterations
+            assert (
+                config.value_iterations
+                <= len(step["reach"])
+                <= (config.value_iterations + config.root_extra_iterations)
+            )
             for iteration in step["reach"]:
                 assert len(iteration) == 1 + len(step["path"])
                 assert all(0 <= level["depth"] <= config.depth for level in iteration)

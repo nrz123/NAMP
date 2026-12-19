@@ -16,11 +16,11 @@ from namp import Config
 from namp.training import _digest, _summary
 
 
-def check_training(rows, start, end):
-    assert [r["case"] for r in rows] == list(range(FIRST, FIRST + COUNT))
+def check_training(rows, start, end, config=DEEP, first=FIRST, count=COUNT):
+    assert [r["case"] for r in rows] == list(range(first, first + count))
     previous = _summary(start)
     for row in rows:
-        check_episode(row, DEEP)
+        check_episode(row, config)
         info = row["training"]
         assert info["loaded"] and info["before"] == previous
         after = info["after"]
@@ -31,7 +31,9 @@ def check_training(rows, start, end):
         # 有些动作在第三次粗化前已触及所有维度的上限。按实际方向记录核对访问增量。
         credits = sum(w["credits"] for w in row["windows"])
         assert isclose(after["visits"] - previous["visits"], credits, abs_tol=1e-8)
-        assert row["metrics"]["complete_iterations"] == row["steps"] * DEEP.value_iterations
+        assert row["metrics"]["complete_iterations"] == sum(
+            len(s["passes"]) for s in steps(row)
+        )
         assert row["metrics"]["direction_searches"] == row["steps"]
         for window in row["windows"]:
             assert window["credits"] == sum(
@@ -41,8 +43,8 @@ def check_training(rows, start, end):
             for i, record in enumerate(step["passes"]):
                 assert record["priors"] == (len(record["path"]) if i == 0 else 0)
                 assert len(record["depths"]) == len(record["nodes"]) == len(record["path"]) + 1
-                assert all(0 <= d <= DEEP.depth for d in record["depths"])
-                assert record["nodes"][0] <= DEEP.budget_cap
+                assert all(0 <= d <= config.depth for d in record["depths"])
+                assert record["nodes"][0] <= config.budget_cap
         previous = after
     assert previous == _summary(end)
 

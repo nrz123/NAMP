@@ -98,6 +98,25 @@ def unassigned_mass(graph, index, row):
     return total
 
 
+def root_missing(graph):
+    """每个根动作仍缺少后继价值的概率质量。已写入的 0 也算覆盖。"""
+    return [unassigned_mass(graph, graph.root, row) for row in graph.rows[graph.root]]
+
+
+def next_root_action(graph, missing, representatives, attempts):
+    """优先补代表动作，再补拟合动作。预算紧张时避免反复选择同一条未覆盖分支。"""
+    rows = graph.rows[graph.root]
+    scores = graph.scores(graph.root)
+    pending = [j for j, mass in enumerate(missing) if mass > 0]
+    if not pending:
+        return None
+
+    def priority(j):
+        return (j < representatives, -attempts[rows[j].action], missing[j], scores[j])
+
+    return rows[max(pending, key=priority)].action
+
+
 def verify_execution(planner, graph, index, scores, chosen):
     """原选择有未知后继时按原顺序优先、再按 Q 降序，寻找短期可行见证。
     不改链、访问计数或价值。第二步只枚举代表动作，无见证不等于无连续解。

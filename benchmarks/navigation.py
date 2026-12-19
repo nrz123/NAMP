@@ -61,7 +61,10 @@ def check_episode(row, config=None):
         np.testing.assert_allclose(env.step(step["action"]), step["state"], atol=1e-10, rtol=0)
         assert env.event(env.s) == step["event"]
         passes = step["passes"]
-        assert [p["search"] for p in passes] == [True, False, False]
+        minimum = config.value_iterations if config else 3
+        extra = config.root_extra_iterations if config else 0
+        assert minimum <= len(passes) <= minimum + extra
+        assert [p["search"] for p in passes] == [True] + [False] * (len(passes) - 1)
         assert all(p["path"] == passes[0]["path"] for p in passes)
         if config is None:
             assert len(passes[0]["path"]) == (0 if row["arm"] == "fine" else 2)

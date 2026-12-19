@@ -194,6 +194,7 @@ class Model:
         self.store = {}
         self.root = root_index
         self.bonus = None
+        self.root_choice = None  # 仅补算时指定前向扩散行，不影响回传和最终执行的 argmax
         self.lower_selected_rows = ()
         self.n = len(groups)
         self.maxa = max(map(len, rows))
@@ -297,7 +298,10 @@ class Model:
     def plan_select(self):
         """扩散和规律导出使用探索奖励，价值回传和动作拟合使用纯 Q。"""
         q = self.scores()
-        return np.argmax(q if self.bonus is None else q + self.bonus, axis=1)
+        chosen = np.argmax(q if self.bonus is None else q + self.bonus, axis=1)
+        if self.root_choice is not None:
+            chosen[self.root] = self.root_choice
+        return chosen
 
     def best_action(self, index, values):
         scores = self.scores(index, values)

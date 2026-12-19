@@ -160,3 +160,20 @@ python -m benchmarks.deeper runs/r135
 训练使用初态 132049 至 132112，评测固定使用 134001 至 134008。每个轨迹窗口正常更新 C 与 PUCT，每完成一个回合原子保存 `progress.json.gz`。中断后重跑原命令即可，未完整保存的回合从头重演。更换参数要用新目录。下一批可执行 `python -m experiments.deeper runs/next --source runs/r135 --first 132113`。训练存档与评测副本相互隔离。
 
 [R135 训练末态与冻结评测](navigation135/README.md) 提供已完成的 64 回合日志和可直接接续的 C、PUCT 快照。直接核对存档用 `python -m benchmarks.deeper`。从本批末态新增训练用 `python -m experiments.deeper runs/next135 --source navigation135 --first 132113`。
+
+### R136 根动作覆盖与按需补算
+
+从 R135 末态训练下一批 8 个无人机初态，可在 PyCharm 里选择模块名 `experiments.root_coverage`，参数填 `runs/r136`，工作目录选项目根目录。中断后重跑原命令即可。第二条命令重算旧版对照的根动作评分，第三条核对整批轨迹、存档与指标。
+
+```bash
+python -m experiments.root_coverage runs/r136
+python -m benchmarks.root_coverage runs/r136 --reference
+python -m benchmarks.root_coverage runs/r136
+```
+
+[实验配置](experiments/root_coverage.py) 在 R135 的基础上启用两个通用选项。默认 `Config()` 保留旧实验行为，其他环境可通过 `Config(root_extra_iterations=10, independent_interp=True)` 启用。
+
+- [Planner.plan](namp/planner.py) 先做 3 次常规迭代，只有第一轮选粗化方向。每次回传后，`passes[-1]["missing"]` 按候选动作顺序记录普通后继仍缺价值的概率质量。锚点和已停止的事件不需要再查值，明确写入的零价值也算已赋值。覆盖只说明后继有可查的价值，无法保证估计准确。
+- [policy.next_root_action](namp/policy.py) 优先补代表动作，再补拟合动作。同类中先选补算次数较少的动作，再按缺值质量和 Q 从高到低选择。补算沿用首轮尺度，完整执行建链和回传，最多追加 10 轮。补齐后立即停止。每轮的 `target` 仅指定细链从根点出发的动作，其他格点、回传和最终执行仍各自选动作。
+- [细图构建](namp/fine.py) 保留待补的连续动作，避免重新拟合后换掉目标。根点一层容纳不下全部后继时，补算先接纳未赋值的点。若到上限仍缺值，仅在最终选动作时按未赋值概率乘以一步折扣扣分，相当于暂用 −1 估值，不写回价值表。原有停滞保护和两步复核继续生效。
+- [粗层建图](namp/abstraction.py) 允许每张粗图独立增加最多 4 个插值点。细图上限仍为 36 个格点。新增推演不增加方向搜索记录，仍按每 4 步或遇到终止事件向 C 和 PUCT 结算。

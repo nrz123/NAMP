@@ -45,6 +45,7 @@ class Planner:
         # 每步重建图和拟合缓存，候选决策只允许执行一次。
         self.plan_root = self._decision_ticket = None
         self.point_budget = cfg.budget
+        self.root_target = None
         self.row_cache = {}
         self.fit_cache = {}
         self.chain_cache = {}
@@ -85,7 +86,9 @@ class Planner:
         path = []
         credits = []
         self.metrics["direction_searches"] += 1
-        for iteration in range(self.c.value_iterations):
+        self.root_target = None
+        attempts = Counter()
+        for iteration in range(self.c.value_iterations + self.c.root_extra_iterations):
             # 第 1 步  根据最新价值重新建细图。清空上一轮链缓存，保留 value_cache。
             # active 是连续状态编号列表，finest 将落在同一格点的状态合并为一个节点。
             self.chain_cache.clear()
@@ -138,6 +141,17 @@ class Planner:
             # 只检查坐标尺度是否一致，以保证上轮保存的 V 仍能按格点坐标找到。
             if passes[-1]["path"] != path:
                 raise RuntimeError("grid scales changed within a decision")
+            if self.c.root_extra_iterations:
+                missing = policy.root_missing(graph)
+                passes[-1].update(missing=missing, target=self.root_target)
+                if iteration + 1 >= self.c.value_iterations:
+                    self.root_target = policy.next_root_action(
+                        graph, missing, len(self.actions), attempts
+                    )
+                    if self.root_target is None:
+                        break
+                    attempts[self.root_target] += 1
+        self.root_target = None
         if self.boundary.root() != root or self.boundary.env.steps != step:
             raise RuntimeError("the real environment moved during planning")
         # 所有迭代结束后才选一次真实动作。下一站是 _choose_action，再回到 _run_window。
@@ -148,7 +162,11 @@ class Planner:
         """最终动作使用最新细层 Q，依次考虑停滞保护和可选复核。"""
         index = graph.root
         # scores[j] 是第 j 个候选的 Q。argmax 得到下标，停滞保护和复核可能改选。
-        scores = graph.scores(index)
+        scores = graph.scores(index)[: len(graph.rows[index])]
+        if self.c.root_extra_iterations:
+            # 细图每条边历时一步。到上限仍缺值的概率按失败价值 −1 保守评分，
+            # 不把临时估计写回格点表，不改变扩散概率或已赋的零值。
+            scores = scores - self.layer_decay * np.asarray(passes[-1]["missing"])
         chosen = policy.execution_choice(self, graph, index, scores, int(np.argmax(scores)))
         chosen, verification = policy.verify_execution(self, graph, index, scores, chosen)
         action = graph.rows[index][chosen].action

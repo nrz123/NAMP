@@ -192,7 +192,9 @@ def abstract_model(planner: Planner, lower: LawView, exp) -> Model:
         return planner.attach_values(graph)
 
     graph = assemble()
-    limit = min(planner.c.interp_budget, planner.point_budget - direct)
+    limit = planner.c.interp_budget
+    if not planner.c.independent_interp:
+        limit = min(limit, planner.point_budget - direct)
     for _ in range(limit):
         chain = diffuse(planner, graph)
         unknown = Counter(

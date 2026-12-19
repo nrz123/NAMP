@@ -61,6 +61,10 @@ class Config:
     escape_fail: float = 0.05  # 脱困候选在两组样本中都需满足的失败概率上限
     verify_unknown: bool = False  # 精确动力学下可选，执行前仅复核未知后继
 
+    # 根动作覆盖。默认关闭两个新选项，便于按旧预算逐步回放历史轨迹。
+    root_extra_iterations: int = 0  # 完成常规迭代后，最多再为未赋值后继补做几轮
+    independent_interp: bool = False  # 每张粗图可独立使用 interp_budget 个插值点
+
     def __post_init__(self):
         if self.verify_unknown and self.use_b:
             raise ValueError("two-step verification requires exact dynamics")

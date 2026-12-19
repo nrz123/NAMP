@@ -87,8 +87,18 @@ def model(planner, active, fit_groups=None):
     # rows[i][j] 对应格点 points[i] 的第 j 个动作。先计算代表动作，再尝试补充拟合动作。
     rows = [[_cached_row(planner, group[0], a) for a in planner.actions] for group in groups]
 
+    # 固定上轮提出的连续动作，避免补算时重新拟合又换成另一个未覆盖的动作。
+    target = getattr(planner, "root_target", None)
+    fixed_fit = target is not None and target not in planner.actions
+    if fixed_fit:
+        rows[0].append(_cached_row(planner, groups[0][0], target, True))
+
     def assemble():
-        return planner.attach_values(Model(groups, rows, planner.fine_exp, points))
+        graph = planner.attach_values(Model(groups, rows, planner.fine_exp, points))
+        # 同一轮可能先增长、再补点重建，所有细图都要使用同一个根动作。
+        if target is not None:
+            graph.root_choice = next(j for j, r in enumerate(rows[0]) if r.action == target)
+        return graph
 
     graph = assemble()
     if not planner.c.fit:
@@ -97,6 +107,8 @@ def model(planner, active, fit_groups=None):
     changed = False
     for i, group in enumerate(groups):
         if len(rows[i]) < 2 or (fit_groups is not None and i not in fit_groups):
+            continue
+        if i == 0 and fixed_fit:
             continue
         values = scores[i, : len(rows[i])]
         # 代表动作及顺序在一次决策内固定，同一组 Q 只求解一次。
@@ -155,6 +167,10 @@ def _admit(planner, active, graph, edges):
         planner.metrics["budget_increases"] += 1
     planner.metrics["peak_budget"] = max(planner.metrics["peak_budget"], planner.point_budget)
 
+    # 补算根动作时，若一层装不下，先收未赋值后继。同类仍按首达概率排序。
+    # 上轮已赋值的点即使暂时在图外，评估 Q 时仍可按坐标读回。
+    if graph.n == 1 and graph.root_choice is not None and len(ranked) > limit - 1:
+        ranked.sort(key=lambda item: item[0] in graph.store)
     added = {}
     for point, weight in ranked:
         if graph.n + len(added) >= limit or not witnesses[point]:

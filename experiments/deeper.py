@@ -57,6 +57,10 @@ def run(folder, source=RESULT, first=FIRST, count=COUNT, config=DEEP):
         progress = folder / "progress.json.gz"
         if progress.exists():
             batch = read(progress)
+            # 旧断点缺少新增的可选项。只给旧配置补默认值，不能借恢复之机改变参数。
+            stored = batch["settings"]["config"]
+            stored.setdefault("root_extra_iterations", 0)
+            stored.setdefault("independent_interp", False)
             if batch["settings"] != settings:
                 raise ValueError("resume requires the original cases, checkpoint and config")
         else:

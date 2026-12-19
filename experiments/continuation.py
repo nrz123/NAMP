@@ -79,6 +79,13 @@ def evaluate(case, source, config=Config(verify_unknown=True)):
                     goal_cells=len(planner.anchor_ids),
                 )
             )
+            if config.root_extra_iterations:
+                decisions[-1].update(
+                    missing=decision.passes[-1]["missing"],
+                    initial_missing=decision.passes[config.value_iterations - 1]["missing"],
+                    candidates=decision.candidates,
+                    verification=decision.verification,
+                )
             if event:
                 break
         if (
