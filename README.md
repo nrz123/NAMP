@@ -158,3 +158,5 @@ python -m benchmarks.deeper runs/r135
 在 PyCharm 里选模块名 `experiments.deeper`，参数填 `runs/r135`，工作目录选项目根目录。在 [Planner.plan](namp/planner.py) 的 `passes.append` 处查看 `depths`，从左到右对应最细到最粗各链到达的最后一个非空层，根层记为 0。仅首轮完整迭代选方向，之后两轮沿用尺度并按更新后的价值重建链。某条链提前终止或所有维度已到粗化上限时，实际层数会少于上限。
 
 训练使用初态 132049 至 132112，评测固定使用 134001 至 134008。每个轨迹窗口正常更新 C 与 PUCT，每完成一个回合原子保存 `progress.json.gz`。中断后重跑原命令即可，未完整保存的回合从头重演。更换参数要用新目录。下一批可执行 `python -m experiments.deeper runs/next --source runs/r135 --first 132113`。训练存档与评测副本相互隔离。
+
+[R135 训练末态与冻结评测](navigation135/README.md) 提供已完成的 64 回合日志和可直接接续的 C、PUCT 快照。直接核对存档用 `python -m benchmarks.deeper`。从本批末态新增训练用 `python -m experiments.deeper runs/next135 --source navigation135 --first 132113`。

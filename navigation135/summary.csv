@@ -1,0 +1,4 @@
+group,episodes,gate1,gate2,goal,fine_m,coarse_m,increased,reduced,mean_dead,first_gate_lateral_m,first_gate_vertical_m,calls_per_step,decisions,four_scales,mean_fine_depth,max_depth
+original,8,3,0,0,1.0,1.1875,3,0,0,1.0951840195197768,0.33947409880842305,4433.83,58,0,1.6724137931034482,4
+before,8,3,0,0,1.5,1.8125,5,0,0,1.0951840195197768,0.33947409880842305,8646.22,58,58,2.086206896551724,4
+after,8,3,0,0,1.5,2.0,8,0,0,1.0951840195197768,0.33947409880842305,8679.6,58,58,2.0344827586206895,5
