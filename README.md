@@ -135,3 +135,5 @@ python -m experiments.navigation runs/nav_next --first 132009 --count 8
 ```
 
 [R133 窗口覆盖与格点预算诊断](navigation133/README.md) 复核了 R132 的 16 条完整轨迹，在无人机新初态上测试了四种窗口与格长组合。使用 `python -m benchmarks.coverage` 核对训练连续性并打印汇总。
+
+[R134 持续训练与冻结评测](navigation134/README.md) 接续 R133 的原配置无人机分支。使用 `python -m experiments.continuation runs/next134 --first 132049 --count 32` 可从 R134 末态继续，之前的对照与储罐存档保持独立。
