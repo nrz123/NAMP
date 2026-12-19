@@ -6,7 +6,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from time import perf_counter
 
-from benchmarks.checkpoint import compare_final
+from benchmarks.checkpoint import align_legacy_windows, compare_final
 from namp import Config, run_episode
 from scenarios.run import ARMS, GROUPS, ROOT, STREAMS
 
@@ -14,6 +14,7 @@ from scenarios.run import ARMS, GROUPS, ROOT, STREAMS
 def check_result(path, arm, result, ref, previous, strict_digest):
     # JSON 存档将动作元组编码为列表。只比较决策与学习结果，建图计数单列。
     row = json.loads(json.dumps(result))
+    align_legacy_windows(row["windows"])
     if arm == "baseline":
         # 历史基线没有复核字段。确认本次也没有复核，再对齐格式。
         for window in row["windows"]:

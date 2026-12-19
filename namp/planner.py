@@ -123,13 +123,14 @@ class Planner:
             index = graph.root
             before = graph.read(index)
             # 第 4 步  在此按 F8，比较 before 和 graph.read(index)，看根点的 V 如何更新。
-            regression.coarse_to_fine(self, levels)
+            depths = regression.coarse_to_fine(self, levels)
             passes.append(
                 dict(
                     search=iteration == 0,
                     priors=len(credits) if iteration == 0 else 0,
                     path=[g.exp.tolist() for g in levels[1:]],
                     nodes=[g.n for g in levels],
+                    depths=depths,
                     before=before,
                     after=graph.read(index),
                 )

@@ -8,6 +8,16 @@ import numpy as np
 from namp.training import _digest
 
 
+def align_legacy_windows(windows):
+    """R129 和 R131 未保存链深。校验新增字段后，仅从回放副本移除该字段。"""
+    for window in windows:
+        for step in window["steps"]:
+            for record in step["passes"]:
+                depths = record.pop("depths")
+                if len(depths) != len(record["nodes"]) or min(depths) < 0:
+                    raise AssertionError("invalid chain depths")
+
+
 def compare_final(actual_path, archived_path, actual_hash, archived_hash):
     with gzip.open(actual_path) as stream:
         actual = json.load(stream)

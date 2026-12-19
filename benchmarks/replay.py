@@ -8,7 +8,7 @@ from functools import partial
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from benchmarks.checkpoint import compare_final
+from benchmarks.checkpoint import align_legacy_windows, compare_final
 from namp import Config, run_episode
 from scenarios.run import GROUPS, ROOT, STREAMS
 
@@ -41,6 +41,7 @@ def replay(item, *, strict_digest=False):
             if strict_digest and previous != record["training"][1]:
                 raise AssertionError(f"{case} differs from the historical digest")
             history = result["windows"]
+            align_legacy_windows(history)
             decisions = [d for w in history for d in w["steps"]]
             actual = dict(
                 trajectory=[

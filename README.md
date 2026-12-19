@@ -137,3 +137,24 @@ python -m experiments.navigation runs/nav_next --first 132009 --count 8
 [R133 窗口覆盖与格点预算诊断](navigation133/README.md) 复核了 R132 的 16 条完整轨迹，在无人机新初态上测试了四种窗口与格长组合。使用 `python -m benchmarks.coverage` 核对训练连续性并打印汇总。
 
 [R134 持续训练与冻结评测](navigation134/README.md) 接续 R133 的原配置无人机分支。使用 `python -m experiments.continuation runs/next134 --first 132049 --count 32` 可从 R134 末态继续，之前的对照与储罐存档保持独立。
+
+### R135 无人机加深搜索
+
+在项目根目录执行以下命令。第一条从 R134 末态连续训练 64 回合，并在同一组 8 个留出初态上分别评测训练前后的快照。第二条核对这批标准实验的动作、存档和回传记录。
+
+```bash
+python -m experiments.deeper runs/r135
+python -m benchmarks.deeper runs/r135
+```
+
+| 参数 | R134 | R135 | 含义 |
+|---|---:|---:|---|
+| `--count` | 32 | 64 | 本批新增训练回合 |
+| `--depth` | 12 | 24 | 各尺度单条链的推演上限 |
+| `--max-scales` | 3 | 4 | 含最细层的尺度数上限 |
+| `--budget` | 14 | 28 | 细图初始格点预算 |
+| `--budget-cap` | 18 | 36 | 细图扩容上限 |
+
+在 PyCharm 里选模块名 `experiments.deeper`，参数填 `runs/r135`，工作目录选项目根目录。在 [Planner.plan](namp/planner.py) 的 `passes.append` 处查看 `depths`，从左到右对应最细到最粗各链到达的最后一个非空层，根层记为 0。仅首轮完整迭代选方向，之后两轮沿用尺度并按更新后的价值重建链。某条链提前终止或所有维度已到粗化上限时，实际层数会少于上限。
+
+训练使用初态 132049 至 132112，评测固定使用 134001 至 134008。每个轨迹窗口正常更新 C 与 PUCT，每完成一个回合原子保存 `progress.json.gz`。中断后重跑原命令即可，未完整保存的回合从头重演。更换参数要用新目录。下一批可执行 `python -m experiments.deeper runs/next --source runs/r135 --first 132113`。训练存档与评测副本相互隔离。

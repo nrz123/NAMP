@@ -45,7 +45,14 @@ def steps(row):
     return [s for w in row["windows"] for s in w["steps"]]
 
 
-def check_episode(row):
+def check_path(path, config):
+    # 各维都已达到指数上限时，即使还有尺度预算，也不会强制粗化。
+    assert len(path) < config.max_scales
+    if len(path) < config.max_scales - 1:
+        assert path and all(x == config.max_exp for x in path[-1])
+
+
+def check_episode(row, config=None):
     env = TASKS[row["task"]](row["case"])
     np.testing.assert_array_equal(env.s, row["start"])
     for step in steps(row):
@@ -56,7 +63,10 @@ def check_episode(row):
         passes = step["passes"]
         assert [p["search"] for p in passes] == [True, False, False]
         assert all(p["path"] == passes[0]["path"] for p in passes)
-        assert len(passes[0]["path"]) == (0 if row["arm"] == "fine" else 2)
+        if config is None:
+            assert len(passes[0]["path"]) == (0 if row["arm"] == "fine" else 2)
+        else:
+            check_path(passes[0]["path"], config)
     assert env.steps == row["steps"]
     assert env.event(env.s) == row["event"]
     if row["outcome"] == "timeout":

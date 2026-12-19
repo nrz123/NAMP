@@ -8,7 +8,7 @@ from statistics import mean
 import numpy as np
 import torch
 
-from benchmarks.navigation import check_episode
+from benchmarks.navigation import check_episode, check_path
 from experiments.continuation import GROUPS, HOLDOUT, RESULT, START, combine, read
 from experiments.direction_probe import PATHS
 from namp import Config
@@ -64,7 +64,7 @@ def direction_changes(before, after):
     return dict(changes)
 
 
-def check_frozen(rows, expected):
+def check_frozen(rows, expected, config=Config()):
     assert [r["case"] for r in rows] == list(HOLDOUT)
     for row in rows:
         assert row["start"] == expected
@@ -74,15 +74,20 @@ def check_frozen(rows, expected):
             np.testing.assert_allclose(
                 env.step(step["action"]), step["state"], rtol=0, atol=1e-10
             )
-            assert len(step["reach"]) == 3 and all(len(it) == 3 for it in step["reach"])
-            assert len(step["path"]) == len(step["inputs"]) == 2
+            check_path(step["path"], config)
+            assert len(step["path"]) == len(step["inputs"])
+            assert len(step["reach"]) == config.value_iterations
+            for iteration in step["reach"]:
+                assert len(iteration) == 1 + len(step["path"])
+                assert all(0 <= level["depth"] <= config.depth for level in iteration)
         assert env.event(env.s) and env.outcome(env.s) == row["outcome"]
 
 
 def summary(group, rows):
     # 每个初态取执行第一步之前最后一次完整迭代，避免因失败时刻不同而改变样本数。
     first = [r["steps"][0]["reach"][-1] for r in rows]
-    fine, _, coarse = zip(*first)
+    fine = [levels[0] for levels in first]
+    coarse = [levels[-1] for levels in first]
     return dict(
         group=group,
         episodes=len(rows),

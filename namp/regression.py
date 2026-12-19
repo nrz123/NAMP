@@ -71,3 +71,5 @@ def coarse_to_fine(planner, levels):
     policy.commit_visits(planner, passes)
     # 所有尺度都已处理完，到这里才算一次完整迭代。
     planner.metrics["complete_iterations"] += 1
+    # 从细到粗记录回传所用链的实际深度。根点为第 0 层，不计入推演步数。
+    return [len(chain["layers"]) - 1 for _, chain in passes]

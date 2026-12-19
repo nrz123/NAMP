@@ -46,9 +46,9 @@ def extent(planner, graph, chain):
     )
 
 
-def evaluate(case, source):
+def evaluate(case, source, config=Config(verify_unknown=True)):
     env = DroneGates(case)
-    planner = Planner(env, Config(verify_unknown=True))
+    planner = Planner(env, config)
     decisions = []
     commit_visits = policy.commit_visits
 

@@ -89,6 +89,10 @@ class RefactorTest(unittest.TestCase):
         with patch.object(planner.C, "prior", wraps=planner.C.prior) as prior:
             decision = planner.plan()
         self.assertEqual(prior.call_count, 1)
+        for iteration in decision.passes:
+            self.assertEqual(len(iteration["depths"]), 2)
+            self.assertEqual(len(iteration["depths"]), len(iteration["nodes"]))
+            self.assertTrue(all(0 <= depth <= planner.c.depth for depth in iteration["depths"]))
         self.assertEqual([p["path"] for p in decision.passes], [[[1]], [[1]], [[1]]])
 
     def test_batched_scores_match_local_backup(self):
