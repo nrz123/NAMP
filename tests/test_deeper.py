@@ -15,7 +15,7 @@ if find_spec("mujoco"):
 @unittest.skipUnless(find_spec("mujoco"), "requires navigation extra")
 class DeeperTest(unittest.TestCase):
     def test_resume_only_committed_episodes(self):
-        def simulate(case, state, config, folder):
+        def simulate(case, state, config, folder, peak):
             updated = dict(c=state["c"] + 2, tree=state["tree"] + 1)
             info = dict(
                 loaded=True,
@@ -29,16 +29,19 @@ class DeeperTest(unittest.TestCase):
             out = origin / "batch"
             state = dict(c=7, tree=5)
             _save(origin / "base.json.gz", state)
-            first = simulate(1, state, None, out)
+            first = simulate(1, state, None, out, 0.0)
             with patch.object(deeper, "train_case", side_effect=[first, InterruptedError]):
                 with self.assertRaises(InterruptedError):
                     deeper.run(out, origin, 1, 2)
             with self.assertRaisesRegex(ValueError, "resume requires"):
                 deeper.run(out, origin, 1, 2, replace(deeper.DEEP, depth=8))
+            # 更改锚点定义也必须开启新批次，不能把两种评分混到同一个断点中。
+            with self.assertRaisesRegex(ValueError, "resume requires"):
+                deeper.run(out, origin, 1, 2, gate_anchor_peak=0.3)
             with patch.object(deeper, "train_case", side_effect=simulate) as train:
                 deeper.run(out, origin, 1, 2)
                 deeper.run(out, origin, 1, 2)
-                train.assert_called_once_with(2, first[1], deeper.DEEP, out)
+                train.assert_called_once_with(2, first[1], deeper.DEEP, out, 0.0)
             self.assertEqual(deeper.read(origin / "base.json.gz"), state)
             self.assertEqual(deeper.read(out / "base.json.gz"), dict(c=11, tree=7))
             rows = deeper.read(out / "base_episodes.json.gz")

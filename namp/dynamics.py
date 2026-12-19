@@ -93,6 +93,9 @@ class FineDynamics:
     def event(self, handle):
         return self.env.event(self._states[handle])
 
+    def waypoint_reward(self, handle):
+        return self.env.waypoint_reward(self._states[handle])
+
     def score(self, handle):
         return self.env.score(self._states[handle])
 

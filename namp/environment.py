@@ -41,6 +41,10 @@ class Environment(ABC):
     def score(self, state) -> float:
         """返回 [-1, 1] 内的任务得分。"""
 
+    def waypoint_reward(self, state) -> float:
+        """到达非终止里程碑时的一次性奖励。场景负责保证不会因停留而重复触发。"""
+        return 0.0
+
     def search_context(self, state):
         """场景可提供与格点维数相同的任务特征，如相对目标和速度。"""
         return None

@@ -19,7 +19,8 @@ def first_decision(group, row):
     expected = row["steps"][0]
     override = force_first(expected["path"]) if group == "swapped" else nullcontext()
     planner = Planner(
-        DroneGates(row["case"]), Config(paired_feedback=False, verify_unknown=True)
+        DroneGates(row["case"], gate_anchor_peak=0.0),
+        Config(paired_feedback=False, verify_unknown=True),
     )
     with (
         TemporaryDirectory() as tmp,

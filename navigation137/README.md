@@ -47,8 +47,8 @@ python -m unittest discover -s tests -v
 python -m benchmarks.credit
 python -m benchmarks.credit --pairs
 python -m benchmarks.credit_control
-python -m experiments.credit runs/r137
+python -m experiments.credit runs/r137 --gate-anchor-peak 0
 python -m benchmarks.credit runs/r137
 ```
 
-新一批可运行 `python -m experiments.credit runs/next137 --source navigation137 --first 132129 --count 8`。重启同一批时保持目录和参数不变，脚本按已保存的完整回合接续。
+新一批可运行 `python -m experiments.credit runs/next137 --source navigation137 --first 132129 --count 8 --gate-anchor-peak 0`。重启同一批时保持目录和参数不变，脚本按已保存的完整回合接续。

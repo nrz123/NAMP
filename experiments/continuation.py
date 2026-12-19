@@ -46,8 +46,10 @@ def extent(planner, graph, chain):
     )
 
 
-def evaluate(case, source, config=Config(paired_feedback=False, verify_unknown=True)):
-    env = DroneGates(case)
+def evaluate(
+    case, source, config=Config(paired_feedback=False, verify_unknown=True), *, gate_anchor_peak=0.0
+):
+    env = DroneGates(case, gate_anchor_peak=gate_anchor_peak)
     planner = Planner(env, config)
     decisions = []
     commit_visits = policy.commit_visits
@@ -97,6 +99,7 @@ def evaluate(case, source, config=Config(paired_feedback=False, verify_unknown=T
     return dict(
         case=case,
         start=info["before"]["state_sha256"],
+        gate_anchor_peak=gate_anchor_peak,
         outcome=env.outcome(env.s),
         calls=env.calls - env.steps,
         steps=decisions,

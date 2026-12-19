@@ -139,6 +139,11 @@ def _direct_rows(planner, projection):
                 inferred=source.inferred,
             )
             row.front = projection.route(index, row.law)
+            # 只投影有直接证据的奖励。零位移已移除，邻居插值也不产生过门证据。
+            for (label, duration), reward in source.rewards.items():
+                edge = projection.label(index, label), duration
+                if edge in row.law:
+                    row.rewards[edge] = row.rewards.get(edge, 0.0) + reward
             if any(event_of(label) == GOAL for label, _ in row.prob):
                 row.anchors = set(source.anchors)
             choices.append(row)

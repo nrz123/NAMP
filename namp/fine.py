@@ -40,6 +40,7 @@ def _make_row(planner, k, action, fitted):
     )
     front = defaultdict(Counter)
     anchors = set()
+    rewards = Counter()
     effect = 0.0
     weight = 1 / len(samples)
     impacts = sampling.impacts(planner, k, action, samples)
@@ -53,6 +54,10 @@ def _make_row(planner, k, action, fitted):
         elif event is None:
             # 保存这条边实际到达过的样本编号及其概率份额，供后续补点时追溯。
             front[label][target] += weight
+            # 同一格点内有居中和贴边样本。先按连续位置评分，再按实际样本份额合并。
+            reward = planner.boundary.waypoint_reward(target)
+            if reward:
+                rewards[label] += weight * planner.layer_decay ** label[1] * reward
     # raw 保存剪枝前的规律供投影。prob 用于向前扩散，coefficient 用于折扣回传。
     law = effective_law(pooled, planner.c.prune)
     dead = (DEAD, 1) in law
@@ -66,6 +71,7 @@ def _make_row(planner, k, action, fitted):
         validation=effective_law(holdout, planner.c.prune),
         raw=pooled,
         raw_validation=holdout,
+        rewards=dict(rewards),
     )
 
 

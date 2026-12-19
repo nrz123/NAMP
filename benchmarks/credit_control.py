@@ -11,7 +11,7 @@ from scenarios.navigation import DroneGates
 
 
 def first_gate(case, source, work):
-    env = DroneGates(case)
+    env = DroneGates(case, gate_anchor_peak=0.0)  # R137 固定旧评分
     planner = Planner(env, PAIRED)
     steps = []
     with training_session(planner, work, source=source):

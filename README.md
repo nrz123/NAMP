@@ -11,15 +11,28 @@ python -m scenarios.walkthrough
 - [scenarios](scenarios/) 定义储罐动力学、锚点、任务评分、成功条件与存档位置。
 - [experiments](experiments/) 组织多条训练流和对照实验。[benchmarks](benchmarks/) 核对历史结果。[tests](tests/) 包含独立于储罐的一维任务。
 
+## R138 无人机过门锚点
+
+三道门使用非终止锚点。门中心即时奖励默认为 0.30，向门框连续衰减，过门后继续规划。碰撞仍为 −1，最终目标仍为 +1。[公式、配对仿真与复核](navigation138/README.md) 区分过门精度与整段成功率。
+
+以下命令分别重放已记录的动作、从 R137 的 C 和 PUCT 末态继续训练，以及复核新批次。需要先安装仿真依赖。
+
+```bash
+python -m pip install -e ".[navigation]"
+python -m benchmarks.gate_anchors
+python -m experiments.credit runs/r138 --source navigation137 --first 132129 --count 8
+python -m benchmarks.credit runs/r138 --source navigation137 --first 132129 --count 8
+```
+
 ## R137 方向归因与继续训练
 
 默认 `Config(paired_feedback=True)`。在项目根目录执行以下命令，或在 PyCharm 中选择同名模块。安装仿真依赖后，用 `experiments.credit` 在独立目录复现 R137，用 `benchmarks.credit` 重放实际轨迹与对照动作并检查训练连续性。最后一条从已保存的 R137 末态继续训练新初态。
 
 ```bash
 python -m pip install -e ".[navigation]"
-python -m experiments.credit runs/r137
+python -m experiments.credit runs/r137 --gate-anchor-peak 0
 python -m benchmarks.credit runs/r137
-python -m experiments.credit runs/next137 --source navigation137 --first 132129 --count 8
+python -m experiments.credit runs/next137 --source navigation137 --first 132129 --count 8 --gate-anchor-peak 0
 ```
 
 [实验记录与冻结评测](navigation137/README.md) 使用 24 层扩散上限和最多 4 级精度。训练与评测均从已有 C 和 PUCT 载入。历史实验入口显式使用旧反馈。新存档保留原始树，成对收益另存，复现旧实验时请使用对应历史快照。仿真副本要求环境可深拷贝、转移可复现且不触发外部设备。

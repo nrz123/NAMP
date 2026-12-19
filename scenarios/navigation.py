@@ -107,6 +107,7 @@ class DroneGates(Navigation):
     limit = 20
     # x 每个控制步前进 0.5 m，门框在完整控制步上判定。格内采样保持该进度不变。
     fixed_axes = (0,)
+    DEFAULT_GATE_PEAK = 0.30
     gates = ((2.5, 0.65, 2.45), (5.5, -0.65, 1.55), (8.5, 0.65, 2.45))
     half_width = 0.55
     half_height = 0.55
@@ -128,6 +129,13 @@ class DroneGates(Navigation):
       </actuator>
     </mujoco>"""
 
+    def __init__(self, seed, *, gate_anchor_peak=DEFAULT_GATE_PEAK):
+        # 三道门的峰值之和默认小于一次终点奖励。置零可重放旧版评分。
+        if not 0 <= gate_anchor_peak <= 1:
+            raise ValueError("gate_anchor_peak must lie in [0, 1]")
+        self.gate_anchor_peak = gate_anchor_peak
+        super().__init__(seed)
+
     def initial(self, rng):
         return 0, rng.uniform(-0.2, 0.2), rng.uniform(1.8, 2.2), 0, 0, 0, 0
 
@@ -144,13 +152,27 @@ class DroneGates(Navigation):
         if abs(y) >= 2 or not 0.25 < z < 3.75 or abs(angle) >= 1.1:
             return "boundary"
         for gx, gy, gz in self.gates:
-            if x == gx and (abs(y - gy) >= self.half_width or abs(z - gz) >= self.half_height):
+            # 直接比较门框坐标，避免 3.0 - 2.45 的舍入误差把接触上沿判成通过。
+            if x == gx and not (
+                gy - self.half_width < y < gy + self.half_width
+                and gz - self.half_height < z < gz + self.half_height
+            ):
                 return "gate"
         return "goal" if x >= 10 else "running"
 
     def event(self, state):
         result = self.outcome(state)
         return int(result == "goal") - int(result in ("gate", "boundary"))
+
+    def waypoint_reward(self, state):
+        # x 严格递增，每道门只在穿过门平面的这一步计分。门内仍可继续飞行。
+        x, y, z = state[:3]
+        for gx, gy, gz in self.gates:
+            if x == gx and not self.event(state):
+                dy = (y - gy) / self.half_width
+                dz = (z - gz) / self.half_height
+                return self.gate_anchor_peak * (1 - dy**2) * (1 - dz**2)
+        return 0.0
 
     def search_context(self, state):
         x, y, z, angle, vy, vz, rate = state
@@ -163,5 +185,10 @@ class DroneGates(Navigation):
 
     def score(self, state):
         x, y, z = state[:3]
+        if event := self.event(state):
+            return event
+        # 反馈窗口恰好在门上结束时评价当前门。保留到终点的分数空间，避免超过 1。
+        if reward := self.waypoint_reward(state):
+            return x / 10 + (1 - x / 10) * reward
         _, ty, tz = next((g for g in self.gates if g[0] > x), (10, 0, 2))
-        return self.event(state) or max(-1, x / 10 - 0.2 * hypot(y - ty, z - tz))
+        return max(-1, x / 10 - 0.2 * hypot(y - ty, z - tz))

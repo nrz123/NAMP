@@ -17,8 +17,8 @@ DEEP = Config(
 FIRST, COUNT = 132049, 64
 
 
-def train_case(case, state, config, folder):
-    env = DroneGates(case)
+def train_case(case, state, config, folder, peak):
+    env = DroneGates(case, gate_anchor_peak=peak)
     start = env.s.tolist()
     # 窗口提交只写临时副本。中断后从本回合开始前的 C 和树重新执行，不重复结算。
     with TemporaryDirectory(dir=folder) as tmp:
@@ -26,27 +26,32 @@ def train_case(case, state, config, folder):
         _save(path, state)
         row = run_episode(env, path, config)
         updated = read(path)
+    row["gate_anchor_peak"] = peak
     row.update(task="drone", arm="deep", case=case, start=start, outcome=env.outcome(env.s))
     return row, updated
 
 
-def frozen(folder, name, source, config):
+def frozen(folder, name, source, config, peak):
     target = folder / f"{name}.json.gz"
     if not target.exists():
         rows = []
         for case in HOLDOUT:
-            row = evaluate(case, source, config)
+            row = evaluate(case, source, config, gate_anchor_peak=peak)
             print(name, case, len(row["steps"]), row["outcome"], flush=True)
             rows.append(row)
         _save(target, rows)
     else:
         rows = read(target)
     digest = _digest(read(source))
-    if [r["case"] for r in rows] != list(HOLDOUT) or any(r["start"] != digest for r in rows):
+    if [r["case"] for r in rows] != list(HOLDOUT) or any(
+        r["start"] != digest or r.get("gate_anchor_peak", 0.0) != peak for r in rows
+    ):
         raise ValueError(f"mismatched evaluation: {target}")
 
 
-def run(folder, source=RESULT, first=FIRST, count=COUNT, config=DEEP):
+def run(folder, source=RESULT, first=FIRST, count=COUNT, config=DEEP, *, gate_anchor_peak=0.0):
+    if not 0 <= gate_anchor_peak <= 1:
+        raise ValueError("gate_anchor_peak must lie in [0, 1]")
     if first < 1 or count < 1 or (first < HOLDOUT.stop and first + count > HOLDOUT.start):
         raise ValueError("invalid range or overlap with held-out cases")
     if folder.resolve() == source.resolve():
@@ -54,12 +59,14 @@ def run(folder, source=RESULT, first=FIRST, count=COUNT, config=DEEP):
     origin = source / "base.json.gz"
     initial = read(origin)
     settings = dict(first=first, count=count, config=asdict(config), source=_digest(initial))
+    settings["gate_anchor_peak"] = gate_anchor_peak
     folder.mkdir(parents=True, exist_ok=True)
     with _exclusive(folder / "run.json.lock"):
         progress = folder / "progress.json.gz"
         if progress.exists():
             batch = read(progress)
             # 旧断点缺少新增的可选项。只给旧配置补默认值，不能借恢复之机改变参数。
+            batch["settings"].setdefault("gate_anchor_peak", 0.0)
             stored = batch["settings"]["config"]
             stored.setdefault("root_extra_iterations", 0)
             stored.setdefault("independent_interp", False)
@@ -81,7 +88,7 @@ def run(folder, source=RESULT, first=FIRST, count=COUNT, config=DEEP):
         if _digest(batch["state"]) != previous:
             raise ValueError("inconsistent progress")
         for case in range(first + len(rows), first + count):
-            row, state = train_case(case, batch["state"], config, folder)
+            row, state = train_case(case, batch["state"], config, folder, gate_anchor_peak)
             info = row["training"]
             if not info["loaded"] or info["before"]["state_sha256"] != previous:
                 raise RuntimeError("interrupted training stream")
@@ -97,8 +104,8 @@ def run(folder, source=RESULT, first=FIRST, count=COUNT, config=DEEP):
         final = folder / "base.json.gz"
         _save(final, batch["state"])
         _save(folder / "base_episodes.json.gz", rows)
-        frozen(folder, "before", origin, config)
-        frozen(folder, "after", final, config)
+        frozen(folder, "before", origin, config, gate_anchor_peak)
+        frozen(folder, "after", final, config, gate_anchor_peak)
 
 
 if __name__ == "__main__":

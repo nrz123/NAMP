@@ -2,6 +2,7 @@
 
 import argparse
 import json
+from functools import partial
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from time import perf_counter
@@ -9,7 +10,8 @@ from time import perf_counter
 from namp import Config, run_episode
 from scenarios.navigation import DroneGates, Inertia2D
 
-TASKS = {"plane": Inertia2D, "drone": DroneGates}
+# R132 至 R134 的历史对照留用当时的过门评分。
+TASKS = {"plane": Inertia2D, "drone": partial(DroneGates, gate_anchor_peak=0.0)}
 ARCHIVE = Path(__file__).resolve().parents[1] / "navigation132"
 
 

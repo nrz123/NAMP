@@ -18,8 +18,8 @@ from namp.training import _digest
 from scenarios.navigation import DroneGates
 
 
-def replay(case, actions, until):
-    env = DroneGates(case)
+def replay(case, actions, until, peak):
+    env = DroneGates(case, gate_anchor_peak=peak)
     for action in actions:
         assert not env.event(env.s) and env.steps < until
         env.step(action)
@@ -29,6 +29,8 @@ def replay(case, actions, until):
 
 
 def check_pairs(row):
+    # R137 的旧记录没有此字段，必须使用当时的过门评分回放两条分支。
+    peak = row.get("gate_anchor_peak", 0.0)
     actions = [step["action"] for step in steps(row)]
     probes, calls = [], 0
     start = 0
@@ -45,8 +47,8 @@ def check_pairs(row):
             assert pair["direction"] != pair["alternative"]
             until = pair["until"]
             assert end <= until <= min(DroneGates.limit, start + PAIRED.window + 1)
-            actual = replay(row["case"], actions[:end] + pair["extension"], until)
-            other = replay(row["case"], actions[:split] + pair["alternative_actions"], until)
+            actual = replay(row["case"], actions[:end] + pair["extension"], until, peak)
+            other = replay(row["case"], actions[:split] + pair["alternative_actions"], until, peak)
             assert isclose(actual, pair["actual"]) and isclose(other, pair["baseline"])
             assert isclose(pair["advantage"], (actual - other) / 2)
             probes.append(pair)

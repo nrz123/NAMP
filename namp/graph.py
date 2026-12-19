@@ -2,7 +2,7 @@
 
 import math
 from collections import Counter
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from numbers import Integral
 
 import numpy as np
@@ -78,6 +78,8 @@ class Row:
     support: float = 1.0
     raw: dict | None = None
     raw_validation: dict | None = None
+    # 与原始转移同键，保存各边的概率加权、折扣后即时奖励。普通后继仍然参与扩散。
+    rewards: dict = field(default_factory=dict)
 
     @property
     def law(self):
@@ -106,6 +108,7 @@ class LawRow:
     validation: dict
     anchors: frozenset
     inferred: bool = False
+    rewards: dict = field(default_factory=dict)
 
 
 def _valid_index(index):
@@ -114,7 +117,7 @@ def _valid_index(index):
 
 @dataclass(frozen=True)
 class LawView:
-    """粗层唯一接收的下层信息。仅含离散坐标与规律，不含物理状态或价值。"""
+    """粗层唯一接收的下层信息。仅含离散坐标、规律及即时奖励，不含物理状态或估计价值。"""
 
     exp: tuple
     points: tuple
@@ -136,6 +139,9 @@ class LawView:
                 raise ValueError(
                     "row and anchor evidence IDs must be opaque nonnegative integers"
                 )
+            for edge, reward in r.rewards.items():
+                if edge not in r.prob or event_of(edge[0]) or not math.isfinite(reward):
+                    raise ValueError("waypoint rewards require finite, nonterminal evidence")
             for law in (r.prob, r.validation):
                 if not law:
                     raise ValueError(
@@ -225,6 +231,10 @@ class Model:
     def _index_row(self, i: int, a: int, row: Row) -> None:
         """将一条行为的折扣权重拆成图内、终止和图外三部分。"""
         self.b[i, a] = -row.cost
+        # 只计入本尺度保留的边。奖励已乘样本概率，不能再乘一次转移概率。
+        for edge, reward in row.rewards.items():
+            if edge in row.prob:
+                self.b[i, a] += reward
         for law in (row.prob, row.validation, row.front):
             for label, _ in law:
                 self._validate_label(label, "spatial transition")
@@ -260,7 +270,14 @@ class Model:
         for i, j in enumerate(chosen):
             r = self.rows[i][int(j)]
             out.append(
-                LawRow(int(j), dict(r.law), dict(r.holdout), frozenset(r.anchors), r.inferred)
+                LawRow(
+                    int(j),
+                    dict(r.law),
+                    dict(r.holdout),
+                    frozenset(r.anchors),
+                    r.inferred,
+                    dict(r.rewards),
+                )
             )
         return LawView(tuple(self.exp), tuple(self.points), tuple(out), self.root)
 
