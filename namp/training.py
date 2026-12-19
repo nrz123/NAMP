@@ -55,9 +55,12 @@ def _snapshot(p, identity, updates):
     for (exp, summary, directions), node in p.tree.items():
         key = summary.entries
         # 每个方向保存累计访问量 n 与累计回报 w。先验依赖当前 C，加载后按需重新推理。
-        tree.append([exp, key, directions, node.visits.tolist(), node.returns.tolist()])
+        row = [exp, key, directions, node.visits.tolist(), node.returns.tolist()]
+        if summary.context:
+            row.append(summary.context)
+        tree.append(row)
     state = dict(
-        format=1,
+        format=2 if any(len(row) == 6 for row in tree) else 1,
         identity=identity,
         branch=p.branch,
         # updates 是载入前已累计的次数，p.C.updates 只保存当前案例新增的训练记录。
@@ -70,8 +73,10 @@ def _snapshot(p, identity, updates):
 
 
 def _restore(p, state, identity):
-    if state["format"] != 1 or state["identity"] != identity:
+    if state["format"] not in (1, 2) or state["identity"] != identity:
         raise ValueError("incompatible training checkpoint")
+    if state["format"] == 2 and not p.c.paired_feedback:
+        raise ValueError("use a legacy checkpoint for legacy feedback")
     # 网络内部负责旧存档与 PyTorch 的矩阵方向转换，保留现有优化器的参数引用。
     p.C.restore_weights(state["weights"])
     p.successful_directions = [_array(v, (p.d,)) for v in state["successful"]]
@@ -80,14 +85,30 @@ def _restore(p, state, identity):
         raise ValueError("invalid training counter")
     # 先清空内存中的容器，再逐条填回存档里的树。正常续训会恢复原来的 n 和 w。
     p.tree.clear()
-    for exp, key, dirs, n, w in state["tree"]:
+    p.legacy.clear()
+    for exp, key, dirs, n, w, *extra in state["tree"]:
         directions = tuple(map(tuple, dirs))
         size = (len(directions),)
         # 读档时检查长度、有限性和取值范围。每份访问最多贡献 ±1 的回报。
         visits, returns = _array(n, size), _array(w, size)
         if (visits < 0).any() or (np.abs(returns) > visits + 1e-8).any():
             raise ValueError("invalid PUCT statistics")
-        summary = SparseChain((p.c.c_window,) * p.d, tuple((tuple(i), v) for i, v in key))
+        context = tuple(extra[0]) if extra else ()
+        if extra and (
+            context[:1] != (1,)
+            or len(context) not in (1, p.d + 1)
+            or any(type(i) is not int or abs(i) > 2 for i in context)
+        ):
+            raise ValueError("invalid paired context")
+        summary = SparseChain(
+            (p.c.c_window,) * p.d, tuple((tuple(i), v) for i, v in key), context
+        )
+        if p.c.paired_feedback and not context:
+            # 原有候选表随训练轮换。以方向向量对齐相同旧节点，保留原始树供校验。
+            pooled = p.legacy.setdefault((tuple(exp), summary), {})
+            for direction, count, value in zip(directions, visits, returns):
+                a, b = pooled.get(direction, (0.0, 0.0))
+                pooled[direction] = (a + count, b + value)
         # 仍检查旧方向是否会映到重复的输出槽。先验由当前 C 在选方向时重新计算。
         output_heads(np.asarray(directions), np.array(exp) < p.c.max_exp)
         p.tree[tuple(exp), summary, directions] = PUCT(

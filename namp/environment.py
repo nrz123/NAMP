@@ -41,6 +41,14 @@ class Environment(ABC):
     def score(self, state) -> float:
         """返回 [-1, 1] 内的任务得分。"""
 
+    def search_context(self, state):
+        """场景可提供与格点维数相同的任务特征，如相对目标和速度。"""
+        return None
+
+    def feedback_extension(self, steps):
+        """离下一阶段事件很近时，可在两个仿真副本上多比较一步。"""
+        return 0
+
     def training_identity(self):
         """任务提供存档标识。若目标或动力学可变，子类须把关键参数加入标识。"""
         return {"task": type(self).__name__}

@@ -18,7 +18,9 @@ def first_decision(group, row):
     source = RESULT if group == "after" else START
     expected = row["steps"][0]
     override = force_first(expected["path"]) if group == "swapped" else nullcontext()
-    planner = Planner(DroneGates(row["case"]), Config(verify_unknown=True))
+    planner = Planner(
+        DroneGates(row["case"]), Config(paired_feedback=False, verify_unknown=True)
+    )
     with (
         TemporaryDirectory() as tmp,
         training_session(planner, Path(tmp) / "root.gz", source=source / "base.json.gz"),

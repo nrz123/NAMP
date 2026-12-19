@@ -47,6 +47,11 @@ def main():
     print("复核记录（候选下标从 0 开始）", check["checks"])
     print("实际执行", step["action"][0], "后继状态", step["state"])
     print(f"首个窗口共 {len(window['steps'])} 步，回报 {window['branch_reward']:.6f}")
+    if window["pair"]:
+        pair = window["pair"]
+        print("抽查步、粗化级别", pair["step"], pair["level"])
+        print("原方向与备选方向", pair["direction"], pair["alternative"])
+        print("两路得分与成对优势", pair["actual"], pair["baseline"], pair["advantage"])
     print("演示已完成，正式存档保持不变。")
 
 

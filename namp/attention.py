@@ -4,7 +4,7 @@ from dataclasses import dataclass, field
 
 import numpy as np
 import torch
-from scipy.sparse import csr_matrix
+from scipy.sparse import csr_matrix, vstack
 from torch import nn
 from torch.nn import functional as F
 
@@ -67,6 +67,8 @@ def output_heads(directions, available):
 class SparseChain(ProbabilityTensor):
     """entries 保留原窗口的可哈希快照。网络只读 CSR 的相对格点坐标和首达质量。"""
 
+    # 只有新版树键含状态分箱，旧键的空元组保持原有相等关系。
+    context: tuple = ()
     matrix: csr_matrix = field(init=False, compare=False, repr=False)
 
     def __post_init__(self):
@@ -81,6 +83,37 @@ class SparseChain(ProbabilityTensor):
         for array in (matrix.data, matrix.indices, matrix.indptr):
             array.flags.writeable = False
         object.__setattr__(self, "matrix", matrix)
+
+
+def adaptive_input(graph, chain, cfg, task):
+    """扩大观察半径以保留所有首达点。坐标始终相对根点，不分配稠密张量。"""
+    origin = graph.points[chain["root"]]
+    radius = max(1, cfg.c_window // 2)
+    extent = max(
+        (
+            max(abs(int(a) - int(b)) for a, b in zip(graph.points[i], origin))
+            for i, mass in chain["arrivals"].items()
+            if mass > 0
+        ),
+        default=0,
+    )
+    width = 2 * max(radius, extent) + 1
+    full = SparseChain.from_chain(graph, chain, width)
+    data = full.matrix.copy()
+    # 只压缩窗口外的非零坐标，近点及概率列完全不变。
+    far = (data.indices < len(origin)) & (np.abs(data.data) > radius)
+    offsets = data.data[far]
+    data.data[far] = np.sign(offsets) * radius * (1 + np.log(np.abs(offsets) / radius))
+    # 附加行的末列是负的类型标记，不会写入链的概率表。保留旧网络的输入维数。
+    rows = [np.r_[radius * graph.exp / cfg.max_exp, -1.0]]
+    context = (1,)  # 分开存放旧窗口回报和新对照收益
+    if task is not None:
+        task = np.tanh(np.asarray(task, dtype=float))
+        if task.shape != graph.exp.shape or not np.isfinite(task).all():
+            raise ValueError("invalid search context")
+        rows.append(np.r_[radius * task, -2.0])
+        context += tuple(np.rint(2 * task).astype(int))
+    return full, vstack([data, csr_matrix(rows)], format="csr"), context
 
 
 class AttentionPriorC(nn.Module):
@@ -183,6 +216,16 @@ class AttentionPriorC(nn.Module):
         logits = self(matrix, heads=heads)
         loss = F.cross_entropy(logits, torch.as_tensor(target, dtype=logits.dtype))
         # 保留回报符号，负反馈会降低所选方向的概率。先加权再裁剪全网梯度。
+        self._step(loss, weight, kind)
+
+    def compare(self, matrix, heads, difference, advantage):
+        """只比较本次实际试过的两个方向。融合方向使用相同权重组合 logits。"""
+        self.optimizer.zero_grad(set_to_none=True)
+        margin = self(matrix, heads=heads) @ difference
+        loss = F.softplus(-margin if advantage > 0 else margin)
+        self._step(loss, abs(advantage), "paired_advantage")
+
+    def _step(self, loss, weight, kind):
         (weight * loss).backward()
         # 无动量 SGD 可等价地缩小步长，保留原公式，避免通用裁剪函数在分母引入额外常数。
         grads = [p.grad for p in self.parameters()]

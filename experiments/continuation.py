@@ -46,7 +46,7 @@ def extent(planner, graph, chain):
     )
 
 
-def evaluate(case, source, config=Config(verify_unknown=True)):
+def evaluate(case, source, config=Config(paired_feedback=False, verify_unknown=True)):
     env = DroneGates(case)
     planner = Planner(env, config)
     decisions = []

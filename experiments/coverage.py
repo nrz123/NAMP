@@ -87,7 +87,7 @@ def replay(task, folder):
                 row = run_episode(
                     TASKS[task](ref["case"]),
                     Path(tmp) / "work.gz",
-                    Config(verify_unknown=True),
+                    Config(paired_feedback=False, verify_unknown=True),
                     source=ARCHIVE / f"{task}_start.json.gz",
                 )
             for key in ("windows", "calls", "precision", "event", "steps"):
@@ -162,7 +162,7 @@ def run_arm(arm, folder, first=132009, count=8, source=None):
         save(checkpoint, state)
     else:
         checkpoint.write_bytes((source / checkpoint.name).read_bytes())
-    config = Config(c_window=width, verify_unknown=True)
+    config = Config(paired_feedback=False, c_window=width, verify_unknown=True)
     records = []
     with motion_floor(use_floor):
         for case in range(first, first + count):

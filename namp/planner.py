@@ -69,10 +69,12 @@ class Planner:
         self.C = AttentionPriorC(self.d, cfg.c_window, cfg.seed)
         # 键由尺度、稀疏首达概率和有序候选方向组成。值只保留节点的历史统计。
         self.tree: dict[tuple, PUCT] = {}
+        self.legacy = {}  # 旧窗口回报单列，仅参与构造方向先验
+        self.explore = False  # 评测和直接调用 plan 默认不探索
         self.branch = 0
         self.successful_directions = []
 
-    def plan(self) -> Decision:
+    def plan(self, *, alternative_level=None) -> Decision:
         """同一个真实根只搜索一次尺度。后续轮次重新选动作、建图和回传。"""
         self._decision_ticket = None
         self.row_cache.clear()
@@ -104,6 +106,9 @@ class Planner:
                     credit = search.choose_direction(self, graph, chain)
                     if credit is None:  # 所有维度都已达到格长上限
                         break
+                    if level == alternative_level:
+                        # 对照分支只干预这一级。下一层照常读取新建的粗链。
+                        credit = credit.alternative()
                     credits.append(credit)
                     # direction 是本级增量，path[level] 是下一张图的累计格长指数。
                     path.append((graph.exp + credit.direction).tolist())

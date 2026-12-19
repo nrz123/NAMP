@@ -53,7 +53,16 @@ def run_stream(folder, group, series, arm, source, *, offset, config_arm=None):
     for case in range(first, first + COUNTS[group]):
         start = perf_counter()
         # R130、R131 历史对照固定使用当时的采样分布。日常续训走 scenarios.run。
-        row = run_case(group, series, case, target, source, config_arm, gaussian_sigma=1 / 6)
+        row = run_case(
+            group,
+            series,
+            case,
+            target,
+            source,
+            config_arm,
+            gaussian_sigma=1 / 6,
+            paired_feedback=False,
+        )
         if config_arm:
             row["elapsed"] = perf_counter() - start
         metrics = row["metrics"]

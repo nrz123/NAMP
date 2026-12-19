@@ -11,7 +11,9 @@ from namp.training import _digest, _exclusive, _save
 from scenarios.navigation import DroneGates
 
 # 保留旧实验的全局默认值。扩大链深和格点预算，同时允许多选一次粗化方向。
-DEEP = Config(depth=24, budget=28, budget_cap=36, max_scales=4, verify_unknown=True)
+DEEP = Config(
+    paired_feedback=False, depth=24, budget=28, budget_cap=36, max_scales=4, verify_unknown=True
+)
 FIRST, COUNT = 132049, 64
 
 
@@ -61,6 +63,8 @@ def run(folder, source=RESULT, first=FIRST, count=COUNT, config=DEEP):
             stored = batch["settings"]["config"]
             stored.setdefault("root_extra_iterations", 0)
             stored.setdefault("independent_interp", False)
+            stored.setdefault("paired_feedback", False)
+            stored.setdefault("puct_exploration", 0.1)
             if batch["settings"] != settings:
                 raise ValueError("resume requires the original cases, checkpoint and config")
         else:

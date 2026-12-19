@@ -1,4 +1,4 @@
-# NAMP 1.7.1 · 神经网络引导的多尺度马尔可夫链规划
+# NAMP 1.8.0 · 神经网络引导的多尺度马尔可夫链规划
 
 [从一次决策读懂 NAMP](READING.md) 用双罐案例 435100 解释建链、锚点、精度扩张、价值回传与真实轨迹反馈。建议在项目根目录用 Python 3.12 运行。演示从已有 C 和 PUCT 快照起步，只在临时目录写入。
 
@@ -11,11 +11,24 @@ python -m scenarios.walkthrough
 - [scenarios](scenarios/) 定义储罐动力学、锚点、任务评分、成功条件与存档位置。
 - [experiments](experiments/) 组织多条训练流和对照实验。[benchmarks](benchmarks/) 核对历史结果。[tests](tests/) 包含独立于储罐的一维任务。
 
+## R137 方向归因与继续训练
+
+默认 `Config(paired_feedback=True)`。在项目根目录执行以下命令，或在 PyCharm 中选择同名模块。安装仿真依赖后，用 `experiments.credit` 在独立目录复现 R137，用 `benchmarks.credit` 重放实际轨迹与对照动作并检查训练连续性。最后一条从已保存的 R137 末态继续训练新初态。
+
+```bash
+python -m pip install -e ".[navigation]"
+python -m experiments.credit runs/r137
+python -m benchmarks.credit runs/r137
+python -m experiments.credit runs/next137 --source navigation137 --first 132129 --count 8
+```
+
+[实验记录与冻结评测](navigation137/README.md) 使用 24 层扩散上限和最多 4 级精度。训练与评测均从已有 C 和 PUCT 载入。历史实验入口显式使用旧反馈。新存档保留原始树，成对收益另存，复现旧实验时请使用对应历史快照。仿真副本要求环境可深拷贝、转移可复现且不触发外部设备。
+
 ## 建图时保存每层概率
 
 [细图构建](namp/fine.py) 和 [固定图扩散](namp/diffusion.py) 共用 `ForwardChain.advance`。在 PyCharm 中单步越过 `active, finest, fine_chain = fine.build(self, root)`，展开 `fine_chain["layers"]` 即可查看根层到末层的概率。每个字典的键是当前图内的节点编号，用 `finest.points[i]` 查看坐标。示例见[阅读指南](READING.md#查看每一层的概率)。
 
-在 [Planner.plan](namp/planner.py) 中，外层 `iteration` 控制完整迭代，内层 `level` 每次粗化一级。首轮从细链开始，选一次方向就建一张粗图并在该图上扩散。下一次选择读取刚得到的粗链。后续轮次沿用首轮的尺度序列，按最新价值重新建链。分层概率仅保留在内存，持续训练存档的格式和内容范围不变。
+在 [Planner.plan](namp/planner.py) 中，外层 `iteration` 控制完整迭代，内层 `level` 每次粗化一级。首轮从细链开始，选一次方向就建一张粗图并在该图上扩散。下一次选择读取刚得到的粗链。后续轮次沿用首轮的尺度序列，按最新价值重新建链。分层概率仅保留在内存，持久化存档保留学习状态。
 
 内部函数 `search.choose_direction(planner, graph, chain)` 只负责选择一级方向，返回一条选择记录或 `None`。`frontier.find_additions` 只返回待补样本，补点后的重建也在 `Planner.plan` 中。公共接口 `run_episode` 保持不变。
 
@@ -29,16 +42,15 @@ python -m scenarios.walkthrough
 
 ## 方向搜索与续训
 
-从 1.4.0 更新时可直接使用原有依赖和工作存档。C 输出的候选先验、PUCT 的统计和返回给 C 的训练目标都使用 CPU 双精度张量。候选格长指数与网格投影继续用整数数组。使用通用入口 `run_episode` 的代码无需调整。
-
 | 阅读位置 | 负责的计算 |
 |---|---|
-| [attention.py](namp/attention.py) 的 `prior` | 按候选方向顺序返回一维 PyTorch 张量。直接调用内部方法的旧代码若需要 NumPy 数组，可取 `.numpy()` |
-| [puct.py](namp/puct.py) 的 `rank` | 计算入围优先级，用两次稳定排序保留平局时的选择顺序 |
-| [search.py](namp/search.py) 的 `top_blend` | 筛选高分且两两相近的方向，计算加权增量和本次访问的分配 |
-| [search.py](namp/search.py) 的 `settle` | 真实轨迹窗口关闭后调用 `PUCT.update`，再按回报更新 C |
+| [attention.py](namp/attention.py) 的 `adaptive_input` | 保留全部首达格点，压缩远处坐标，附加当前尺度和场景提供的相对目标与运动特征 |
+| [search.py](namp/search.py) 的 `choose_direction` | 使用完整候选表，合并旧树中同一方向的历史以修正 C 先验 |
+| [puct.py](namp/puct.py) 的 `rank` | 训练按成对收益均值与探索项排序，冻结评测按均值排序，同分优先选高先验 |
+| [episode.py](namp/episode.py) 的 `_run_window` | 选择一个抽查步，保存对照副本，继续真实轨迹直至窗口结束 |
+| [feedback.py](namp/feedback.py) 的 `compare` | 在副本中只替换一级方向，重新规划后续动作。只为被比较的两方结算，平局不更新 C |
 
-算法保留 NAMP 的方向生成、二次排名、融合门槛和延迟反馈。候选去重和槽位映射用 NumPy，搜索评分、排序、方向归一化和融合用 PyTorch。可对照 [阅读指南](READING.md) 中案例 435100 的先验与排序结果逐步调试。
+`branch_reward` 保留用于历史比较。实际训练信号见 `windows[i]["pair"]["advantage"]`。没有独立备选时 `pair` 为空。主轨迹试算记在 `calls`，对照和额外前瞻的全部动力学调用另计入 `metrics["pair_calls"]`。
 
 ## 安装或从 1.3.2 升级
 
@@ -53,7 +65,7 @@ C 网络现在使用 PyTorch。保留原有工作存档，直接在原虚拟环�
 
 - [attention.py](namp/attention.py) 使用 PyTorch 的多头注意力、层归一化、线性层、交叉熵、自动求导和 SGD。保留 4 个头、24 维隐藏层、无偏置注意力和原有梯度范数上限。
 - [coordinates.py](namp/coordinates.py) 使用 SciPy 的 cdist 批量计算邻居距离。[fine.py](namp/fine.py) 用 SciPy 的 L-BFGS-B 优化连续动作。
-- 存档仍为原格式的压缩 JSON。加载时将旧矩阵转为 PyTorch 的权重布局，写入时反向转换。保留 C、树、成功方向历史和更新计数。无需清树或重新训练。
+- 存档使用压缩 JSON。新版可载入格式 1，增加成对节点后保存为格式 2。加载时将旧矩阵转为 PyTorch 的权重布局，写入时反向转换。保留 C、树、成功方向历史和更新计数。无需清树或重新训练。
 
 ## 历史高斯实验回放
 
@@ -178,4 +190,4 @@ python -m benchmarks.root_coverage runs/r136
 - [细图构建](namp/fine.py) 保留待补的连续动作，避免重新拟合后换掉目标。根点一层容纳不下全部后继时，补算先接纳未赋值的点。若到上限仍缺值，仅在最终选动作时按未赋值概率乘以一步折扣扣分，相当于暂用 −1 估值，不写回价值表。原有停滞保护和两步复核继续生效。
 - [粗层建图](namp/abstraction.py) 允许每张粗图独立增加最多 4 个插值点。细图上限仍为 36 个格点。新增推演不增加方向搜索记录，仍按每 4 步或遇到终止事件向 C 和 PUCT 结算。
 
-[R136 实验记录与训练末态](navigation136/README.md) 包含旧版对照、新版续训前后评测和根动作覆盖统计。可运行 `python -m benchmarks.root_coverage` 核对。当前最新训练流从 `navigation136` 继续，命令为 `python -m experiments.root_coverage runs/next136 --source navigation136 --first 132121`。R135 末态仍保留，可用于复查新版续训前的表现。
+[R136 实验记录与训练末态](navigation136/README.md) 包含旧版对照、新版续训前后评测和根动作覆盖统计。可运行 `python -m benchmarks.root_coverage` 核对。如需继续使用 R136 的旧反馈，命令为 `python -m experiments.root_coverage runs/next136 --source navigation136 --first 132121`。R135 末态仍保留，可用于复查新版续训前的表现。

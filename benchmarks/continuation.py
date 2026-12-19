@@ -55,7 +55,7 @@ def direction_changes(before, after):
         )
         priors = [net.prior(chain.matrix, heads=heads) for net in nets]
         chosen = [
-            top_blend(cfg, candidates, *node.rank(prior, cfg.search_budget))[0]
+            top_blend(cfg, candidates, *node.legacy_rank(prior, cfg.search_budget))[0]
             for prior in priors
         ]
         changes["contexts"] += 1

@@ -37,7 +37,9 @@ def run(group, series, case, work, arm=None):
     return run_case(group, series, case, path, source, arm)
 
 
-def run_case(group, series, case, path, source, arm=None, *, gaussian_sigma=None):
+def run_case(
+    group, series, case, path, source, arm=None, *, gaussian_sigma=None, paired_feedback=True
+):
     """命令行和批量实验共用的场景适配层。到达期限算成功是储罐任务的规则。"""
     task, _ = GROUPS[group]
     if task is Dual and (case >= 324000) != (group == "low"):
@@ -45,7 +47,12 @@ def run_case(group, series, case, path, source, arm=None, *, gaussian_sigma=None
     # 创建新的物理初态。更换初态时保留该训练流的规划经验。
     env = task(case)
     options = {} if arm is None else ARMS[arm]
-    config = Config(seed=STREAMS[series], gaussian_sigma=gaussian_sigma, **options)
+    config = Config(
+        seed=STREAMS[series],
+        gaussian_sigma=gaussian_sigma,
+        paired_feedback=paired_feedback,
+        **options,
+    )
     result = run_episode(env, path, config, source=source)
     # 储罐的 event=0 只说明当前安全。走满期限仍安全，才在实验结果中记为成功。
     status = env.event(env.s) or int(env.steps == env.limit)

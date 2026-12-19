@@ -14,7 +14,9 @@ from namp.training import training_session
 
 def measure(case, factor):
     env = TASKS["drone"](case)
-    cfg = Config(budget=14 * factor, budget_cap=18 * factor, verify_unknown=True)
+    cfg = Config(
+        paired_feedback=False, budget=14 * factor, budget_cap=18 * factor, verify_unknown=True
+    )
     planner = Planner(env, cfg)
     with (
         TemporaryDirectory() as tmp,

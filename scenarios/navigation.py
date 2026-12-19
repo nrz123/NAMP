@@ -91,6 +91,10 @@ class Inertia2D(Navigation):
         result = self.outcome(state)
         return int(result == "goal") - int(result in ("obstacle", "boundary"))
 
+    def search_context(self, state):
+        x, y, vx, vy = state
+        return (self.goal[0] - x) / 8, self.goal[1] - y, vx / 2, vy / 2
+
     def score(self, state):
         x, y, vx, vy = state
         distance = hypot(x - self.goal[0], y)
@@ -147,6 +151,15 @@ class DroneGates(Navigation):
     def event(self, state):
         result = self.outcome(state)
         return int(result == "goal") - int(result in ("gate", "boundary"))
+
+    def search_context(self, state):
+        x, y, z, angle, vy, vz, rate = state
+        gx, gy, gz = next((g for g in self.gates if g[0] > x), (10, 0, 2))
+        return (gx - x) / 3, gy - y, gz - z, angle, vy, vz, rate
+
+    def feedback_extension(self, steps):
+        # 门在第 5、11、17 步。窗口恰好在门前结束时，检查下一步能否通过。
+        return int(any(self.s[0] + 0.5 * (steps + 1) == g[0] for g in self.gates))
 
     def score(self, state):
         x, y, z = state[:3]

@@ -1,0 +1,4 @@
+group,episodes,gate1,gate2,gate3,goal,steps,iterations,missing_at_min,missing_at_end,any_missing,chosen_missing,fitted_chosen,changed_by_check,calls_per_step,extra_calls,pairs,wins,ties,losses,root_only,directions
+train,8,3,0,0,0,58,486,298,0,0,0,4,0,27479.84,1067114,19,1,17,1,24,174
+before,8,5,0,0,0,70,597,365,0,0,0,5,0,28818.19,0,,,,,24,210
+after,8,2,0,0,0,52,428,262,0,0,0,2,0,25755.48,0,,,,,24,156

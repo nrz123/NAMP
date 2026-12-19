@@ -16,7 +16,9 @@ ARCHIVE = Path(__file__).resolve().parents[1] / "navigation132"
 def run(task, case, arm, folder, checkpoint, source=None, initialize=False):
     env = TASKS[task](case)
     start = env.s.tolist()
-    config = Config(max_scales=1 if arm == "fine" else 3, verify_unknown=True)
+    config = Config(
+        paired_feedback=False, max_scales=1 if arm == "fine" else 3, verify_unknown=True
+    )
     t = perf_counter()
     result = run_episode(env, checkpoint, config, source=source, initialize=initialize)
     elapsed = perf_counter() - t

@@ -29,8 +29,11 @@ def check_training(rows, start, end, config=DEEP, first=FIRST, count=COUNT):
             w["c_updates"] for w in row["windows"]
         )
         # 有些动作在第三次粗化前已触及所有维度的上限。按实际方向记录核对访问增量。
-        credits = sum(w["credits"] for w in row["windows"])
-        assert isclose(after["visits"] - previous["visits"], credits, abs_tol=1e-8)
+        visits = sum(
+            2 * int(w["pair"] is not None) if config.paired_feedback else w["credits"]
+            for w in row["windows"]
+        )
+        assert isclose(after["visits"] - previous["visits"], visits, abs_tol=1e-8)
         assert row["metrics"]["complete_iterations"] == sum(
             len(s["passes"]) for s in steps(row)
         )

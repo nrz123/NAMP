@@ -2,6 +2,7 @@
 
 import math
 
+from . import feedback
 from .config import Config
 from .environment import Environment
 from .planner import Planner
@@ -28,15 +29,29 @@ def _run_window(planner):
     # 一次窗口可能包含多个真实动作。下个窗口从本窗口结束时的 env.s 继续。
     planner.branch += 1
     scores = [float(env.score(env.s))]
-    # pending 留给搜索模块训练，steps 留给人查看。每次粗化对应一条 credit。
+    # 每次粗化对应一条 credit。新版仅为一次抽样保存决策，旧版按全部记录结算。
     pending, steps = [], []
+    credit_count = 0
     before = len(planner.C.updates)
-    for _ in range(min(planner.c.window, env.limit - env.steps)):
+    length = min(planner.c.window, env.limit - env.steps)
+    paired = planner.c.paired_feedback and planner.c.max_scales > 1
+    if paired:
+        # 固定比较的终点。若真实分支提前失败，对照分支仍可走到原定终点。
+        until = min(env.limit, env.steps + length + env.feedback_extension(length))
+        sample = (planner.branch - 1) % length
+    for i in range(length):
+        if paired and i <= sample:
+            # 如果在抽样步之前终止，则比较最后一个实际执行的决策。
+            shadow = feedback.fork(planner)
         # 建议先在这里暂停。进入 Planner.plan 看推演，跨过这一行看 decision。
         # 规划完成时 env.steps 仍不变，下一行 execute 才把真实环境推进一步。
         decision = planner.plan()
+        if paired and i <= sample:
+            selected = decision
         event = planner.execute(decision)
-        pending.extend(decision.credits)
+        credit_count += len(decision.credits)
+        if not planner.c.paired_feedback:
+            pending.extend(decision.credits)
         scores.append(float(env.score(env.s)))
         # state 是动作执行后的状态。passes 和 candidates 来自执行前的规划。
         steps.append(
@@ -52,16 +67,20 @@ def _run_window(planner):
         )
         if event:
             break
-    # 窗口满、到达期限或遇到终止事件后，才给这段轨迹中的方向统一反馈。
-    # 例如 4 步、每步粗化 2 次，pending 有 8 条记录，共用同一个 reward。
+    # R137 保留原窗口分数供跨版比较。实际训练只使用一对方向的差值。
     reward = trajectory_return(scores, event, planner.c.progress_weight)
-    settle(planner, pending, reward)
+    extra = {}
+    if planner.c.paired_feedback:
+        extra["pair"] = feedback.compare(planner, shadow, selected, until) if paired else None
+    else:
+        settle(planner, pending, reward)
     reason = "window" if len(steps) == planner.c.window else "horizon"
     return dict(
+        **extra,
         steps=steps,
         branch=planner.branch,
         branch_reward=reward,
-        credits=len(pending),
+        credits=credit_count,
         c_updates=len(planner.C.updates) - before,
         event=event,
         close_reason="terminal" if event else reason,
@@ -82,6 +101,7 @@ def run_episode(
         commit,
     ):
         # 第一次调试可在此检查 info['loaded'] 和 info['before']，确认读入了旧参数。
+        planner.explore = config.paired_feedback
         while env.steps < env.limit:
             window = _run_window(planner)
             # 窗口结算完成后保存一次。中途停止调试时，尚未结算的窗口不会写入存档。

@@ -136,7 +136,9 @@ class ResumeTest(unittest.TestCase):
             settle(p, pending, reward)
 
         with patch("namp.episode.settle", record):
-            result = run_episode(env, self.work / "state.gz", source=source)
+            result = run_episode(
+                env, self.work / "state.gz", Config(paired_feedback=False), source=source
+            )
         self.assertEqual(env.fractional_queries, 0)
         self.assertEqual(result["metrics"]["direction_searches"], env.steps)
         self.assertEqual(result["metrics"]["complete_iterations"], 3 * env.steps)

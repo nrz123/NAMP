@@ -23,22 +23,22 @@ class PUCTTest(unittest.TestCase):
         # 第二个方向未访问，探索项高。预算为 1 时它独自入围，预算增大后第一项胜出。
         node = PUCT(vector(20, 0), vector(10, 0))
         prior = vector(0.7, 0.3)
-        scores, ranked = node.rank(prior, 1)
+        scores, ranked = node.legacy_rank(prior, 1)
         torch.testing.assert_close(scores, vector(11 / 21, 3 / 7))
         self.assertEqual(ranked.tolist(), [1])
-        self.assertEqual(node.rank(prior, 2)[1].tolist(), [0, 1])
+        self.assertEqual(node.legacy_rank(prior, 2)[1].tolist(), [0, 1])
 
     def test_stable_ties_at_both_stages(self):
         prior = vector(0.5, 0.5)
-        self.assertEqual(PUCT.empty(2).rank(prior, 1)[1].tolist(), [0])
+        self.assertEqual(PUCT.empty(2).legacy_rank(prior, 1)[1].tolist(), [0])
         node = PUCT(vector(0, 1), vector(0, 1))
-        scores, ranked = node.rank(prior, 2)
+        scores, ranked = node.legacy_rank(prior, 2)
         torch.testing.assert_close(scores, vector(1, 1))
         self.assertEqual(ranked.tolist(), [1, 0])
 
     def test_fractional_visits_are_not_rounded(self):
         node = PUCT(vector(0.2, 0.8), vector(0.18, 0.48))
-        self.assertEqual(node.rank(vector(0.5, 0.5), 1)[1].tolist(), [0])
+        self.assertEqual(node.legacy_rank(vector(0.5, 0.5), 1)[1].tolist(), [0])
         node.update(vector(0.7, 0.3), -0.5)
         torch.testing.assert_close(node.visits, vector(0.9, 1.1))
         torch.testing.assert_close(node.returns, vector(-0.17, 0.33))
@@ -80,7 +80,7 @@ class PUCTTest(unittest.TestCase):
         node = PUCT.empty(2)
         chain = SparseChain((3,), (((1,), 1.0),))
         credit = Credit(node, chain, torch.arange(2), vector(0.7, 0.3), np.array([1]))
-        node.rank(vector(0.4, 0.6), 2)
+        node.legacy_rank(vector(0.4, 0.6), 2)
         self.assertEqual(node.visits.sum().item(), 0)
         settle(planner, [credit], 0.0)
         planner.C.update.assert_not_called()

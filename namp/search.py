@@ -1,16 +1,17 @@
-"""精度搜索。规划时用 C 和 PUCT 选方向，走完一段真实轨迹才在 settle 中反馈。"""
+"""精度搜索。规划时用 C 和 PUCT 选方向，窗口结束后在 feedback.compare 中成对结算。"""
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING
 
 import numpy as np
 import torch
+from scipy.sparse import csr_matrix
 from torch import Tensor
 from torch.nn import functional as F
 
-from .attention import SparseChain, output_heads
+from .attention import SparseChain, adaptive_input, output_heads
 from .puct import PUCT
 
 if TYPE_CHECKING:
@@ -34,7 +35,7 @@ def candidates(planner: Planner, exp) -> np.ndarray:
     directions = rows[np.sort(first)]
 
     history = planner.successful_directions
-    if len(history) < 4 or len(directions) <= 5:
+    if planner.c.paired_feedback or len(history) < 4 or len(directions) <= 5:
         return directions
 
     # 取最近 8 次正反馈的平均方向。保留最相近的 4 个，并让其余方向轮流获得一个名额。
@@ -90,6 +91,16 @@ class Credit:
     heads: Tensor  # 候选下标 → C 的输出槽位，与注意力的头数无关
     target: Tensor  # 和为 1 的访问分配，同时作为 C 的训练目标
     direction: np.ndarray  # 给整数格点投影使用的最终增量
+    reference: tuple | None = None  # 对照方向的下标与实际格长增量
+    matrix: csr_matrix | None = None  # C 完整输入，包含附加行
+
+    def alternative(self):
+        if self.reference is None:
+            raise ValueError("no independent alternative")
+        i, direction = self.reference
+        target = torch.zeros_like(self.target)
+        target[i] = 1
+        return replace(self, target=target, direction=direction, reference=None)
 
 
 def choose_direction(planner: Planner, graph, chain) -> Credit | None:
@@ -97,10 +108,23 @@ def choose_direction(planner: Planner, graph, chain) -> Credit | None:
     directions = candidates(planner, graph.exp)
     if not len(directions):
         return None
-    features = SparseChain.from_chain(graph, chain, planner.c.c_window)
+    local = SparseChain.from_chain(graph, chain, planner.c.c_window)
+    features = key = local
+    matrix = local.matrix
+    old = None
+    if planner.c.paired_feedback:
+        env = planner.boundary.env
+        features, matrix, bins = adaptive_input(
+            graph, chain, planner.c, env.search_context(env.s)
+        )
+        key = replace(local, context=bins)
+        old = planner.legacy.get((tuple(graph.exp), local))
+        planner.metrics["local_root_only"] += int(len(local.entries) == 1)
+        planner.metrics["full_root_only"] += int(len(features.entries) == 1)
+        planner.metrics["outside_points"] += len(features.entries) - len(local.entries)
 
-    # 匹配完整上下文。即使两个节点的格长相同，首达概率不同也要分别统计。
-    context = (tuple(graph.exp), features, tuple(map(tuple, directions)))
+    # 新版先建立完整方向表，再按分数入围。轮换或排名变化不会改写下标。
+    context = (tuple(graph.exp), key, tuple(map(tuple, directions)))
     if context not in planner.tree:
         planner.tree[context] = PUCT.empty(len(directions))
     node = planner.tree[context]
@@ -110,14 +134,28 @@ def choose_direction(planner: Planner, graph, chain) -> Credit | None:
 
     # 同一节点再次出现时 C 可能已经学到了新信息，因此只复用历史统计，每次重算先验。
     heads = output_heads(directions, graph.exp < planner.c.max_exp)
-    prior = planner.C.prior(features.matrix, heads=heads)
-    scores, ranked = node.rank(prior, planner.c.search_budget)
+    prior = planner.C.prior(matrix, heads=heads)
+    if planner.c.paired_feedback:
+        if old:
+            # 旧值是绝对轨迹回报，仅作为有界的先验修正，不混入新的成对收益。
+            history = [old.get(d, (0, 0)) for d in context[2]]
+            bias = prior.new_tensor([w / (1 + n) for n, w in history])
+            prior = (prior.log() + bias).softmax(0)
+            planner.metrics["legacy_prior_hits"] += 1
+        coefficient = planner.c.puct_exploration if planner.explore else 0.0
+        scores, ranked = node.rank(prior, planner.c.search_budget, coefficient)
+    else:
+        scores, ranked = node.legacy_rank(prior, planner.c.search_budget)
     direction, target = top_blend(planner.c, directions, scores, ranked)
-    return Credit(node, features, heads, target, direction)
+    reference = None
+    if planner.c.paired_feedback:
+        # 对照方向必须在融合组之外，避免一份访问同时得到正负两份奖励。
+        reference = next(((i, directions[i]) for i in ranked.tolist() if target[i] == 0), None)
+    return Credit(node, features, heads, target, direction, reference, matrix)
 
 
 def settle(planner, pending, reward):
-    """一次窗口只计算一个真实回报，按发生顺序逐条更新，保持原有在线学习次序。"""
+    """仅供 R136 及更早版本复现。将窗口回报按发生顺序逐条更新。"""
     for credit in pending:
         node, target = credit.node, credit.target
         node.update(target, reward)

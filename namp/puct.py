@@ -20,8 +20,17 @@ class PUCT:
         n = torch.zeros(size, dtype=torch.float64)
         return cls(n, torch.zeros_like(n))
 
-    def rank(self, prior: Tensor, budget: int) -> tuple[Tensor, Tensor]:
-        """返回所有方向的最终分数，以及入围方向按最终分数排列的原始下标。"""
+    def rank(self, prior: Tensor, budget: int, exploration: float = 0.0):
+        """一次排序。评测只用成对收益均值，同分按先验；训练加探索奖励。"""
+        n = self.visits
+        value = self.returns / n.masked_fill(n == 0, 1.0)
+        scores = value + exploration * prior * torch.sqrt(1 + n.sum()) / (1 + n)
+        order = prior.argsort(descending=True, stable=True)
+        ranked = order[scores[order].argsort(descending=True, stable=True)]
+        return scores, ranked[:budget]
+
+    def legacy_rank(self, prior: Tensor, budget: int) -> tuple[Tensor, Tensor]:
+        """仅在旧版复现时启用两次排序。"""
         n, w = self.visits, self.returns
         # 第一次排序决定入围资格。零访问的均值为 0，正的小数访问量仍按原值相除。
         # 例如某方向分到 0.2 次访问、累计回报 0.1，平均回报就是 0.5。

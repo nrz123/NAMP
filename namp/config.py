@@ -51,6 +51,10 @@ class Config:
     window: int = 4  # 每次结算最多包含几个真实动作，到达期限或终止时提前结算
     progress_weight: float = 0.5  # 计算进展时从新评分中扣除的旧评分比例
 
+    # R137 每窗口抽查一次方向，旧实验显式关闭以恢复原有行为。
+    paired_feedback: bool = True
+    puct_exploration: float = 0.1  # 仅训练时探索，按成对收益差的量级设置
+
     # 探索与停滞保护
     # 发现的正锚点越多，探索奖励系数就越接近下限。
     beta_min: float = 0.005  # 探索奖励系数下限
