@@ -11,6 +11,15 @@ python -m scenarios.walkthrough
 - [scenarios](scenarios/) 定义储罐动力学、锚点、任务评分、成功条件与存档位置。
 - [experiments](experiments/) 组织多条训练流和对照实验。[benchmarks](benchmarks/) 核对历史结果。[tests](tests/) 包含独立于储罐的一维任务。
 
+## R139 完整 NAMP 的无人机配置筛选
+
+[配对仿真与复现](navigation139/README.md) 在原生规划器中比较三种状态表示、门奖励与沿途联合奖励、两档支持度惩罚和不同细图预算。冻结评测复用同一 C 与 PUCT，单独记录训练流。此实验没有修改通用规划器和原场景的默认值。
+
+```bash
+python -m pip install -e ".[navigation]"
+python -m benchmarks.flight_screen
+```
+
 ## R138 无人机过门锚点
 
 三道门使用非终止锚点。门中心即时奖励默认为 0.30，向门框连续衰减，过门后继续规划。碰撞仍为 −1，最终目标仍为 +1。[公式、配对仿真与复核](navigation138/README.md) 区分过门精度与整段成功率。
