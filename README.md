@@ -123,3 +123,13 @@ python -m experiments.short_depth replay131
 - paired131/short_only.csv 与 short_depth.csv 为独立的短视搜索结果，深度 2 的两套实现已逐案例核对。
 - paired131/states.json 与 summary.json 分别记录模型摘要、分组统计。四个分支各含 60 份逐步日志和 9 份训练末态。
 - results、checkpoints、history、R129.md、R130.md 保留历史复现材料。experiments.train 和 experiments.audit 属于 R130 复现，日常续训使用 scenarios.run。
+
+## MuJoCo 导航测试
+
+[二维惯性避障与无人机通道实验](navigation132/README.md) 包含配对结果、轨迹和两个场景各自的 C 与 PUCT 存档。在工程根目录运行下列命令即可核对历史轨迹，最后一行从本批末态续训。原储罐环境无需安装 MuJoCo。
+
+```bash
+python -m pip install -r requirements-replay.txt mujoco==3.3.7
+python -m benchmarks.navigation
+python -m experiments.navigation runs/nav_next --first 132009 --count 8
+```
