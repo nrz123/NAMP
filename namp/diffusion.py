@@ -11,100 +11,115 @@ if TYPE_CHECKING:
     from .planner import Planner
 
 
-def _record_stop(events, target, weight, mass, sources, seen_unknown, new_unknown, *, front):
-    """同层抵达先累计，层末才更新 seen。"""
-    repeated = target[0] == "unknown" and target[1] in seen_unknown
-    event = REPEAT if repeated else target
-    if not sources:
-        events[event] += mass
+class ForwardChain:
+    """细图边补点边扩散，已有图直接扩散。两种情况使用同一套首达和停止规则。"""
+
+    def __init__(self, root):
+        self.mass = {root: 1.0}
+        self.layers = []
+        self.arrivals = self.mass.copy()
+        self.events = Counter()
+        self.front = Counter()
+        self.anchors = set()
+        self.seen_unknown = set()
+        self.mass_error = 0.0
+
+    def _stop(self, target, weight, contribution, sources, new_unknown):
+        """锚点、剪枝和图外质量停止传播。相同图外点只在首次到达层请求补点。"""
+        repeated = target[0] == "unknown" and target[1] in self.seen_unknown
+        event = REPEAT if repeated else target
         if target[0] == "unknown" and not repeated:
             new_unknown.add(target[1])
-        return
-    classified = 0.0
-    for handle, source_weight in sources.items():
-        part = weight * source_weight
-        classified += part
-        events[event] += part
-        if not repeated:
-            new_unknown.add(target[1])
-            front[handle] += part
-    if mass - classified > 1e-12:
-        events[event] += mass - classified
+        if not sources:
+            self.events[event] += contribution
+            return
+        classified = 0.0
+        for handle, share in sources.items():
+            part = weight * share
+            classified += part
+            self.events[event] += part
+            if not repeated:
+                self.front[handle] += part
+        if contribution - classified > 1e-12:
+            self.events[event] += contribution - classified
+
+    def _edges(self, graph, selected):
+        """每条边只做一次坐标还原和概率乘法。"""
+        for i, weight in self.mass.items():
+            row = graph.rows[i][selected[i]]
+            for edge, probability in row.prob.items():
+                target = graph.resolve(i, edge[0])
+                contribution = weight * probability
+                if target == GOAL and contribution > 0:
+                    self.anchors.update(row.anchors)
+                yield i, target, weight, contribution, row.front.get(edge, {})
+
+    def advance(self, graph, selected, admit=None):
+        """保存本层并生成下一层。只有细图在增长时才交给 admit 选择新格点。"""
+        # 每层结束时换一个新字典，已保存的层不会随下一步变化。
+        self.layers.append(self.mass)
+        edges = self._edges(graph, selected)
+        if admit is not None:
+            # 仅增长中的细图需要暂存本层边。先按预算补点，再按原转移次序合并概率。
+            edges = list(edges)
+            added = admit(graph, edges)
+        else:
+            added = {}
+
+        following = Counter()
+        new_unknown = set()
+        for _, target, weight, contribution, sources in edges:
+            kind, key = target
+            # 已知目标用图内编号，新加入的目标由坐标查编号。终止事件没有下一层编号。
+            j = key if kind == "known" else added.get(key)
+            if j is None:
+                self._stop(target, weight, contribution, sources, new_unknown)
+            elif j in self.arrivals:
+                self.events[REPEAT] += contribution
+            else:
+                # 同层其他分支仍能到达 j。整层结束后才把 j 记入首达表。
+                following[j] += contribution
+                for handle, share in sources.items():
+                    self.front[handle] += weight * share
+        self.seen_unknown.update(new_unknown)
+        self.arrivals.update(following)
+        self.mass = dict(following)
+        error = abs(sum(self.mass.values()) + sum(self.events.values()) - 1)
+        self.mass_error = max(self.mass_error, error)
+
+    def save(self, planner, graph, selected):
+        """缓存完整链。达到深度上限时，末层仅被到达，不参与本轮逆序回传。"""
+        if self.mass_error > 1e-9:
+            raise AssertionError("diffusion mass with stopped mass")
+        paths = [tuple(layer) for layer in self.layers]
+        result = dict(
+            root=graph.root,
+            layers=[*self.layers, self.mass] if self.mass else self.layers,
+            paths=paths,
+            arrivals=self.arrivals,
+            front=self.front,
+            events=self.events,
+            anchors=self.anchors,
+            mass_error=self.mass_error,
+            selected=selected,
+        )
+        planner.metrics["diffusions"] += 1
+        planner.metrics["chain_expanded_nodes"] += sum(map(len, paths))
+        planner.chain_cache[graph, tuple(selected)] = result
+        return result
 
 
 def diffuse(planner: Planner, graph):
-    """每层先合并再判重。缓存仅在同一次完整迭代内复用。"""
-    # 每个格点先选一个行为，selected[i] 是第 i 个点在 graph.rows[i] 中的局部下标。
+    """同一次完整迭代内，图和所选动作都没变时复用已保存的链。"""
     selected = graph.plan_select()
-    cache_key = (graph, tuple(selected))
-    if cache_key in planner.chain_cache:
+    cached = planner.chain_cache.get((graph, tuple(selected)))
+    if cached is not None:
         planner.metrics["chain_cache_hits"] += 1
-        return planner.chain_cache[cache_key]
+        return cached
 
-    # mass 只含当前层。arrivals 累计每个点第一次被到达时的质量，供 C 网络读取。
-    # 不同点可能位于同一路径的不同深度，因此 arrivals 的总和可以超过 1。
-    mass = {graph.root: 1.0}
-    arrivals = mass.copy()
-    events = Counter()
-    front = Counter()
-    anchors = set()
-    paths = []
-    mass_error = 0.0
-    seen_unknown = set()
+    chain = ForwardChain(graph.root)
     for _ in range(planner.c.depth):
-        if not mass:
+        if not chain.mass:
             break
-        arrivals_next = Counter()
-        new_unknown = set()
-        # paths 按扩散深度保存本层要展开的点。价值回传会按相反顺序遍历它们。
-        paths.append(tuple(mass))
-        for i, weight in mass.items():
-            row = graph.rows[i][selected[i]]
-            for (key, duration), probability in row.prob.items():
-                target = graph.resolve(i, key)
-                contribution = weight * probability
-                if target[0] == "known":
-                    destination = target[1]
-                    # 到达过的点停止扩散，避免周期路径无限重复。同一层刚到的点暂未写入 arrivals。
-                    if destination in arrivals:
-                        events[REPEAT] += contribution
-                        continue
-                    arrivals_next[destination] += contribution
-                    for handle, source_weight in row.front.get((key, duration), {}).items():
-                        front[handle] += weight * source_weight
-                else:
-                    _record_stop(
-                        events,
-                        target,
-                        weight,
-                        contribution,
-                        row.front.get((key, duration)),
-                        seen_unknown,
-                        new_unknown,
-                        front=front,
-                    )
-                    # 正锚点的编号用于探索奖励。失败质量已由 _record_stop 记入 events。
-                    if target == GOAL and contribution > 0:
-                        anchors.update(row.anchors)
-        seen_unknown.update(new_unknown)
-        # 等本层所有来源都加完，再登记首达概率。停止质量留在 events，存活分支不重新归一化。
-        arrivals.update(arrivals_next)
-        mass = dict(arrivals_next)
-        # 守恒检查只看下一层仍可传播的质量与累计停止质量，两者之和应为 1。
-        mass_error = max(mass_error, abs(sum(mass.values()) + sum(events.values()) - 1))
-    planner.metrics["diffusions"] += 1
-    planner.metrics["chain_expanded_nodes"] += sum(map(len, paths))
-    if mass_error > 1e-9:
-        raise AssertionError("diffusion mass with stopped mass")
-    result = dict(
-        root=graph.root,
-        arrivals=arrivals,
-        front=front,
-        events=events,
-        anchors=anchors,
-        mass_error=mass_error,
-        selected=selected,
-        paths=paths,
-    )
-    planner.chain_cache[cache_key] = result
-    return result
+        chain.advance(graph, selected)
+    return chain.save(planner, graph, selected)

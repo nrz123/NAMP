@@ -112,7 +112,7 @@ def _choose(planner, graph, features, directions):
     return Credit(node, features, heads, target, direction)
 
 
-def select_path(planner: Planner, finest):
+def select_path(planner: Planner, finest, fine_chain):
     """每次真实决策只在首轮调用。后续迭代固定指数序列，沿用同一套格点坐标。"""
     levels, credits = [finest], []
     planner.metrics["direction_searches"] += 1
@@ -122,7 +122,8 @@ def select_path(planner: Planner, finest):
         directions = candidates(planner, graph.exp)
         if not len(directions):
             break
-        chain = diffuse(planner, graph)
+        # 首次直接读取建细图时保存的链。以后每次都在刚生成的粗图上取链。
+        chain = fine_chain if graph is finest else diffuse(planner, graph)
         features = SparseChain.from_chain(graph, chain, planner.c.c_window)
         credit = _choose(planner, graph, features, directions)
         # 只为最终方向建图。上层继承刚才扩散实际采用的下层规律。

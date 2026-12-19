@@ -85,10 +85,10 @@ class Planner:
             # 第 1 步  根据最新价值重新建细图。清空上一轮链缓存，保留 value_cache。
             # active 是连续状态编号列表，finest 将落在同一格点的状态合并为一个节点。
             self.chain_cache.clear()
-            active, finest = fine.build(self, root)
+            active, finest, fine_chain = fine.build(self, root)
             # 第 2 步  首轮用 C 和 PUCT 选粗化方向。levels[0] 最细，levels[-1] 最粗。
             if path is None:
-                levels, credits = search.select_path(self, finest)
+                levels, credits = search.select_path(self, finest, fine_chain)
                 path = [level.exp.tolist() for level in levels[1:]]
             else:
                 # 其余轮次沿用格长，重新选每个格点的行为并向上投影。链相同也合法。

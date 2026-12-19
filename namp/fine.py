@@ -9,10 +9,11 @@ import numpy as np
 from scipy.optimize import minimize
 
 from . import sampling
-from .coordinates import shift
+from .diffusion import ForwardChain, diffuse
 from .graph import (
     DEAD,
     GOAL,
+    REPEAT,
     Model,
     Row,
     action_key,
@@ -77,7 +78,7 @@ def _cached_row(planner, k, action, fitted=False):
 
 
 def model(planner, active, fit_groups=None):
-    # active 以真实根开头，同一格点只保留一组局部转移。
+    """active 以真实根开头。fit_groups 给出待拟合的图内编号，省略时拟合所有格点。"""
     buckets = defaultdict(list)
     for k in dict.fromkeys(active):
         buckets[planner.boundary.point(k)].append(k)
@@ -95,7 +96,7 @@ def model(planner, active, fit_groups=None):
     scores = graph.scores()
     changed = False
     for i, group in enumerate(groups):
-        if len(rows[i]) < 2 or (fit_groups is not None and points[i] not in fit_groups):
+        if len(rows[i]) < 2 or (fit_groups is not None and i not in fit_groups):
             continue
         values = scores[i, : len(rows[i])]
         # 代表动作及顺序在一次决策内固定，同一组 Q 只求解一次。
@@ -130,67 +131,73 @@ def _fit_control(choices, values):
     return action_key(np.clip(optimum.x, -1, 1))
 
 
+def _admit(planner, active, graph, edges):
+    """按首达概率添加格点。先用约八成预算，剩下的留给粗层引导补点。"""
+    cfg = planner.c
+    # 按上一层的入图顺序累计候选。概率相等时，优先采用先入图的来源。
+    # 正式链保留原转移次序，保证价值回传顺序不受补点排序影响。
+    arrivals = Counter()
+    witnesses = defaultdict(Counter)
+    for _, (kind, point), weight, contribution, sources in sorted(edges, key=lambda e: e[0]):
+        if kind != "unknown":
+            continue
+        arrivals[point] += contribution
+        for handle, share in sources.items():
+            witnesses[point][handle] += weight * share
+    ranked = arrivals.most_common()
+    masses = [weight for point, weight in ranked if witnesses[point]]
+    limit = max(2, int(0.8 * planner.point_budget))
+    while planner.point_budget < cfg.budget_cap:
+        if sum(masses[max(0, limit - graph.n) :]) <= cfg.omitted_limit:
+            break
+        planner.point_budget = min(2 * planner.point_budget, cfg.budget_cap)
+        limit = max(2, int(0.8 * planner.point_budget))
+        planner.metrics["budget_increases"] += 1
+    planner.metrics["peak_budget"] = max(planner.metrics["peak_budget"], planner.point_budget)
+
+    added = {}
+    for point, weight in ranked:
+        if graph.n + len(added) >= limit or not witnesses[point]:
+            planner.metrics["fine_build_budget_omitted_mass"] += weight
+            continue
+        # model 按 active 的首次出现顺序编号。同格多个样本只产生一个图节点。
+        added[point] = graph.n + len(added)
+        active.extend(k for k, _ in witnesses[point].most_common(cfg.point_witnesses))
+    return added
+
+
 def build(planner: Planner, root):
-    """按首达质量补点，每个细格点至多保留 point_witnesses 个源样本。"""
-    # 细图从真实根开始，先用约八成预算，剩余空间供粗层引导补点。
+    """从根出发，逐层建立细图并保存概率链。返回源样本、最终细图和可直接使用的链。"""
     active = [root]
     planner.point_budget = planner.c.budget
-    initial_budget = max(2, int(0.8 * planner.point_budget))
-    root_point = planner.boundary.point(root)
-    # mass 的键是本层要展开的格点，值是到达它的概率质量。根点从 1 开始。
-    mass = {root_point: 1.0}
-    expanded = 0
-    stopped = 0.0
-    omitted = 0.0
+    chain = ForwardChain(0)  # active 的第一个状态是根，后续只向末尾追加
+    expanded_rows = {}
+
+    def admit(graph, edges):
+        return _admit(planner, active, graph, edges)
+
     for _ in range(planner.c.depth):
-        if not mass:
+        if not chain.mass:
             break
-        graph = model(planner, active, fit_groups=mass)
+        # 只对本层的格点拟合动作。编号对应 active 按格点去重后的顺序。
+        graph = model(planner, active, fit_groups=chain.mass)
         selected = graph.plan_select()
-        arrivals = Counter()
-        witnesses = defaultdict(Counter)
-        for point, weight in mass.items():
-            expanded += 1
-            i = graph.point_ix[point]
-            row = graph.rows[i][selected[i]]
-            for (key, t), probability in row.prob.items():
-                if event_of(key) is not None:
-                    continue
-                target = shift(point, key[1])
-                if target in graph.point_ix:
-                    stopped += weight * probability
-                    continue
-                # 比如到达源点的概率为 0.4，转向目标的条件概率为 0.5，这条边贡献 0.2。
-                # 同层其他来源还能继续累加到这个目标。
-                arrivals[target] += weight * probability
-                for handle, share in row.front.get((key, t), {}).items():
-                    witnesses[target][handle] += weight * share
-        next_mass = {}
-        point_count = len(graph.points)
-        ranked = sorted(arrivals, key=lambda handle: -arrivals[handle])
-        # 只计算有来源、未入图、因预算而可能丢弃的到达质量。
-        masses = [arrivals[x] for x in ranked if witnesses[x]]
-        while planner.point_budget < planner.c.budget_cap:
-            free = max(0, initial_budget - point_count)
-            if sum(masses[free:]) <= planner.c.omitted_limit:
-                break
-            planner.point_budget = min(2 * planner.point_budget, planner.c.budget_cap)
-            initial_budget = max(2, int(0.8 * planner.point_budget))
-            planner.metrics["budget_increases"] += 1
-        planner.metrics["peak_budget"] = max(
-            planner.metrics["peak_budget"], planner.point_budget
-        )
-        # 按到达质量从大到小添加格点。保留的连续样本让新格点后续可以继续调用动力学。
-        for target in ranked:
-            if point_count >= initial_budget or not witnesses[target]:
-                omitted += arrivals[target]
-                continue
-            active.extend(h for h, _ in witnesses[target].most_common(planner.c.point_witnesses))
-            point_count += 1
-            if arrivals[target] > 0:
-                next_mass[target] = arrivals[target]
-        mass = next_mass
-    planner.metrics["fine_build_unique_expanded"] += expanded
-    planner.metrics["fine_build_repeat_mass"] += stopped
-    planner.metrics["fine_build_budget_omitted_mass"] += omitted
-    return active, model(planner, active)
+        for i in chain.mass:
+            expanded_rows[i] = graph.rows[i][selected[i]]
+        chain.advance(graph, selected, admit)
+
+    planner.metrics["fine_build_unique_expanded"] += len(expanded_rows)
+    planner.metrics["fine_build_repeat_mass"] += chain.events[REPEAT]
+    # 补齐最后一层和其余格点的拟合动作。动作编号相同也可能对应不同拟合值，
+    # 因此直接核对缓存中的 Row 对象。未展开的末层行为不影响前向传播。
+    graph = model(planner, active)
+    selected = graph.plan_select()
+    changed = any(graph.rows[i][selected[i]] is not row for i, row in expanded_rows.items())
+    # 若先前预算外的点后来入图，它的首次到达深度可能提前，必须按最终图再算。
+    if changed or not chain.seen_unknown.isdisjoint(graph.point_ix):
+        planner.metrics["fine_chain_rebuilds"] += 1
+        result = diffuse(planner, graph)
+    else:
+        planner.metrics["fine_chain_reuses"] += 1
+        result = chain.save(planner, graph, selected)
+    return active, graph, result

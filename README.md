@@ -1,4 +1,4 @@
-# NAMP 1.6.0 · 神经网络引导的多尺度马尔可夫链规划
+# NAMP 1.7.0 · 神经网络引导的多尺度马尔可夫链规划
 
 [从一次决策读懂 NAMP](READING.md) 用双罐案例 435100 解释建链、锚点、精度扩张、价值回传与真实轨迹反馈。建议在项目根目录用 Python 3.12 运行。演示从已有 C 和 PUCT 快照起步，只在临时目录写入。
 
@@ -10,6 +10,14 @@ python -m scenarios.walkthrough
 - [namp](namp/) 提供通用算法。公共接口为 `Environment`、`Config` 和 `run_episode`。单独安装 `pip install .` 只安装这一层。
 - [scenarios](scenarios/) 定义储罐动力学、锚点、任务评分、成功条件与存档位置。
 - [experiments](experiments/) 组织多条训练流和对照实验。[benchmarks](benchmarks/) 核对历史结果。[tests](tests/) 包含独立于储罐的一维任务。
+
+## 建图时保存每层概率
+
+[细图构建](namp/fine.py) 和 [固定图扩散](namp/diffusion.py) 共用 `ForwardChain.advance`。在 PyCharm 中单步越过 `active, finest, fine_chain = fine.build(self, root)`，展开 `fine_chain["layers"]` 即可查看根层到末层的概率。每个字典的键是当前图内的节点编号，用 `finest.points[i]` 查看坐标。示例见[阅读指南](READING.md#查看每一层的概率)。
+
+首轮方向搜索直接读细链。后续粗化使用各自尺度的链。每轮回传复用同一张图和同一组所选动作下的链，完整迭代结束后下一轮重新建链。分层概率仅保留在内存，持续训练存档的格式和内容范围不变。
+
+若直接调用内部函数，`fine.build` 现在返回三个值，`search.select_path` 接收新增的细链参数，`fine.model` 的 `fit_groups` 以图内节点编号为键。公共接口 `run_episode` 保持不变。
 
 ## 格内均匀采样
 
