@@ -60,7 +60,7 @@ def _snapshot(p, identity, updates):
         branch=p.branch,
         # updates 是载入前已累计的次数，p.C.updates 只保存当前案例新增的训练记录。
         updates=updates + len(p.C.updates),
-        weights=p.C.params,
+        weights=p.C.checkpoint_weights(),
         successful=p.successful_directions,
         tree=tree,
     )
@@ -70,12 +70,8 @@ def _snapshot(p, identity, updates):
 def _restore(p, state, identity):
     if state["format"] != 1 or state["identity"] != identity:
         raise ValueError("incompatible training checkpoint")
-    weights = p.C.params
-    if weights.keys() != state["weights"].keys():
-        raise ValueError("incompatible C parameters")
-    for key, param in weights.items():
-        # 将快照中的参数写回新建的网络。初始化时的随机权重到这里已被覆盖。
-        param[:] = _array(state["weights"][key], param.shape)
+    # 网络内部负责旧存档与 PyTorch 的矩阵方向转换，保留现有优化器的参数引用。
+    p.C.restore_weights(state["weights"])
     p.successful_directions = [_array(v, (p.d,)) for v in state["successful"]]
     p.branch = state["branch"]
     if any(type(n) is not int or n < 0 for n in (p.branch, state["updates"])):

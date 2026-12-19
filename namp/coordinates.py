@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from numbers import Integral
 
 import numpy as np
+from scipy.spatial.distance import cdist
 
 
 def integer_vector(values, dimension=None):
@@ -69,8 +70,10 @@ def neighbor_weights(points, target, count, eps=1e-9):
     pts = [integer_vector(p, len(x)) for p in points]
     if not pts or count < 1 or x in pts:
         raise ValueError("neighbor interpolation requires a new lattice point and donors")
-    dist = np.array([np.linalg.norm(offset(x, p)) for p in pts])
-    ids = sorted(range(len(pts)), key=lambda i: (dist[i], i))[:count]
+    # 先用整数相减，避免远离原点时浮点舍入抹掉相邻格点的差。等距时保留原顺序。
+    delta = np.asarray(pts, dtype=object) - x
+    dist = cdist(np.zeros((1, len(x))), delta.astype(float))[0]
+    ids = np.argsort(dist, kind="stable")[:count].tolist()
     # 距离越近，借用该点规律的权重越大。这里归一化的是邻居权重。
     w = 1 / (dist[ids] + eps)
     w /= w.sum()

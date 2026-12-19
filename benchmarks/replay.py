@@ -4,36 +4,45 @@ import argparse
 import gzip
 import json
 from concurrent.futures import ProcessPoolExecutor
+from functools import partial
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
+from benchmarks.checkpoint import compare_final
 from namp import Config, run_episode
-from scenarios.run import GROUPS, STREAMS
+from scenarios.run import GROUPS, ROOT, STREAMS
 
 DATA = Path(__file__).parent / "reference"
 
 
-def replay(item):
+def replay(item, *, strict_digest=False):
     group, series = item
     task, _ = GROUPS[group]
     base = DATA / group
     with gzip.open(base / f"{series}.expected.gz") as stream:
         cases = json.load(stream)
     steps = windows = 0
+    previous = cases[0]["training"][0]
     with TemporaryDirectory() as work:
+        target = Path(work) / "state.gz"
         for record in cases:
             case = record["case"]
             env = task(case)
             result = run_episode(
                 env,
-                Path(work) / "state.gz",
+                target,
                 Config(seed=STREAMS[series]),
                 source=base / f"{series}.start.gz",
             )
+            training = result["training"]
+            if not training["loaded"] or training["before"]["state_sha256"] != previous:
+                raise AssertionError(f"{case} lost the previous training state")
+            previous = training["after"]["state_sha256"]
+            if strict_digest and previous != record["training"][1]:
+                raise AssertionError(f"{case} differs from the historical digest")
             history = result["windows"]
             decisions = [d for w in history for d in w["steps"]]
             actual = dict(
-                training=[result["training"][k]["state_sha256"] for k in ("before", "after")],
                 trajectory=[
                     [d["action"][0], *d["state"], d["event"], d["score"]] for d in decisions
                 ],
@@ -52,14 +61,24 @@ def replay(item):
                     raise AssertionError(f"{group}/{series}/{case} differs: {key}")
             steps += result["steps"]
             windows += len(history)
-    return dict(group=group, series=series, cases=len(cases), steps=steps, windows=windows)
+        (archive,) = (ROOT / "history/R129" / group).glob(f"{series}_*.json.gz")
+        error = compare_final(target, archive, previous, cases[-1]["training"][-1])
+    return dict(
+        group=group,
+        series=series,
+        cases=len(cases),
+        steps=steps,
+        windows=windows,
+        max_error=error,
+    )
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--jobs", type=int, default=1)
+    parser.add_argument("--strict-digest", action="store_true")
     args = parser.parse_args()
     items = [(g, s) for g in GROUPS for s in STREAMS]
     with ProcessPoolExecutor(max_workers=args.jobs) as pool:
-        for result in pool.map(replay, items):
+        for result in pool.map(partial(replay, strict_digest=args.strict_digest), items):
             print(json.dumps(result), flush=True)

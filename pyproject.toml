@@ -11,10 +11,10 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "namp-planning"
-version = "1.3.2"
+version = "1.4.0"
 description = "Neural Adaptive Markov Planning with sparse attention and trajectory feedback"
 requires-python = ">=3.10"
-dependencies = ["numpy>=1.24", "scipy>=1.10"]
+dependencies = ["numpy>=1.24", "scipy>=1.10", "torch>=2.10"]
 
 [project.optional-dependencies]
 model = ["scikit-learn>=1.3"]

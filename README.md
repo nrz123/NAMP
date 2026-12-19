@@ -1,4 +1,4 @@
-# NAMP 1.3.2 · 神经网络引导的多尺度马尔可夫链规划
+# NAMP 1.4.0 · 神经网络引导的多尺度马尔可夫链规划
 
 [从一次决策读懂 NAMP](READING.md) 用双罐案例 435100 解释建链、锚点、精度扩张、价值回传与真实轨迹反馈。建议在项目根目录用 Python 3.12 运行。演示从已有 C 和 PUCT 快照起步，只在临时目录写入。
 
@@ -11,7 +11,20 @@ python -m scenarios.walkthrough
 - [scenarios](scenarios/) 定义储罐动力学、锚点、任务评分、成功条件与存档位置。
 - [experiments](experiments/) 组织多条训练流和对照实验。[benchmarks](benchmarks/) 核对历史结果。[tests](tests/) 包含独立于储罐的一维任务。
 
-本次重构将方向评分与粗图构造分开，仅为选中的方向建图。采样证据集中在 `sampling.py`，同一步内复用只读转移行和相同 Q 输入的拟合结果。原有储罐存档可直接接续。自定义任务接续旧存档的方法见阅读指南。
+## 从 1.3.2 升级
+
+C 网络现在使用 PyTorch。保留原有工作存档，直接在原虚拟环境中安装更新后的依赖。Windows 下如果已在项目根目录创建 `.venv312`，可在 PyCharm 终端运行
+
+```powershell
+.\.venv312\Scripts\python.exe -m pip install -r requirements-replay.txt
+.\.venv312\Scripts\python.exe -m scenarios.walkthrough
+```
+
+调试配置继续选模块名 `scenarios.walkthrough`，工作目录选项目根目录。示例和回放采用 CPU 双精度。小矩阵推理可在启动前设置 `OMP_NUM_THREADS=1` 和 `OPENBLAS_NUM_THREADS=1`。项目不会自行修改进程的线程数。
+
+- [attention.py](namp/attention.py) 使用 PyTorch 的多头注意力、层归一化、线性层、交叉熵、自动求导和 SGD。保留 4 个头、24 维隐藏层、无偏置注意力和原有梯度范数上限。
+- [search.py](namp/search.py) 使用 SciPy 的 softmax 融合方向，[coordinates.py](namp/coordinates.py) 使用 SciPy 的 cdist 批量计算邻居距离。PUCT 入围、方向门控、抽象行为和按轨迹结算仍按 NAMP 规则执行。
+- 存档仍为原格式的压缩 JSON。加载时将旧矩阵转为 PyTorch 的权重布局，写入时反向转换。保留 C、树、成功方向历史和更新计数。无需清树或重新训练。
 
 ## 重构核对
 
@@ -19,11 +32,16 @@ python -m scenarios.walkthrough
 python -m unittest discover -s tests -v
 python -m benchmarks.check_r131 --first-only
 python -m benchmarks.check_r131
+python -m benchmarks.replay
 ```
 
-加 `--first-only` 只核对每条训练流的首例。完整核对默认重放 R131 的 check 组，比较每步决策日志、环境结果、动力学调用次数及每例前后的训练状态摘要。可用 `--arm` 指定其他组。历史 baseline 缺少复核日志，脚本先确认本次未调用复核且动作未被复核改动，再比较其余字段。复现时建议按下文设置单线程和哈希种子。
+`benchmarks.replay` 核对 R129 的九条历史训练流。本次 60 个案例共 625 步通过核对，C 末态最大绝对误差为 `1.11e-16`。
 
-在同一环境下，旧版 `14703db` 与本版分别从九份 R130 快照运行一次 check 组。60 个案例共 654 步，以上核对项一致。两版动力学调用均为 403,162 次，粗图构建从 11,032 次降至 5,800 次。单线程累计 `run_episode` 耗时分别为 131.18 秒和 69.66 秒，含存档读写。该数字只描述本次重放，未测其他硬件或任务。
+`benchmarks.check_r131` 默认核对 R131 的 check 组，可用 `--arm` 指定其他组。`--first-only` 只核对每条训练流的首例，不比较整条流的最终权重。旧 baseline 未记录复核字段，脚本先确认复核调用为零、动作未被复核改动，再比较其他记录。
+
+跨库计算的末位舍入会改变 C 和整份存档的哈希值。逐步决策日志、环境结果、调用次数、PUCT 摘要和训练计数仍须一致。首次加载和跨案例接续要求完整摘要匹配。完整回放还分别核对新旧末态文件与各自的摘要，逐项比较所有字段，仅 C 权重允许绝对误差不超过 `1e-12`。若要求与旧版每例的历史摘要也完全相同，可加 `--strict-digest`。按位复现旧实现请使用 [65039a1](https://github.com/nrz123/NAMP/tree/65039a14ca3395ddafaade828c302ae26aab216a) 及其依赖。
+
+使用 Python 3.12.16、PyTorch 2.10.0 CPU、NumPy 2.3.5 和 SciPy 1.17.0 从九份 R130 快照回放 check 组，60 个案例共 654 步通过核对。C 末态各权重的最大绝对误差为 `1.11e-16`。动力学调用 403,162 次，粗图构建 5,800 次，与 1.3.2 一致。历史 JSON 中 11,032 次粗图构建记录来自精简建图前的 R131。
 
 ## R131 实验背景
 

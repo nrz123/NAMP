@@ -3,7 +3,10 @@
 from dataclasses import dataclass, field
 
 import numpy as np
+import torch
 from scipy.sparse import csr_matrix
+from torch import nn
+from torch.nn import functional as F
 
 
 @dataclass(frozen=True)
@@ -72,160 +75,123 @@ class SparseChain(ProbabilityTensor):
     matrix: csr_matrix = field(init=False, compare=False, repr=False)
 
     def __post_init__(self):
-        d = len(self.shape)
         # 若有 m 个非零格点、状态维数为 d，网络的输入矩阵形状就是 (m, d+1)。
         # 每行依次放 d 个相对坐标与首达概率。根点这一行等价于 [0, …, 0, 1]。
-        start = [0]
-        columns = []
-        values = []
-        center = self.center
-        for index, probability in self.entries:
-            for j, x in enumerate(index):
-                if x != center[j]:
-                    columns.append(j)
-                    values.append(x - center[j])
-            columns.append(d)
-            values.append(probability)
-            start.append(len(values))
-        # CSR 只记录非零元素。start 标出每行的起止位置，columns 和 values 分别存列号和值。
-        matrix = csr_matrix(
-            (values, columns, start), shape=(len(self.entries), d + 1), dtype=float
-        )
+        # 只处理已到达的 m 个格点，不创建边长为 k 的 d 维稠密窗口。
+        if not self.entries:
+            raise ValueError("a chain must include its root")
+        points, mass = zip(*self.entries)
+        offsets = np.asarray(points) - self.center
+        matrix = csr_matrix(np.column_stack((offsets, mass)), dtype=float)
         for array in (matrix.data, matrix.indices, matrix.indptr):
             array.flags.writeable = False
         object.__setattr__(self, "matrix", matrix)
 
 
-def _softmax(x):
-    p = np.exp(x - x.max(axis=-1, keepdims=True))
-    return p / p.sum(axis=-1, keepdims=True)
-
-
-def _norm(x):
-    centered = x - x.mean(axis=1, keepdims=True)
-    inv = 1 / np.sqrt((centered**2).mean(axis=1, keepdims=True) + 1e-5)
-    return centered * inv, inv
-
-
-def _norm_backward(delta, normalized, inv):
-    return inv * (
-        delta
-        - delta.mean(axis=1, keepdims=True)
-        - normalized * (delta * normalized).mean(axis=1, keepdims=True)
-    )
-
-
-def _heads(x, count):
-    return x.reshape(len(x), count, -1).transpose(1, 0, 2)
-
-
-def _merge(x):
-    return x.transpose(1, 0, 2).reshape(x.shape[1], -1)
-
-
-class AttentionPriorC:
-    """单层 Transformer 编码器。共享投影 → 多头注意力 → 前馈层 → 集合平均。"""
+class AttentionPriorC(nn.Module):
+    """对非零格点做集合注意力。forward 输出候选方向的 logits，prior 返回先验概率。"""
 
     width = 24
     heads = 4
+    learning_rate = 0.005
 
     def __init__(self, d, k, seed):
+        super().__init__()
         self.dim = d
         self.radius = max(1, k // 2)
-        rng = np.random.default_rng(seed)
         h = self.width
-
-        def weight(a, b):
-            return rng.normal(0, np.sqrt(2 / (a + b)), (a, b))
-
-        self.params = dict(
-            embed=weight(d + 1, h),
-            offset=np.zeros(h),
-            qkv=weight(h, 3 * h),
-            mix=weight(h, h),
-            ff1=weight(h, 2 * h),
-            b1=np.zeros(2 * h),
-            ff2=weight(2 * h, h),
-            b2=np.zeros(h),
-            out=rng.normal(0, 0.05, (h, 2 * (d + 2))),
-            bias=np.zeros(2 * (d + 2)),
-        )
+        # 隔离模块构造时的随机初始化，避免影响调用方的 PyTorch 随机序列。
+        with torch.random.fork_rng(devices=[]):
+            self.embed = nn.Linear(d + 1, h)
+            self.attention = nn.MultiheadAttention(h, self.heads, bias=False, dropout=0.0)
+            self.norm1 = nn.LayerNorm(h, elementwise_affine=False)
+            self.ff = nn.Sequential(nn.Linear(h, 2 * h), nn.Tanh(), nn.Linear(2 * h, h))
+            self.norm2 = nn.LayerNorm(h, elementwise_affine=False)
+            self.out = nn.Linear(h, 2 * (d + 2))
+        self.double()
+        self._initialize(seed)
+        self.optimizer = torch.optim.SGD(self.parameters(), lr=self.learning_rate)
         self.updates = []
 
-    def _encode(self, x):
-        if not isinstance(x, csr_matrix) or x.shape[1] != self.dim + 1 or x.shape[0] < 1:
+    def _checkpoint_tensors(self):
+        """旧存档矩阵按输入×输出排列。state_dict 的张量共享参数内存且不参与反传。"""
+        p = self.state_dict()
+        return dict(
+            embed=p["embed.weight"].T,
+            offset=p["embed.bias"],
+            qkv=p["attention.in_proj_weight"].T,
+            mix=p["attention.out_proj.weight"].T,
+            ff1=p["ff.0.weight"].T,
+            b1=p["ff.0.bias"],
+            ff2=p["ff.2.weight"].T,
+            b2=p["ff.2.bias"],
+            out=p["out.weight"].T,
+            bias=p["out.bias"],
+        )
+
+    def checkpoint_weights(self):
+        return {name: t.cpu().numpy().copy() for name, t in self._checkpoint_tensors().items()}
+
+    def restore_weights(self, weights):
+        tensors = self._checkpoint_tensors()
+        if tensors.keys() != weights.keys():
+            raise ValueError("incompatible C parameters")
+        for name, dest in tensors.items():
+            value = torch.as_tensor(weights[name], dtype=dest.dtype)
+            if value.shape != dest.shape or not torch.isfinite(value).all():
+                raise ValueError(f"invalid C parameter {name}")
+            dest.copy_(value)
+
+    def _initialize(self, seed):
+        # 保留新任务原有的随机种子与抽样顺序。续训时 training_session 会载入全部旧权重。
+        rng = np.random.default_rng(seed)
+        for name, tensor in self._checkpoint_tensors().items():
+            if tensor.ndim == 1:
+                tensor.zero_()
+            else:
+                std = 0.05 if name == "out" else np.sqrt(2 / sum(tensor.shape))
+                tensor.copy_(torch.from_numpy(rng.normal(0, std, tensor.shape)))
+
+    def _features(self, matrix):
+        if (
+            not isinstance(matrix, csr_matrix)
+            or matrix.shape[1] != self.dim + 1
+            or not matrix.shape[0]
+        ):
             raise ValueError(
                 "expected nonempty CSR rows [relative lattice offsets, probability]"
             )
-        p = self.params
-        # 按半窗缩放空间坐标，保留原始概率。只有非零格点产生注意力行。
-        scaled = p["embed"].copy()
-        scaled[:-1] /= self.radius
-        z = x @ scaled + p["offset"]
-        # 每个点投影到 24 维，再拆成 4 个注意力头。q、k、v 的形状均为 (4, m, 6)。
-        # 这里的 q 是注意力查询向量，动作价值 Q 另由 graph.py 计算。
-        q, k, v = (_heads(t, self.heads) for t in np.split(z @ p["qkv"], 3, axis=1))
-        # 每个头得到 m×m 矩阵。a[r, i, j] 表示第 r 个头更新点 i 时给点 j 的权重。
-        a = _softmax((q @ k.swapaxes(1, 2)) / np.sqrt(q.shape[-1]))
-        mixed = _merge(a @ v)
-        y, inv1 = _norm(z + mixed @ p["mix"])
-        f = np.tanh(y @ p["ff1"] + p["b1"])
-        h, inv2 = _norm(y + f @ p["ff2"] + p["b2"])
-        # 对所有非零格点取平均得到整条链的表示。输入保留空间位置，无需额外的时间序号。
-        return h.mean(axis=0), (z, q, k, v, a, mixed, y, inv1, f, h, inv2)
+        # 只缩放相对坐标，最后一列首达概率保持原值。投影之前仍是稀疏张量。
+        coo = matrix.tocoo()
+        values = coo.data.astype(np.float64, copy=True)
+        values[coo.col < self.dim] /= self.radius
+        return torch.sparse_coo_tensor(np.stack((coo.row, coo.col)), values, coo.shape)
 
-    def _readout(self, h, heads):
-        p = self.params
-        logits = h @ p["out"] + p["bias"]
-        # 只在当前可选的方向槽位上做 softmax，输出顺序与 search.candidates 的候选一一对应。
-        return _softmax(logits if heads is None else logits[heads])
+    def forward(self, matrix, *, heads=None):
+        # m 行非零格点经投影得到 (m, 24)。四个注意力头分别计算点与点的关系。
+        z = self.embed(self._features(matrix))
+        context, _ = self.attention(z, z, z, need_weights=False)
+        y = self.norm1(z + context)
+        encoded = self.norm2(y + self.ff(y))
+        # 沿格点取均值，消除行序的影响。heads 是候选方向对应的输出槽位。
+        logits = self.out(encoded.mean(dim=0))
+        return logits if heads is None else logits[heads]
 
-    def forward(self, x, *, heads=None):
-        h, _ = self._encode(x)
-        return h, self._readout(h, heads)
+    @torch.no_grad()
+    def prior(self, matrix, *, heads=None):
+        """搜索时只对当前候选做 softmax，返回 PUCT 使用的一维 NumPy 数组。"""
+        return self(matrix, heads=heads).softmax(dim=0).numpy()
 
-    def gradients(self, x, target, heads=None):
-        """对交叉熵逐层求导，包括 Q、K、V、残差、归一化和输入投影。"""
-        p = self.params
-        pooled, cache = self._encode(x)
-        z, q, k, v, a, mixed, y, inv1, f, h, inv2 = cache
-        if heads is None:
-            heads = np.arange(len(p["bias"]))
-        prob = self._readout(pooled, heads)
-        e = np.zeros_like(p["bias"])
-        # 交叉熵对入选输出槽的梯度为预测概率减目标分布。其他槽位本轮梯度为零。
-        e[heads] = prob - target
-        g = dict(out=np.outer(pooled, e), bias=e)
-        # 前向取了 m 个点的平均，反传时每个点均分这部分梯度。
-        dh = np.broadcast_to(p["out"] @ e / len(h), h.shape)
-        dy = _norm_backward(dh, h, inv2)
-        g["ff2"] = f.T @ dy
-        g["b2"] = dy.sum(axis=0)
-        df = (dy @ p["ff2"].T) * (1 - f * f)
-        g["ff1"] = y.T @ df
-        g["b1"] = df.sum(axis=0)
-        dz = _norm_backward(dy + df @ p["ff1"].T, y, inv1)
-        g["mix"] = mixed.T @ dz
-        dm = _heads(dz @ p["mix"].T, self.heads)
-        dv = a.swapaxes(1, 2) @ dm
-        da = dm @ v.swapaxes(1, 2)
-        # 沿注意力权重反传，先求 softmax 对输入分数的梯度，再拆回查询和键两条路径。
-        ds = a * (da - (da * a).sum(axis=-1, keepdims=True)) / np.sqrt(q.shape[-1])
-        dq = ds @ k
-        dk = ds.swapaxes(1, 2) @ q
-        combined = np.concatenate([_merge(dq), _merge(dk), _merge(dv)], axis=1)
-        g["qkv"] = z.T @ combined
-        dz += combined @ p["qkv"].T
-        g["embed"] = x.T @ dz
-        g["embed"][:-1] /= self.radius
-        g["offset"] = dz.sum(axis=0)
-        return float(-target @ np.log(prob + 1e-30)), g
-
-    def train(self, x, target, weight=1.0, kind="search", *, heads=None):
-        loss, g = self.gradients(x, target, heads)
-        norm = abs(weight) * np.sqrt(sum(float((v * v).sum()) for v in g.values()))
-        # 保留真实回报的正负号。负回报使更新方向反转，分母限制过大的加权梯度。
-        step = 0.005 * weight / max(1.0, norm / 5.0)
-        for name, gradient in g.items():
-            self.params[name] -= step * gradient
-        self.updates.append(dict(kind=kind, weight=float(weight), loss=loss))
+    def update(self, matrix, target, weight, kind, *, heads=None):
+        """窗口结算时训练一次。target 可以是一个方向，也可以是融合或访问分布。"""
+        self.optimizer.zero_grad(set_to_none=True)
+        logits = self(matrix, heads=heads)
+        loss = F.cross_entropy(logits, torch.as_tensor(target, dtype=logits.dtype))
+        # 保留回报符号，负反馈会降低所选方向的概率。先加权再裁剪全网梯度。
+        (weight * loss).backward()
+        # 无动量 SGD 可等价地缩小步长，保留原公式，避免通用裁剪函数在分母引入额外常数。
+        grads = [p.grad for p in self.parameters()]
+        norm = nn.utils.get_total_norm(grads, error_if_nonfinite=True).item()
+        self.optimizer.param_groups[0]["lr"] = self.learning_rate / max(1.0, norm / 5.0)
+        self.optimizer.step()
+        self.updates.append(dict(kind=kind, weight=float(weight), loss=loss.item()))

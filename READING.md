@@ -53,6 +53,21 @@ $G$ 是当前图。转移持续 $t$ 步、概率为 $p$ 时，折扣权重为 $p
 
 扩散通过 `plan_select` 使用 Q 加探索奖励。回传用 `best_action` 取最大 Q。首次写入直接保存，已有值按 `value_fusion_p` 融合。跨尺度的 `_inherit` 另用 `scale_decay` 衰减父点价值，并根据规律相似度和真实证据调节融合权重。
 
+### 在 PyCharm 中看 C 网络怎样选择方向
+
+打开 [attention.py](namp/attention.py) 中的 `AttentionPriorC`。先在 [search.py](namp/search.py) 的 `prior = planner.C.prior(...)` 处暂停。用 F7 进入推理，或直接在下表所列位置设断点，再按 F9。
+
+| 断点 | 看什么 |
+|---|---|
+| `z = self.embed(self._features(matrix))` | `matrix.shape` 为 `(m, d+1)`。m 是窗口内非零格点数，d 是空间维数。双罐每行有 3 个相对坐标和 1 个概率 |
+| `context, _ = self.attention(...)` | `z.shape` 为 `(m, 24)`。同一个 z 提供查询、键和值的输入，4 个头各用 6 维 |
+| `logits = self.out(encoded.mean(dim=0))` | 把 m 个格点沿第 0 维求平均。双罐输出 10 个固定槽位，`heads` 挑出当前可用方向 |
+| `node["prior"] = prior` | 看 `list(zip(directions, prior))`，得到每个候选方向及其先验概率。接下来再看历史访问量和 PUCT 的入围分数 |
+
+`forward` 输出未经归一化的分数。`prior` 关闭梯度追踪并对当前候选做 softmax。训练调用 `update`，直接把分数交给交叉熵函数。PyTorch 的 `train()` 现在只切换模块模式。
+
+在 `(weight * loss).backward()` 暂停并按 F8，可以检查 `self.embed.weight.grad`。本次更新的权重来自窗口回报，符号会改变梯度方向。随后用 PyTorch 计算全网梯度范数。超过 5 时按比例缩小这次 SGD 的步长。旧实现记录损失时在概率上加了极小常数，极低概率下日志中的损失数值可能与当前稳定交叉熵不同。回放按参数变化和实际决策核对。
+
 ## 第三遍跟踪学习和存档
 
 回到 `_run_window`，在 `settle(planner, pending, reward)` 暂停。第一窗口已走 4 步，累计 8 条方向记录，窗口回报约 0.128677。每步执行后都更新真实转移证据。只有窗口满、任务终止或达到期限才统一结算 PUCT 和 C。随后 [training_session](namp/training.py) 保存训练状态。单次任务的格点价值留在本次规划器中，下一案例从存档继承 C、PUCT 和成功方向历史。

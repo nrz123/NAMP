@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 import numpy as np
+from scipy.special import softmax
 
 from .abstraction import abstract_model
 from .attention import SparseChain, output_heads
@@ -46,8 +47,7 @@ def top_blend(cfg, directions, scores, ranked):
             break
     if len(group) < 2:
         return None
-    weights = np.exp((scores[group] - scores[best]) / cfg.fuse_temperature)
-    weights /= weights.sum()
+    weights = softmax((scores[group] - scores[best]) / cfg.fuse_temperature)
     # 按得分权重对各维粗化增量取平均。融合的是尺度方向，真实控制量由细图另选。
     mean = weights @ np.asarray(directions)[group]
     # 各轴独立就近量化，保持对称轴一致。半格平局遵循格点坐标规则。
@@ -113,7 +113,7 @@ def _choose(planner, graph, features, directions):
     node = planner.tree[context]
     if node.pop("restored", False):
         planner.metrics["restored_puct_context_hits"] += 1
-    _, prior = planner.C.forward(features.matrix, **node["output"])
+    prior = planner.C.prior(features.matrix, **node["output"])
     node["prior"] = prior
     n, w = node["n"], node["w"]
     # n[i] 是方向 i 的累计访问量，w[i] 是累计回报。未访问时平均回报暂记为 0。
@@ -169,10 +169,10 @@ def settle(planner, pending, reward):
         x = credit.features.matrix
         # 零回报也累计访问量。非零回报按符号强化或抑制所选方向。
         if reward:
-            planner.C.train(x, target, reward, "real_outcome", **node["output"])
+            planner.C.update(x, target, reward, "real_outcome", **node["output"])
         if reward > 0:
             # 正回报时还用更新后的访问分布做一次小权重训练。因此 C 更新次数可能多于方向记录数。
             visits = node["n"] / node["n"].sum()
-            planner.C.train(x, visits, 0.1 * reward, "returned_visit_target", **node["output"])
+            planner.C.update(x, visits, 0.1 * reward, "returned_visit_target", **node["output"])
             planner.successful_directions.append(credit.direction / max(1, planner.c.max_exp))
     planner.metrics["real_C_returns"] += len(pending)
