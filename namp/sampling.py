@@ -6,7 +6,6 @@ import hashlib
 from dataclasses import dataclass
 
 import numpy as np
-from scipy.special import ndtr, ndtri
 
 from .graph import FAIL, GOAL, event_of, move
 from .models import distribution
@@ -20,7 +19,7 @@ class OffsetStats:
 
 # 缓存按细格点组织。同格点内的连续状态编号 k 可以不同，共用同一批抽样起点。
 def cell_key(planner, handle):
-    return planner.boundary.point(handle), planner.c.samples, float(planner.c.gaussian_sigma)
+    return planner.boundary.point(handle), planner.c.samples, planner.c.gaussian_sigma
 
 
 def row_key(planner, handle, action):
@@ -56,11 +55,13 @@ def record_transition(planner, root, action, target):
     if evidence not in planner.observed_transitions:
         planner.observed_transitions.add(evidence)
         planner.observations[source] += 1
-    observe(planner, source, sim.local(root))
+    # 整格均匀分布始终覆盖整个格子，重复出发不会使样本向某个位置集中。
+    if planner.c.gaussian_sigma is not None:
+        _observe_offset(planner, source, sim.local(root))
 
 
-def observe(planner, point, local):
-    """每个实际出发状态只登记一次，绝不把实际目标当作高斯样本。"""
+def _observe_offset(planner, point, local):
+    """仅用于旧高斯模式。按真实出发位置校正格内偏移。"""
     rate = planner.c.offset_rate
     if rate == 0:
         return
@@ -77,61 +78,74 @@ def observe(planner, point, local):
     if planner.source_visits[point] < planner.c.evidence_min:
         return
     # 清理全部使用旧源分布的行，包括零动作。真实记录与 B 残差仍有效。
-    for cell in [c for c in planner.gaussian_banks if c[0] == point]:
-        del planner.gaussian_banks[cell]
+    for cell in [c for c in planner.sample_banks if c[0] == point]:
+        del planner.sample_banks[cell]
     for key in [k for k in planner.raw if k[0][0] == point]:
         del planner.raw[key]
     planner.metrics["source_recalibrations"] += 1
 
 
-def bank(planner, k, count=None):
-    """后续只追加样本，每次翻倍使用独立种子。"""
-    key = cell_key(planner, k)
-    point, base, sigma = key
-    # 两个序列分别用于估计和验证。扩容保留原来的前缀，保证不同动作仍能逐样本配对。
-    old = planner.gaussian_banks.get(key, ((), ()))
-    start = len(old[0])
-    count = base if count is None else count
-    if start >= count:
-        return old
-    center = np.asarray(point, float)
-    mean = 0.0
+def _historical_offsets(planner, point, rng, size):
+    """复现旧实验的截断高斯分布。默认的均匀采样不计算均值、方差或逆分布。"""
+    from scipy.special import ndtr, ndtri
+
+    mean, sigma = 0.0, planner.c.gaussian_sigma
     stats = planner.offsets.get(point)
     if stats is not None and planner.source_visits[point] >= planner.c.evidence_min:
         mean = stats.mean
         sigma = np.clip(np.sqrt(stats.variance), sigma / 4, 0.5)
+    lo = ndtr((-0.5 - mean) / sigma)
+    hi = ndtr((0.5 - mean) / sigma)
+    return mean + sigma * ndtri(rng.uniform(lo, hi, size))
+
+
+def bank(planner, k, count=None):
+    """同一格点各动作共享源样本。估计组与验证组分开抽样，扩容只补齐各自的尾部。"""
+    key = cell_key(planner, k)
+    point, base, sigma = key
+    old = planner.sample_banks.get(key, ((), ()))
+    start = len(old[0])
+    count = base if count is None else count
+    if start >= count:
+        return old
+
+    # 种子只依赖训练流、格点及扩容起点，与动作的访问次序无关。
     token = (planner.c.seed, key) if not start else (planner.c.seed, key, start)
     seed = int.from_bytes(
         hashlib.blake2b(repr(token).encode(), digest_size=8).digest(), "little"
     )
     rng = np.random.default_rng(seed)
-    # 把每维的半格边界映射到高斯累积分布。区间内均匀抽数后用 ndtri 逆变换，
-    # 得到落在该格内的截断高斯样本，避免把越界样本堆到边缘。
-    lo = ndtr((-0.5 - mean) / sigma)
-    hi = ndtr((0.5 - mean) / sigma)
+    sim = planner.boundary
+    center = np.asarray(point, float)
+    mode = "uniform" if sigma is None else "gaussian"
     splits = []
     for prefix in old:
         keys = list(prefix)
         attempts = 0
         while len(keys) < count:
-            attempts += 1
+            size = (count - len(keys), planner.d)
+            attempts += size[0]
             if attempts > 128 * (count - start):
-                raise ValueError("Gaussian cell has no representable state samples")
-            u = mean + sigma * ndtri(rng.uniform(lo, hi, planner.d))
-            local = center + u
-            # 离散相位等维度沿用出发状态的原值，以免生成场景中不存在的状态。
-            for axis in planner.boundary.env.fixed_axes:
-                local[axis] = planner.boundary.local(k)[axis]
-            handle = planner.boundary.realize(local)
-            if handle is None or planner.boundary.point(handle) != point:
-                planner.metrics["gaussian_chart_rejections"] += 1
-                continue
-            keys.append(handle)
+                raise ValueError("cell has no representable state samples")
+            # 每一行是一个起点。以格长为单位，格点 i 的范围为 [i-0.5, i+0.5)。
+            if sigma is None:
+                batch = center + rng.uniform(-0.5, 0.5, size)
+            else:
+                batch = center + _historical_offsets(planner, point, rng, size)
+            for axis in sim.env.fixed_axes:
+                batch[:, axis] = sim.local(k)[axis]  # 离散相位等维度保持原值
+            # 映射回状态空间后仍须属于原格。无效位置只补抽缺口，不把它压到格子边缘。
+            for local in batch:
+                handle = sim.realize(local)
+                if handle is None or sim.point(handle) != point:
+                    planner.metrics[f"{mode}_chart_rejections"] += 1
+                    continue
+                keys.append(handle)
         splits.append(tuple(keys))
-    planner.metrics["gaussian_source_draws"] += 2 * (count - start)
-    planner.metrics["gaussian_cells"] += int(start == 0)
-    planner.gaussian_banks[key] = tuple(splits)
-    return planner.gaussian_banks[key]
+    planner.metrics[f"{mode}_source_draws"] += 2 * (count - start)
+    planner.metrics[f"{mode}_cells"] += int(start == 0)
+    planner.sample_banks[key] = tuple(splits)
+    return planner.sample_banks[key]
 
 
 def suffix(planner, k, action, sources):
@@ -153,8 +167,7 @@ def raw_row(planner, k, action):
     key = row_key(planner, k, action)
     if key not in planner.raw:
         planner.raw[key] = [
-            suffix(planner, k, action, group[: planner.c.samples])
-            for group in bank(planner, k)
+            suffix(planner, k, action, group[: planner.c.samples]) for group in bank(planner, k)
         ]
     return planner.raw[key]
 

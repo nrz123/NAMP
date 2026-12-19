@@ -58,7 +58,7 @@ class Planner:
         self.observed_transitions = set()
         self.raw = {}
         self.offsets = {}
-        self.gaussian_banks = {}
+        self.sample_banks = {}  # 同一细格点的各个动作复用两组源样本
         self.local_residual = {}
         self.anchor_ids = {}
 

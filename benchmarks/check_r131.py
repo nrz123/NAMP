@@ -45,7 +45,7 @@ def replay(arm, first_only=False, strict_digest=False):
         for series, seed in STREAMS.items():
             folder = ROOT / "paired131" / arm / group / series
             (source,) = (ROOT / "history/R130" / group).glob(f"{series}_*.json.gz")
-            config = Config(seed=seed, **ARMS[arm])
+            config = Config(seed=seed, gaussian_sigma=1 / 6, **ARMS[arm])
             files = sorted(folder.glob("*.json"))
             if not files:
                 raise FileNotFoundError(folder)

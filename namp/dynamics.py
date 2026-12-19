@@ -101,9 +101,14 @@ class FineDynamics:
         s = self.env.feature_to_state(x)
         # 检查抽样位置能否还原成有效状态。来回转换不一致时让调用者重新抽样。
         actual = self.frame.local(self.env.feat(s))
-        if not np.allclose(actual, local, atol=1e-8, rtol=0.0):
+        # 两次坐标转换已检查数值有限性，逐维只需比较绝对误差。
+        if np.any(np.abs(actual - local) > 1e-8):
             return None
-        return self.register(s)
+        # 保存还原后的坐标。紧接着检查格点归属时就无需再次调用 feat 和 frame.local。
+        handle = self.register(s)
+        actual.flags.writeable = False
+        self._local.setdefault(handle, actual)
+        return handle
 
     def transition(self, handle, action, correction=None):
         """One deterministic transition; B and correction use local units."""

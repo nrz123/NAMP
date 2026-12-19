@@ -1,4 +1,4 @@
-# NAMP 1.5.0 · 神经网络引导的多尺度马尔可夫链规划
+# NAMP 1.6.0 · 神经网络引导的多尺度马尔可夫链规划
 
 [从一次决策读懂 NAMP](READING.md) 用双罐案例 435100 解释建链、锚点、精度扩张、价值回传与真实轨迹反馈。建议在项目根目录用 Python 3.12 运行。演示从已有 C 和 PUCT 快照起步，只在临时目录写入。
 
@@ -10,6 +10,14 @@ python -m scenarios.walkthrough
 - [namp](namp/) 提供通用算法。公共接口为 `Environment`、`Config` 和 `run_episode`。单独安装 `pip install .` 只安装这一层。
 - [scenarios](scenarios/) 定义储罐动力学、锚点、任务评分、成功条件与存档位置。
 - [experiments](experiments/) 组织多条训练流和对照实验。[benchmarks](benchmarks/) 核对历史结果。[tests](tests/) 包含独立于储罐的一维任务。
+
+## 格内均匀采样
+
+默认的 `Config()`、`scenarios.walkthrough` 和 `scenarios.run` 都使用均匀采样。对最细格点的每个连续维度，在中心两侧各半个格长的区间内等密度抽样。离散相位等 `fixed_axes` 维度保持原值。同一格点的不同动作使用相同的起点，两组样本分别用于估计与验证。[sampling.bank](namp/sampling.py) 通过 NumPy 批量生成起点，仅补抽无法还原或落到其他格点的样本。
+
+均匀模式跳过高斯逆变换和格内偏移校正。真实转移记录、可选 B 模型残差修正、C 网络及 PUCT 续训保留。旧配置若显式设置了 `gaussian_sigma`，删除该参数或改为 `None` 即可切换。日志中 `uniform_source_draws` 是两组新增的有效样本总数，`uniform_cells` 是建立样本缓存的格点数。
+
+**历史复现**　R129 至 R131 的原始结果使用截断高斯采样。`benchmarks.replay`、`benchmarks.check_r131` 和历史批量实验入口 `experiments.train`、`experiments.paired` 显式指定当时的 `gaussian_sigma=1/6`。下文的历史指标均对应旧分布。新旧分布可共用存档格式，比较两者时请从相同快照出发并分开保存工作存档。
 
 ## 方向搜索与续训
 
@@ -39,7 +47,7 @@ C 网络现在使用 PyTorch。保留原有工作存档，直接在原虚拟环�
 - [coordinates.py](namp/coordinates.py) 使用 SciPy 的 cdist 批量计算邻居距离。[fine.py](namp/fine.py) 用 SciPy 的 L-BFGS-B 优化连续动作。
 - 存档仍为原格式的压缩 JSON。加载时将旧矩阵转为 PyTorch 的权重布局，写入时反向转换。保留 C、树、成功方向历史和更新计数。无需清树或重新训练。
 
-## 重构核对
+## 历史高斯实验回放
 
 ```bash
 python -m unittest discover -s tests -v

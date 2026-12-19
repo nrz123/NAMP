@@ -31,7 +31,7 @@ def replay(item, *, strict_digest=False):
             result = run_episode(
                 env,
                 target,
-                Config(seed=STREAMS[series]),
+                Config(seed=STREAMS[series], gaussian_sigma=1 / 6),
                 source=base / f"{series}.start.gz",
             )
             training = result["training"]

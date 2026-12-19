@@ -11,11 +11,11 @@ class Config:
     warmup: int = 40  # 估计初始格长所用的转移数，启用 B 时也用于拟合动力学
     samples: int = 4  # 每个格点动作在估计组和验证组各自的初始样本数
     sample_cap: int = 8  # 每组扩容后的样本数上限
-    gaussian_sigma: float = 1 / 6  # 格内高斯采样的初始标准差，以该维最细格长为单位
+    gaussian_sigma: float | None = None  # 默认整格均匀采样。仅复现历史高斯实验时传入标准差
     use_b: bool = False  # True 使用预热数据拟合 B，False 用环境的精确转移试算
     fit: bool = True  # 从代表动作的 Q 拟合二次曲面，尝试增加一个连续动作
-    evidence_min: int = 4  # 同一格点真实出发达到此次数后，用观测到的偏移调整采样
-    offset_rate: float = 0.2  # 新观测在格内偏移统计中的更新比例，0 关闭校正
+    evidence_min: int = 4  # 历史高斯模式下校正偏移所需的真实出发次数
+    offset_rate: float = 0.2  # 历史高斯模式下的偏移更新比例，0 关闭校正
 
     # 按需建链及粗层外推
     budget: int = 14  # 细图初始格点预算，预留一部分给粗层提出的补点请求
@@ -98,7 +98,8 @@ class Config:
             if type(getattr(type(self), name)) is int and type(value) is not int:
                 raise TypeError(f"{name} must be an integer")
         if (
-            min(self.gaussian_sigma, self.law_tau, self.fuse_temperature) <= 0
+            self.gaussian_sigma == 0
+            or min(self.law_tau, self.fuse_temperature) <= 0
             or self.beta_min > self.beta_max
         ):
             raise ValueError("invalid sampling or exploration settings")
