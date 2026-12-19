@@ -107,14 +107,14 @@ def setup(case, group, name):
     return make(case, name, env=env, origin=tuple(env.s[:3]))
 
 
-def evaluate(case, group, name):
-    env, cfg = setup(case, group, name)
+def evaluate(case, group, name, *, factory=setup, source=SOURCE):
+    env, cfg = factory(case, group, name)
     result = env.description()
     planner = Planner(env, cfg)
     steps = []
     with (
         TemporaryDirectory() as tmp,
-        training_session(planner, Path(tmp) / "frozen.gz", source=SOURCE) as (info, _),
+        training_session(planner, Path(tmp) / "frozen.gz", source=source) as (info, _),
     ):
         while env.steps < env.limit and not env.event(env.s):
             if env.steps % cfg.window == 0:
@@ -142,8 +142,8 @@ def evaluate(case, group, name):
     return result
 
 
-def train(folder, name, case=TRAIN, group="gust", source=SOURCE):
-    env, cfg = setup(case, group, name)
+def train(folder, name, case=TRAIN, group="gust", source=SOURCE, *, factory=setup):
+    env, cfg = factory(case, group, name)
     folder.mkdir(parents=True, exist_ok=False)
     spec = env.description()
     row = run_episode(env, folder / "learner.json.gz", cfg, source=source)

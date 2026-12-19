@@ -33,9 +33,9 @@ def check_spec(env, row):
             np.testing.assert_allclose(value, row[key], atol=1e-12, rtol=0)
 
 
-def replay(row):
+def replay(row, factory=setup):
     """逐步测量每次安全通过的距离，撞框的那一步不计入通过次数。"""
-    env, cfg = setup(row["case"], row["group"], row["name"])
+    env, cfg = factory(row["case"], row["group"], row["name"])
     check_spec(env, row)
     distances, margins = [], []
     for step in row["steps"]:
@@ -70,8 +70,8 @@ def replay(row):
     )
 
 
-def branch_score(row, actions, until):
-    env, _ = setup(row["case"], row["group"], row["name"])
+def branch_score(row, actions, until, factory):
+    env, _ = factory(row["case"], row["group"], row["name"])
     for a in actions:
         assert not env.event(env.s) and env.steps < until
         env.step(a)
@@ -79,13 +79,13 @@ def branch_score(row, actions, until):
     return env.score(env.s)
 
 
-def check_training(folder, name, case, group, start):
+def check_training(folder, name, case, group, start, factory=setup):
     row = read(folder / "episode.json.gz")
     end = _summary(read(folder / "learner.json.gz"))
     assert (row["case"], row["group"], row["name"]) == (case, group, name)
     assert row["training"]["loaded"] and row["training"]["before"] == start
     assert row["training"]["after"] == end
-    env, cfg = setup(case, group, name)
+    env, cfg = factory(case, group, name)
     check_spec(env, row)
     actions, pairs, updates = [], 0, 0
     for i, window in enumerate(row["windows"], 1):
@@ -100,8 +100,10 @@ def check_training(folder, name, case, group, start):
         pair = window["pair"]
         if pair:
             prefix = actions[: pair["step"] - 1]
-            actual = branch_score(row, actions + pair["extension"], pair["until"])
-            alt = branch_score(row, prefix + pair["alternative_actions"], pair["until"])
+            actual = branch_score(row, actions + pair["extension"], pair["until"], factory)
+            alt = branch_score(
+                row, prefix + pair["alternative_actions"], pair["until"], factory
+            )
             np.testing.assert_allclose(
                 [actual, alt, (actual - alt) / 2],
                 [pair["actual"], pair["baseline"], pair["advantage"]],
@@ -118,12 +120,12 @@ def check_training(folder, name, case, group, start):
     return end
 
 
-def summarize(rows):
+def summarize(rows, groups=GROUPS, names=NAMES, cases=CASES):
     results = []
-    for group in GROUPS:
-        for name in NAMES:
+    for group in groups:
+        for name in names:
             batch = [r for r in rows if r["group"] == group and r["name"] == name]
-            assert sorted(r["case"] for r in batch) == list(CASES)
+            assert sorted(r["case"] for r in batch) == list(cases)
             counts = Counter(r["outcome"] for r in batch)
             distances = [x for r in batch for x in r["distances"]]
             margins = [x for r in batch for x in r["margins"]]
@@ -204,6 +206,18 @@ def table(path, rows):
         writer.writerows(rows)
 
 
+def verify_csv(folder, key, records, pack):
+    target = folder / f"{key}.csv"
+    if pack:
+        table(target, records)
+    else:
+        with target.open(encoding="utf-8", newline="") as f:
+            saved = list(csv.DictReader(f))
+        assert saved == [
+            {k: "" if v is None else str(v) for k, v in r.items()} for r in records
+        ]
+
+
 def audit(folder, pack):
     start = _summary(read(SOURCE))
     path = folder / "flights.json.gz"
@@ -226,15 +240,7 @@ def audit(folder, pack):
         ("episodes", rows),
         ("passages", passage_stats(flights)),
     ):
-        target = folder / f"{key}.csv"
-        if pack:
-            table(target, records)
-        else:
-            with target.open(encoding="utf-8", newline="") as f:
-                saved = list(csv.DictReader(f))
-            assert saved == [
-                {k: "" if v is None else str(v) for k, v in r.items()} for r in records
-            ]
+        verify_csv(folder, key, records, pack)
     if pack:
         _save(path, flights)
 
