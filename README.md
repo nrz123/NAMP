@@ -11,6 +11,14 @@ python -m scenarios.walkthrough
 - [scenarios](scenarios/) 定义储罐动力学、锚点、任务评分、成功条件与存档位置。
 - [experiments](experiments/) 组织多条训练流和对照实验。[benchmarks](benchmarks/) 核对历史结果。[tests](tests/) 包含独立于储罐的一维任务。
 
+## R142 有体积无人机的长通道压力测试
+
+[安全余量、配对结果与复现](navigation142/README.md) 覆盖 54 条六门、八门与十门随机赛道。机身使用半径 10 cm 的球形包络，执行端加入质量、增益、风力扰动和 50 ms 指令延迟。完整 NAMP 从 R141 末态恢复 C 和 PUCT，连续训练 9 个回合。安装导航依赖后可重放全部 90 条冻结轨迹和训练记录。
+
+```bash
+python -m benchmarks.flight_clearance
+```
+
 ## R141 四门窄道的换向状态、锚点和预算
 
 [配对试验与复现](navigation141/README.md) 从 R140 Error 末态启动，用 16 个新种子比较无扰动与带扰动的四门通道。新配置考虑过门后的速度方向和滚转，使用完整 NAMP。另有 36 与 72 点预算试验、4 个连续训练回合和训练后复测。安装导航依赖后可执行以下命令核对存档。
