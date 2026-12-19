@@ -33,10 +33,10 @@ SETTINGS = {
 
 
 @lru_cache(maxsize=256)
-def reference(x):
+def reference(x, gates=DroneGates.gates, origin=(0, 0, 2)):
     # 将相邻门中心用三次曲线相连。最后一道门以后的锚点保持同一高度及横向位置。
-    start = (0, 0, 2)
-    for end in DroneGates.gates:
+    start = origin
+    for end in gates:
         if x <= end[0]:
             length = end[0] - start[0]
             t = max(0.0, x - start[0]) / length
@@ -48,14 +48,14 @@ def reference(x):
     return start[1], start[2], 0.0, 0.0
 
 
-def transform(s, model, sign):
+def transform(s, model, sign, curve=reference):
     # sign=1 为特征变换，-1 为逆变换。维数、物理状态和动力学均不变。
     x, y, z, angle, vy, vz, rate = s
     if model == "lead":
         y += sign * 0.35 * vy
         z += sign * 0.35 * vz
     elif model == "error":
-        yr, zr, vyr, vzr = reference(x)
+        yr, zr, vyr, vzr = curve(x)
         y -= sign * yr
         z -= sign * zr
         vy -= sign * vyr
@@ -67,7 +67,7 @@ def corridor(env, state):
     x, y, z, angle, vy, vz, rate = state
     if env.event(state):
         return 0.0
-    yr, zr, vyr, vzr = reference(x)
+    yr, zr, vyr, vzr = env.curve(x)
     # 速度偏差大或滚转不稳定会降低奖励。门平面的峰值仍为 0.30。
     speed = ((vy - vyr) ** 2 + (vz - vzr) ** 2) / 1.15**2
     pose = (angle / 0.65) ** 2 + (rate / 5) ** 2
@@ -77,13 +77,16 @@ def corridor(env, state):
     return 0.16 * exp(-0.5 * (distance + speed + pose))
 
 
-def make(case, name):
+def make(case, name, *, env=None, origin=(0, 0, 2)):
     """隔离运行每个候选，保持物理状态和原训练流的七维输入接口。"""
     model, anchors, support, cap = SETTINGS[name]
-    env = DroneGates(case)
+    if env is None:
+        env = DroneGates(case)
+    # 参考曲线和缓存都按当次布局及起点区分，随机门不复用固定赛道的坐标。
+    env.curve = partial(reference, gates=env.gates, origin=origin)
     if model != "raw":
-        env.feat = partial(transform, model=model, sign=1)
-        env.feature_to_state = partial(transform, model=model, sign=-1)
+        env.feat = partial(transform, model=model, sign=1, curve=env.curve)
+        env.feature_to_state = partial(transform, model=model, sign=-1, curve=env.curve)
     if anchors == "corridor":
         env.waypoint_reward = MethodType(corridor, env)
     cfg = replace(PAIRED, support_penalty=support, budget=round(cap * 7 / 9), budget_cap=cap)

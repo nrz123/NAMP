@@ -11,6 +11,15 @@ python -m scenarios.walkthrough
 - [scenarios](scenarios/) 定义储罐动力学、锚点、任务评分、成功条件与存档位置。
 - [experiments](experiments/) 组织多条训练流和对照实验。[benchmarks](benchmarks/) 核对历史结果。[tests](tests/) 包含独立于储罐的一维任务。
 
+## R140 随机门位、四道窄门与动力学扰动
+
+[配对结果和续训存档](navigation140/README.md) 覆盖 8 个扩大范围的初态、4 档场景和 2 套完整 NAMP 配置。评测从同一 R139 存档恢复，另用两条独立训练流继续更新 C 与 PUCT。安装导航依赖后可重放全部评测、训练轨迹及成对反馈。
+
+```bash
+python -m pip install -e ".[navigation]"
+python -m benchmarks.flight_trials
+```
+
 ## R139 完整 NAMP 的无人机配置筛选
 
 [配对仿真与复现](navigation139/README.md) 在原生规划器中比较三种状态表示、门奖励与沿途联合奖励、两档支持度惩罚和不同细图预算。冻结评测复用同一 C 与 PUCT，单独记录训练流。此实验没有修改通用规划器和原场景的默认值。
