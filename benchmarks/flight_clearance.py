@@ -47,6 +47,11 @@ def replay(row, arm):
         )
         assert 0 < len(scales) < cfg.max_scales
         states.append(check_state(env, step))
+    return measure(env, row, states, arm)
+
+
+def measure(env, row, states, arm):
+    """供不同规划器共享相同的过门、净空和终止判据。"""
     assert env.event(env.s) and row["outcome"] == env.outcome(env.s)
     passed = []
     for i, (x, y, z) in enumerate(env.gates):

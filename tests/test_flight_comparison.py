@@ -69,3 +69,18 @@ class FlightComparisonTest(unittest.TestCase):
             self.assertTrue(np.all(np.abs(u) <= 1))
             self.assertTrue(0 < n <= 3072)
         self.assertEqual(env.steps, 0)
+
+    def test_paired_statistics(self):
+        from benchmarks.flight_comparison import ARMS, compare, holm
+
+        np.testing.assert_allclose(holm([0.025, 0.01, 0.02]), [0.04, 0.03, 0.04])
+        rows = {(a, i): dict(reason="goal", passed=6, gates=6) for i in CASES for a in ARMS}
+        for i in CASES[:6]:
+            rows["single", i] = dict(reason="radius", passed=5, gates=6)
+        results = compare(rows)
+        self.assertEqual(results[0]["p"], 2 / 64)
+        self.assertEqual(results[0]["p_holm"], 6 / 64)
+        self.assertEqual(results[1]["p"], 1.0)
+        self.assertEqual(results[0]["namp_only"], 6)
+        self.assertEqual(results[0]["more"], 6)
+        self.assertIsNone(results[-1]["p_holm"])
