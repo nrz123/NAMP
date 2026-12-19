@@ -13,8 +13,11 @@ def trajectory_return(scores, event, progress_weight):
     """普通窗口取进展项均值，终止窗口再与末步锚点分数各占一半。"""
     if len(scores) < 2 or not all(map(math.isfinite, scores)):
         raise ValueError("expected an initial score and finite observed scores")
+    # scores 含出发前和每步之后的分数。相邻两项 a、b 对应一次真实转移。
+    # 每步进展取 b − progress_weight × a，截到 [−1, 1] 后再汇总。
     terms = [max(-1.0, min(1.0, b - progress_weight * a)) for a, b in zip(scores, scores[1:])]
     if event:
+        # 命中锚点时用明确的成败信号替换最后一步进展，随后还会额外加权一次。
         terms[-1] = 1.0 if event > 0 else -1.0
     mean = math.fsum(terms) / len(terms)
     return (mean + terms[-1]) / 2 if event else mean
@@ -22,15 +25,20 @@ def trajectory_return(scores, event, progress_weight):
 
 def _run_window(planner):
     env = planner.boundary.env
+    # 一次窗口可能包含多个真实动作。下个窗口从本窗口结束时的 env.s 继续。
     planner.branch += 1
     scores = [float(env.score(env.s))]
+    # pending 留给搜索模块训练，steps 留给人查看。每次粗化对应一条 credit。
     pending, steps = [], []
     before = len(planner.C.updates)
     for _ in range(min(planner.c.window, env.limit - env.steps)):
+        # 建议先在这里暂停。进入 Planner.plan 看推演，跨过这一行看 decision。
+        # 规划完成时 env.steps 仍不变，下一行 execute 才把真实环境推进一步。
         decision = planner.plan()
         event = planner.execute(decision)
         pending.extend(decision.credits)
         scores.append(float(env.score(env.s)))
+        # state 是动作执行后的状态。passes 和 candidates 来自执行前的规划。
         steps.append(
             dict(
                 action=decision.action,
@@ -44,6 +52,8 @@ def _run_window(planner):
         )
         if event:
             break
+    # 窗口满、到达期限或遇到终止事件后，才给这段轨迹中的方向统一反馈。
+    # 例如 4 步、每步粗化 2 次，pending 有 8 条记录，共用同一个 reward。
     reward = trajectory_return(scores, event, planner.c.progress_weight)
     settle(planner, pending, reward)
     reason = "window" if len(steps) == planner.c.window else "horizon"
@@ -64,14 +74,17 @@ def run_episode(
     """运行完整任务。优先恢复工作存档。仅新任务可显式选择 initialize=True。"""
     if env.steps or env.event(env.s):
         raise ValueError("expected a fresh environment with a nonterminal initial state")
+    # 先确定最细格长和状态维度，再由 training_session 校验并载入匹配的 C 和树。
     planner = Planner(env, config)
     windows = []
     with training_session(planner, checkpoint, source=source, initialize=initialize) as (
         info,
         commit,
     ):
+        # 第一次调试可在此检查 info['loaded'] 和 info['before']，确认读入了旧参数。
         while env.steps < env.limit:
             window = _run_window(planner)
+            # 窗口结算完成后保存一次。中途停止调试时，尚未结算的窗口不会写入存档。
             commit()
             windows.append(window)
             if window["event"]:
@@ -80,6 +93,7 @@ def run_episode(
         steps=env.steps,
         score=float(env.score(env.s)),
         event=env.event(env.s),
+        # 每次真实 step 也调用一次 predict。减去真实步数，得到其余动力学调用量。
         calls=env.calls - env.steps,
         precision=planner.h.tolist(),
         windows=windows,

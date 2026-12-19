@@ -52,11 +52,13 @@ def _snapshot(p, identity, updates):
     tree = []
     for (exp, summary, directions), node in p.tree.items():
         key = summary.entries
+        # 每个方向保存累计访问量 n 与累计回报 w。先验依赖当前 C，加载后按需重新推理。
         tree.append([exp, key, directions, node["n"], node["w"]])
     state = dict(
         format=1,
         identity=identity,
         branch=p.branch,
+        # updates 是载入前已累计的次数，p.C.updates 只保存当前案例新增的训练记录。
         updates=updates + len(p.C.updates),
         weights=p.C.params,
         successful=p.successful_directions,
@@ -72,11 +74,13 @@ def _restore(p, state, identity):
     if weights.keys() != state["weights"].keys():
         raise ValueError("incompatible C parameters")
     for key, param in weights.items():
+        # 将快照中的参数写回新建的网络。初始化时的随机权重到这里已被覆盖。
         param[:] = _array(state["weights"][key], param.shape)
     p.successful_directions = [_array(v, (p.d,)) for v in state["successful"]]
     p.branch = state["branch"]
     if any(type(n) is not int or n < 0 for n in (p.branch, state["updates"])):
         raise ValueError("invalid training counter")
+    # 先清空内存中的容器，再逐条填回存档里的树。正常续训会恢复原来的 n 和 w。
     p.tree.clear()
     for exp, key, dirs, n, w in state["tree"]:
         directions = tuple(map(tuple, dirs))
@@ -152,6 +156,7 @@ def training_session(p, path, *, initialize=False, source=None):
     if source is not None and Path(source).resolve() == path.resolve():
         raise ValueError("the read-only source must differ from the working path")
     with _exclusive(path.with_suffix(".lock")):
+        # 已有工作文件优先，否则首次从只读快照导入。后面的 commit 只会写 path。
         origin = path if path.exists() or source is None else Path(source)
         loaded = origin.is_file()
         if not loaded and (source is not None or not initialize):
@@ -161,6 +166,7 @@ def training_session(p, path, *, initialize=False, source=None):
             with gzip.open(origin, "rb") as stream:
                 state = json.load(stream)
             updates = _restore(p, state, identity)
+            # 恢复后立即重新导出并比对摘要，检查权重、树和计数能否无损恢复。
             if _digest(_snapshot(p, identity, updates)) != _digest(state):
                 raise ValueError(f"training checkpoint failed round-trip check: {path}")
         else:
@@ -169,10 +175,12 @@ def training_session(p, path, *, initialize=False, source=None):
         info = dict(checkpoint=path.name, loaded=loaded, before=before, after=before)
 
         def commit():
+            # 每结算一个窗口 branch 加 1。这里防止一个窗口重复保存或多个窗口漏存。
             if p.branch != info["after"]["branches"] + 1:
                 raise RuntimeError("expected one newly settled branch")
             current = _snapshot(p, identity, updates)
             _save(path, current)
             info["after"] = _summary(current)
 
+        # 控制权交回 run_episode 的 with 代码块。commit 会同步更新返回日志中的 after。
         yield info, commit

@@ -18,6 +18,7 @@ def event_mass(law, event):
 def bind_bonus(planner, graph):
     """以本轮之前的访问计数为准。重复试算、方向搜索和时间审计不增加次数。"""
     cfg = planner.c
+    # 发现的正锚点越少，探索新区域的奖励越大。已经多次展开过的目标还会按访问次数降权。
     beta = cfg.beta_min + (cfg.beta_max - cfg.beta_min) * math.exp(
         -cfg.anchor_rate * len(planner.branch_anchors)
     )
@@ -48,6 +49,7 @@ def execution_choice(planner, graph, index, scores, best):
     """仅在真实停滞、缺少正信号且预估风险和价值损失有界时打破贪心。"""
     cfg = planner.c
     if (
+        # 这些条件中任一成立就保留最高 Q 动作。只有持续停滞且缺少正信号时才考虑脱困。
         planner.stalls < cfg.stall_steps
         or planner.branch_anchors
         or scores[best] > 0
@@ -56,6 +58,7 @@ def execution_choice(planner, graph, index, scores, best):
         return best
     candidates = []
     for j, row in enumerate(graph.rows[index]):
+        # 先限制能牺牲多少 Q，再排除没有探索收益或任一组样本失败风险过高的行为。
         if scores[j] < scores[best] - cfg.escape_regret:
             continue
         if graph.bonus[index, j] <= 0:
@@ -75,6 +78,7 @@ def observed_counts(planner, levels):
     for child, parent in zip(levels, levels[1:]):
         counts = Counter()
         for point, count in result[-1].items():
+            # 多个细格点可对应同一个粗格点。相加的是来自真实轨迹的出发证据次数。
             counts[project(point, child.exp, parent.exp)] += count
         result.append(counts)
     return result
@@ -85,6 +89,7 @@ def unassigned_mass(graph, index, row):
     total = 0.0
     for (label, _), mass in row.prob.items():
         kind, dst = graph.resolve(index, label)
+        # 已在图中的点也可能没写过 V。图外点则可能在上次迭代有值，两种情况都要查。
         if kind == "known":
             if not graph.dead(dst) and not graph.assigned(dst):
                 total += mass
@@ -106,6 +111,7 @@ def verify_execution(planner, graph, index, scores, chosen):
     sim = planner.boundary
     remaining = sim.env.limit - sim.env.steps
     start = sim.env.calls
+    # 先查原动作，再按 Q 从高到低查其他动作。只改将执行的选择，候选 Q 保持原样。
     ranking = sorted(range(len(rows)), key=lambda j: (j != chosen, -scores[j]))
     fallback = None
     for j in ranking:
@@ -119,11 +125,14 @@ def verify_execution(planner, graph, index, scores, chosen):
         if event > 0 or remaining == 1:
             log["checks"].append([j, "terminal_ok"])
             break
+        # 第一步只做试算。只要找到一个下一步仍安全的代表动作，就接受当前候选。
+        # 这个第二步动作不会自动执行，下一次决策还要以新的真实状态重新规划。
         if any(sim.event(sim.transition(target, a)) >= 0 for a in planner.actions):
             log["checks"].append([j, "witness"])
             break
         log["checks"].append([j, "no_witness"])
     else:
+        # 所有候选都缺少两步见证时，优先用第一个当步安全的动作。全部立即失败才保留原选。
         j = chosen if fallback is None else fallback
         planner.metrics["verification_fallbacks"] += 1
 

@@ -9,6 +9,8 @@ import numpy as np
 
 from .coordinates import exponent, integer_vector, offset, shift
 
+# GOAL、FAIL 是环境给出的正负锚点。其他事件用于说明某部分概率为何停止扩散。
+# UNKNOWN 表示未知终止信息，DEAD 表示停止，PRUNED 是剪枝，REPEAT 是重复到达。
 GOAL = ("event", 1)
 FAIL = ("event", -1)
 UNKNOWN = ("event", 0)
@@ -17,6 +19,8 @@ PRUNED = ("event", 3)
 REPEAT = ("event", 4)
 
 
+# 例如从 (2, 1) 走到 (3, 1)，普通标签记录 ('delta', (1, 0))。
+# 如果目标是锚点，标签还会带上事件，这样跨尺度投影也能保留终止信息。
 def move(src, dst, event=None):
     return ("delta", offset(src, dst)) if event is None else ("delta", offset(src, dst), event)
 
@@ -37,6 +41,7 @@ def effective_law(law, threshold):
     """停止和剪枝质量单列记账。终止锚点保留，不归一化。"""
     out = Counter()
     for (label, duration), weight in law.items():
+        # 概率再小的成功或失败锚点也保留。只有普通转移才进入下面的筛选。
         if event_of(label) is None:
             if not any(label[1]):
                 if duration == 1 and weight >= 1 - 1e-12:
@@ -53,27 +58,30 @@ def discounted_coefficients(probabilities, decay: float) -> dict:
     """每条转移按持续步数折扣一次。概率分布本身保留原值。"""
     weights = Counter()
     for (label, duration), probability in probabilities.items():
+        # 概率 0.4、历时 2 步、每步衰减 0.9 时，回传权重为 0.4 × 0.9² = 0.324。
         weights[label] += 0.0 if label == DEAD else decay**duration * probability
     return dict(weights)
 
 
 @dataclass
+# 阅读时先看 action、prob 和 cost，分别回答选什么、会去哪里、要付出多少成本。
 class Row:
     action: tuple
     # (格点增量或终止事件, 持续步数) -> 概率
     prob: dict
-    coefficient: dict  # delta/event -> discounted weight
+    coefficient: dict  # 位移或事件对应的折扣权重
     cost: float
-    front: dict  # finest: witnesses; abstract: immediate child edge IDs only
+    front: dict  # 细层存样本编号，粗层仅存相邻下层的边编号及份额
     anchors: set
     validation: dict  # 第二组样本用于风险评估，不作扩张门控
-    inferred: bool = False  # contains neighbor-interpolated rather than direct evidence
+    inferred: bool = False  # True 表示含有邻居插值得到的规律
     support: float = 1.0
     raw: dict | None = None
     raw_validation: dict | None = None
 
     @property
     def law(self):
+        # 投影时优先取原始规律。多条小概率边投到同一个粗点后，合计质量可能超过剪枝阈值。
         return self.prob if self.raw is None else self.raw
 
     @property
@@ -86,7 +94,7 @@ class ChildEdge:
     """跨层只传相邻下层的边编号，物理样本仅在细层解析。"""
 
     source: int
-    row_id: int  # opaque local lower-row index, no physical action identity
+    row_id: int  # 只在下层源点有效的候选行号
     label: tuple
     duration: int
 
@@ -146,8 +154,8 @@ class LawView:
                         raise ValueError("invalid non-spatial event")
                     if not math.isfinite(w) or w < 0:
                         raise ValueError("invalid probability mass")
-                # Stopped branches are represented explicitly in rows.
-                # This is only a validation, never normalization or mass filling.
+                # 停止分支已单独记账，计算总质量时也要包含它们。
+                # 此处只检查总量，不对剩余分支归一化或补齐质量。
                 if not math.isclose(sum(law.values()), 1.0, rel_tol=0.0, abs_tol=1e-9):
                     raise ValueError("law mass including stopped events must be one")
 
@@ -172,6 +180,7 @@ class Model:
         self.rows = rows
         self.exp = np.array(exponent(exp))
         self.points = [integer_vector(x, len(self.exp)) for x in point_ids]
+        # points[i] 把图内编号换成整数格点坐标，point_ix 用坐标反查编号。
         self.point_ix = {k: i for i, k in enumerate(self.points)}
         if not self.points or len(self.points) != len(groups) or len(rows) != len(groups):
             raise ValueError("point, group and row counts must agree")
@@ -192,6 +201,8 @@ class Model:
 
     def _index_rows(self) -> None:
         rows = self.rows
+        # D[i, a, j] 表示在 i 选第 a 个行为时，后继 j 的 V 在 Q 中占多大权重。
+        # D 的形状为 (格点数, 最大候选数, 格点数)。b 与候选动作表形状相同。
         self.D = np.zeros((self.n, self.maxa, self.n))
         # 各格点候选数可不同，未填入的动作永远不能赢得 argmax。
         self.b = np.full((self.n, self.maxa), -np.inf)
@@ -221,10 +232,12 @@ class Model:
             target = self.resolve(i, label)
             if target[0] == "known":
                 self.D[i, a, target[1]] += weight
+            # 正负锚点的值固定为 +1 和 −1，直接计入 b，普通后继则在每次评分时读取最新 V。
             elif target == GOAL:
                 self.b[i, a] += weight
             elif target == FAIL:
                 self.b[i, a] -= weight
+            # 普通后继不在本轮图中时，保留其坐标和权重，稍后到同尺度价值表里查。
             elif target[0] == "unknown":
                 self._outside[i].append((a, target[1], weight))
 
@@ -232,6 +245,7 @@ class Model:
         """同一条转移在不同的图中可能指向图内节点或图外坐标。"""
         if lab[0] != "delta":
             return lab
+        # 优先判定锚点。即使终止样本和普通样本落在同一格点，也要分别记账。
         if event_of(lab) is not None:
             return event_of(lab)
         pt = shift(self.points[i], lab[1])
@@ -258,6 +272,7 @@ class Model:
         return float(self.store.get(self.points[i], 0.0))
 
     def assigned(self, i):
+        # read 对未赋值点也返回 0。要判断这个 0 是否真的被写入过，需要检查键是否存在。
         return self.points[i] in self.store
 
     def values(self):
@@ -268,6 +283,7 @@ class Model:
         values = self.values() if values is None else values
         if i is not None:
             return self._add_outside(i, self.D[i] @ values + self.b[i])
+        # @ 沿 D 的最后一维与 V 做点积。q[i, a] 还缺图外已赋值后继的贡献，下面逐行加上。
         q = self.D @ values + self.b
         for j in range(self.n):
             self._add_outside(j, q[j])
@@ -293,6 +309,7 @@ class Model:
         if self.dead(i):
             new = 0.0
         elif self.assigned(i):
+            # p 是旧值权重。例如旧值 0.2、新估计 0.6、p=0.5，融合结果为 0.4。
             new = p * self.read(i) + (1 - p) * new
         self.store[self.points[i]] = float(new)
         return float(new)

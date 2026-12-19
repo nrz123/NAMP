@@ -30,6 +30,7 @@ class ProbabilityTensor:
         if type(k) is not int or k < 1 or k % 2 == 0:
             raise ValueError("c_window must be a positive odd integer")
         # 首达质量已经在扩散阶段按层聚合。仅做坐标平移和截窗，不再归一化。
+        # 把当前根点移到窗口中心。例如 k=9，三维根点的窗口下标就是 (4, 4, 4)。
         origin = graph.points[chain["root"]]
         radius = k // 2
         entries = []
@@ -39,6 +40,7 @@ class ProbabilityTensor:
             index = tuple(int(x) - int(r) + radius for x, r in zip(graph.points[i], origin))
             if all(0 <= j < k for j in index):
                 entries.append((index, float(probability)))
+        # 同一批非零项按坐标排序，固定快照的表示顺序，便于查找已有的 PUCT 记录。
         return cls((k,) * len(origin), tuple(sorted(entries)))
 
 
@@ -52,7 +54,9 @@ def output_heads(directions, available):
         if len(axes) == 1:
             slot = int(axes[0])
         else:
+            # 每组 d+2 个槽位，依次表示各单轴、全部可扩轴和去掉首个可扩轴的组合。
             slot = d if len(axes) == full else d + 1
+        # 另一组槽位表示增量达到 2 的方向。这里的槽位与多头注意力中的 head 含义不同。
         if direction.max() > 1:
             slot += d + 2
         indices.append(slot)
@@ -69,6 +73,8 @@ class SparseChain(ProbabilityTensor):
 
     def __post_init__(self):
         d = len(self.shape)
+        # 若有 m 个非零格点、状态维数为 d，网络的输入矩阵形状就是 (m, d+1)。
+        # 每行依次放 d 个相对坐标与首达概率。根点这一行等价于 [0, …, 0, 1]。
         start = [0]
         columns = []
         values = []
@@ -81,6 +87,7 @@ class SparseChain(ProbabilityTensor):
             columns.append(d)
             values.append(probability)
             start.append(len(values))
+        # CSR 只记录非零元素。start 标出每行的起止位置，columns 和 values 分别存列号和值。
         matrix = csr_matrix(
             (values, columns, start), shape=(len(self.entries), d + 1), dtype=float
         )
@@ -155,17 +162,22 @@ class AttentionPriorC:
         scaled = p["embed"].copy()
         scaled[:-1] /= self.radius
         z = x @ scaled + p["offset"]
+        # 每个点投影到 24 维，再拆成 4 个注意力头。q、k、v 的形状均为 (4, m, 6)。
+        # 这里的 q 是注意力查询向量，动作价值 Q 另由 graph.py 计算。
         q, k, v = (_heads(t, self.heads) for t in np.split(z @ p["qkv"], 3, axis=1))
+        # 每个头得到 m×m 矩阵。a[r, i, j] 表示第 r 个头更新点 i 时给点 j 的权重。
         a = _softmax((q @ k.swapaxes(1, 2)) / np.sqrt(q.shape[-1]))
         mixed = _merge(a @ v)
         y, inv1 = _norm(z + mixed @ p["mix"])
         f = np.tanh(y @ p["ff1"] + p["b1"])
         h, inv2 = _norm(y + f @ p["ff2"] + p["b2"])
+        # 对所有非零格点取平均得到整条链的表示。输入保留空间位置，无需额外的时间序号。
         return h.mean(axis=0), (z, q, k, v, a, mixed, y, inv1, f, h, inv2)
 
     def _readout(self, h, heads):
         p = self.params
         logits = h @ p["out"] + p["bias"]
+        # 只在当前可选的方向槽位上做 softmax，输出顺序与 search.candidates 的候选一一对应。
         return _softmax(logits if heads is None else logits[heads])
 
     def forward(self, x, *, heads=None):
@@ -181,8 +193,10 @@ class AttentionPriorC:
             heads = np.arange(len(p["bias"]))
         prob = self._readout(pooled, heads)
         e = np.zeros_like(p["bias"])
+        # 交叉熵对入选输出槽的梯度为预测概率减目标分布。其他槽位本轮梯度为零。
         e[heads] = prob - target
         g = dict(out=np.outer(pooled, e), bias=e)
+        # 前向取了 m 个点的平均，反传时每个点均分这部分梯度。
         dh = np.broadcast_to(p["out"] @ e / len(h), h.shape)
         dy = _norm_backward(dh, h, inv2)
         g["ff2"] = f.T @ dy
@@ -195,6 +209,7 @@ class AttentionPriorC:
         dm = _heads(dz @ p["mix"].T, self.heads)
         dv = a.swapaxes(1, 2) @ dm
         da = dm @ v.swapaxes(1, 2)
+        # 沿注意力权重反传，先求 softmax 对输入分数的梯度，再拆回查询和键两条路径。
         ds = a * (da - (da * a).sum(axis=-1, keepdims=True)) / np.sqrt(q.shape[-1])
         dq = ds @ k
         dk = ds.swapaxes(1, 2) @ q
@@ -209,6 +224,7 @@ class AttentionPriorC:
     def train(self, x, target, weight=1.0, kind="search", *, heads=None):
         loss, g = self.gradients(x, target, heads)
         norm = abs(weight) * np.sqrt(sum(float((v * v).sum()) for v in g.values()))
+        # 保留真实回报的正负号。负回报使更新方向反转，分母限制过大的加权梯度。
         step = 0.005 * weight / max(1.0, norm / 5.0)
         for name, gradient in g.items():
             self.params[name] -= step * gradient

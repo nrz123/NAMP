@@ -15,13 +15,13 @@ from .graph import action_key
 
 @dataclass(frozen=True)
 class Decision:
-    root: int
-    step: int
-    action: tuple
-    passes: list
-    credits: list
-    candidates: list
-    verification: dict
+    root: int  # 本次决策所依据的连续状态编号，可用 boundary.point(root) 查细格点
+    step: int  # 决策前已执行的真实步数
+    action: tuple  # 最终交给环境的连续控制向量
+    passes: list  # 每轮完整迭代的尺度、节点数和根价值变化
+    credits: list  # 首轮各次粗化的选择记录，留到轨迹窗口结束再训练
+    candidates: list  # 按原顺序保存的 (候选动作, Q 值)
+    verification: dict  # 执行前复核的原选择、未知质量、试算结果及开销
 
 
 class Planner:
@@ -31,9 +31,11 @@ class Planner:
         self.c = cfg
         self.gamma = env.gamma  # 行为影响成本仍使用环境原有的标度
         self.layer_decay = self.gamma if cfg.layer_decay is None else cfg.layer_decay
+        # 通过 boundary 在连续状态和最细格点之间转换。粗层只看整数坐标和离散规律。
         self.boundary = FineDynamics(env, cfg, np.random.default_rng(cfg.seed))
         self.actions = [action_key(a) for a in env.actions]
         self.d = len(self.boundary.frame.h)
+        # 第 j 维格长 = h[j] × 2**exp[j]。最细尺度各维指数均为 0。
         self.fine_exp = (0,) * self.d
         self.metrics = Counter()
 
@@ -47,6 +49,7 @@ class Planner:
 
         # 同一条真实轨迹共享价值、访问记录和采样证据。
         self.value_cache = {}
+        # visits 统计链展开次数，用于探索。下面的 observations 只数去重的真实转移。
         self.visits = defaultdict(Counter)
         self.stalls = 0
         self.observations = Counter()
@@ -70,22 +73,30 @@ class Planner:
         self.row_cache.clear()
         self.fit_cache.clear()
         self.branch_anchors.clear()
+        # root 标识精确的出发状态。下面的 graph.root 是它在当前图中的行号。
         root = self.plan_root = self.boundary.root()
         step = self.boundary.env.steps
         passes = []
+        # path 存从细到粗的尺度指数，不记录运动经过的格点。每次真实决策重新选一次。
         path = None
         for iteration in range(self.c.value_iterations):
+            # 第 1 步  根据最新价值重新建细图。清空上一轮链缓存，保留 value_cache。
+            # active 是连续状态编号列表，finest 将落在同一格点的状态合并为一个节点。
             self.chain_cache.clear()
             active, finest = fine.build(self, root)
+            # 第 2 步  首轮用 C 和 PUCT 选粗化方向。levels[0] 最细，levels[-1] 最粗。
             if path is None:
                 levels, credits = search.select_path(self, finest)
                 path = [level.exp.tolist() for level in levels[1:]]
             else:
+                # 其余轮次沿用格长，重新选每个格点的行为并向上投影。链相同也合法。
                 levels = frontier.rebuild_path(self, finest, path)
+            # 第 3 步  粗层发现值得补充的边界点时，回到细层采样并按原尺度重建。
             levels = frontier.expand(self, active, levels)
             graph = levels[0]
             index = graph.root
             before = graph.read(index)
+            # 第 4 步  在此按 F8，比较 before 和 graph.read(index)，看根点的 V 如何更新。
             regression.coarse_to_fine(self, levels)
             passes.append(
                 dict(
@@ -97,16 +108,19 @@ class Planner:
                     after=graph.read(index),
                 )
             )
+            # 只检查坐标尺度是否一致，以保证上轮保存的 V 仍能按格点坐标找到。
             if passes[-1]["path"] != path:
                 raise RuntimeError("grid scales changed within a decision")
         if self.boundary.root() != root or self.boundary.env.steps != step:
             raise RuntimeError("the real environment moved during planning")
+        # 所有迭代结束后才选一次真实动作。下一站是 _choose_action，再回到 _run_window。
         self._decision_ticket = self._choose_action(graph, step, passes, credits)
         return self._decision_ticket
 
     def _choose_action(self, graph, step, passes, credits):
         """最终动作使用最新细层 Q，依次考虑停滞保护和可选复核。"""
         index = graph.root
+        # scores[j] 是第 j 个候选的 Q。argmax 得到下标，停滞保护和复核可能改选。
         scores = graph.scores(index)
         chosen = policy.execution_choice(self, graph, index, scores, int(np.argmax(scores)))
         chosen, verification = policy.verify_execution(self, graph, index, scores, chosen)
@@ -125,6 +139,7 @@ class Planner:
             raise RuntimeError("stale or already executed decision")
         root, a = decision.root, decision.action
         self._decision_ticket = None
+        # 真实动作执行一次后，旧决策立即失效。此处只校正动力学证据，C 和树稍后结算。
         target = self.boundary.step(a)
         sampling.record_transition(self, root, a, target)
         stalled = self.boundary.score(target) <= self.boundary.score(root) + 1e-12
@@ -134,6 +149,7 @@ class Planner:
 
     def attach_values(self, graph):
         """图可以重建，价值表按尺度和整数格点在当前任务内保留。"""
+        # setdefault 让同尺度的新图引用原字典。持久键是格点坐标，图内行号可能变化。
         graph.store = self.value_cache.setdefault(tuple(graph.exp), {})
         policy.bind_bonus(self, graph)
         return graph

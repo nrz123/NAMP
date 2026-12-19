@@ -29,11 +29,12 @@ def exponent(values, dimension=None):
     return v
 
 
+# 各维分别取最近整数。半格平局统一朝正方向，例如 −0.5 取 0，0.5 取 1。
 def nearest_vertex(u):
     v = np.asarray(u, float)
     if v.ndim != 1 or not v.size or not np.isfinite(v).all():
         raise ValueError("invalid continuous lattice coordinate")
-    # Python int avoids int64 wraparound; ties go toward positive infinity.
+    # 转成 Python 整数，避免后续格点运算因 int64 溢出而绕回。
     return tuple(map(int, np.floor(v + 0.5)))
 
 
@@ -56,6 +57,8 @@ def project(point, from_exp, to_exp):
     b = exponent(to_exp, len(k))
     if any(y < x for x, y in zip(a, b)):
         raise ValueError("projection requires same or coarser scale")
+    # 每维单独换算格长。指数从 0 增到 2 时，一个粗格长相当于四个细格长。
+    # 细坐标 6 对应粗坐标 1.5，按半格朝正方向的规则投到 2。
     r = tuple(1 << (y - x) for x, y in zip(a, b))
     return tuple((v + m // 2) // m for v, m in zip(k, r))
 
@@ -68,6 +71,7 @@ def neighbor_weights(points, target, count, eps=1e-9):
         raise ValueError("neighbor interpolation requires a new lattice point and donors")
     dist = np.array([np.linalg.norm(offset(x, p)) for p in pts])
     ids = sorted(range(len(pts)), key=lambda i: (dist[i], i))[:count]
+    # 距离越近，借用该点规律的权重越大。这里归一化的是邻居权重。
     w = 1 / (dist[ids] + eps)
     w /= w.sum()
     return ids, w
@@ -99,6 +103,7 @@ class FineFrame:
         x = np.asarray(feature, float)
         if x.shape != (len(self.h),) or not np.isfinite(x).all():
             raise ValueError("invalid physical feature")
+        # local 和 physical 互为逆变换，只有最细尺度在物理单位和格长单位间转换。
         return (x - np.asarray(self.origin)) / np.asarray(self.h)
 
     def physical(self, local):

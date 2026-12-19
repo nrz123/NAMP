@@ -45,6 +45,7 @@ class Environment(ABC):
         """任务提供存档标识。若目标或动力学可变，子类须把关键参数加入标识。"""
         return {"task": type(self).__name__}
 
+    # 默认直接按状态切格。若另选特征空间，需同时提供从特征还原状态的方法。
     def feat(self, state):
         return state
 
@@ -54,14 +55,17 @@ class Environment(ABC):
     def reset(self, seed):
         self.resets += 1
         self.steps = 0
+        # s 只保存环境当前所在的状态。规划时可以从其他假设状态试算后继。
         self.s = np.asarray(self.initial(np.random.default_rng(seed)), float)
         return self.s.copy()
 
     def predict(self, state, action):
+        # predict 用来试算，不写回 s。真实执行也会经过这里，因此 calls 包含真实步。
         self.calls += 1
         return np.asarray(self.transition(state, action), float)
 
     def step(self, action):
+        # 只有 step 把预测结果写回环境。调试时不要在监视表达式里反复调用 step。
         self.s = self.predict(self.s, action)
         self.steps += 1
         return self.s.copy()

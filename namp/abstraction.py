@@ -36,6 +36,7 @@ def _mix(laws, weights):
     for weight, law in zip(weights, laws):
         for (label, duration), probability in law.items():
             if event_of(label) in (GOAL, FAIL):
+                # 邻点触及终止区不能证明从这里也会触及。保留能借用的位移，去掉确定的成败判断。
                 label = ("delta", label[1], UNKNOWN) if label[0] == "delta" else UNKNOWN
             pooled[label, duration] += weight * probability
     return dict(pooled)
@@ -69,6 +70,7 @@ def drop_self_loops(projected):
     out = Counter()
     for (label, duration), weight in projected.items():
         if label[0] == "delta" and event_of(label) is None and not any(label[1]):
+            # 例如投影后 0.6 留在原地、0.4 向右。停止质量记 0.6，向右仍只有 0.4。
             label = DEAD
         out[label, duration] += weight
     return dict(out)
@@ -82,6 +84,7 @@ class Projection:
         self.scale = scale
         self.known = set(lower.points)
         self.mapped = [project(point, lower.exp, scale) for point in lower.points]
+        # buckets[粗坐标] 收集映射到这里的所有下层点编号，每个来源都可贡献一条抽象行为。
         self.buckets = defaultdict(list)
         for index, point in enumerate(self.mapped):
             self.buckets[point].append(index)
@@ -89,6 +92,8 @@ class Projection:
     def label(self, index, label):
         if label[0] != "delta":
             return label
+        # 先求下层终点，再投影两端并相减。只把位移除以格长倍数会丢掉起点的位置。
+        # 例如格长翻倍时，0→1 映成 0→1，1→2 却映成 1→1，后者成为自循环。
         target = shift(self.lower.points[index], label[1])
         mapped_target = project(target, self.lower.exp, self.scale)
         return move(self.mapped[index], mapped_target, event_of(label))
@@ -114,6 +119,7 @@ class Projection:
             mapped = self.label(index, label)
             point = shift(self.mapped[index], mapped[1])
             if (mapped, t) in law and point not in self.buckets:
+                # 保存下层边的编号和质量。粗层若请求补点，就能沿编号逐层找回细层样本。
                 front[mapped, t][ChildEdge(index, row.row_id, label, t)] += weight
         return dict(front)
 
@@ -122,6 +128,7 @@ def _direct_rows(planner, projection):
     rows = []
     for children in projection.buckets.values():
         choices = []
+        # 同一粗点的不同下层来源分别建行。上层可在这些规律中选择，无需知道物理控制量。
         for index in children:
             source = projection.lower.rows[index]
             row = _abstract_row(
@@ -141,6 +148,7 @@ def _direct_rows(planner, projection):
 
 
 def _interpolate(planner, graph, target, selected):
+    # 缺少直接来源的点才用同尺度邻居插值。每个邻居只借出当前选中的那一行。
     donors, weights = neighbor_weights(graph.points, target, planner.c.nearest_g)
     chosen = tuple(int(selected[i]) for i in donors)
     rows = [graph.rows[i][j] for i, j in zip(donors, chosen)]
@@ -179,6 +187,7 @@ def abstract_model(planner: Planner, lower: LawView, exp) -> Model:
             source_exp=lower.exp,
             root_index=root,
         )
+        # 保存每个下层点当时选择的行号。回传前会检查粗图和冻结的下层链是否来自相同选择。
         graph.lower_selected_rows = tuple(r.row_id for r in lower.rows)
         return planner.attach_values(graph)
 
@@ -191,6 +200,7 @@ def abstract_model(planner: Planner, lower: LawView, exp) -> Model:
         )
         if not unknown:
             break
+        # 先补到达质量最大的图外点。图变化后重新扩散，因为可达的后续格点也可能变化。
         target = unknown.most_common(1)[0][0]
         row = _interpolate(planner, graph, target, chain["selected"])
         apply_support(planner.c, [row])
@@ -221,6 +231,7 @@ def apply_support(cfg, choices):
             if direct
             else 0.0
         )
+        # 与直接来源越相近，额外成本越低。它影响行为评分，不决定是否继续粗化。
         row.cost += cfg.support_penalty * (1 - row.support)
         if all(label == DEAD for label, _ in row.law):
             row.cost = 0.0

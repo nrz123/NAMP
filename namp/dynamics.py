@@ -14,6 +14,7 @@ from .models import FrozenB, action_widths, adaptive_precision
 class FineDynamics:
     def __init__(self, env, cfg, rng):
         self.env = env
+        # 同一连续状态只登记一次，用整数 handle 引用。多个 handle 可能量化到同一格点。
         self._states = {}
         self._points = {}
         self._local = {}
@@ -23,12 +24,14 @@ class FineDynamics:
         S = []
         A = []
         Y = []
+        # 预热时交替使用随机动作和代表动作，记录出发特征 S、动作 A、后继特征 Y。
         for i in range(cfg.warmup):
             a = (
                 np.asarray(env.actions[i % len(env.actions)])
                 if i % 2
                 else rng.uniform(-1, 1, len(env.actions[0]))
             )
+            # 有精确动力学时只试算。训练 B 时需要真实样本，预热结束后会重置环境。
             y = env.step(a) if cfg.use_b else env.predict(s, a)
             S.append(env.feat(s))
             A.append(a)
@@ -36,17 +39,20 @@ class FineDynamics:
             s = y
             if env.event(y):
                 s = env.reset(cfg.seed + i + 1) if cfg.use_b else env.s.copy()
+        # h 是逐维选出的初始格长。精确模式下还会根据代表动作的后继间距限制格长。
         h, self.precision = adaptive_precision(S, A, Y)
         if not cfg.use_b:
             outcomes = [env.feat(env.predict(env.s, a)) for a in env.actions]
             h = action_widths(h, outcomes)
+        # 以预热样本各维最小值为坐标原点。规划期间所有尺度共享该原点。
         self.frame = FineFrame(h, np.min(np.asarray(S), axis=0))
         if cfg.use_b:
-            # Fit only AFTER geometry is selected: B learns LOCAL displacement.
+            # 格长和原点确定后，先把起点、终点换算到相同的细格坐标系。
             S = np.asarray([self.frame.local(x) for x in S])
             Y = np.asarray([self.frame.local(y) for y in Y])
             A = np.asarray(A)
             cut = max(4, int(0.8 * len(S)))
+            # B 在初始化时学习以细格长为单位的位移。留出的尾部样本用于计算误差。
             self.b = FrozenB().fit(S[:cut], A[:cut], Y[:cut], cfg.seed)
             errors = [self.b.predict(x, a) - y for x, a, y in zip(S[cut:], A[cut:], Y[cut:])]
             e = np.asarray(errors)
@@ -72,6 +78,7 @@ class FineDynamics:
 
     def local(self, handle):
         if handle not in self._local:
+            # 连续格坐标 = (特征 − 原点) / 格长。保留小数供格内采样和 B 使用。
             x = self.frame.local(self.env.feat(self._states[handle]))
             x.flags.writeable = False
             self._local[handle] = x
@@ -79,6 +86,7 @@ class FineDynamics:
 
     def point(self, handle):
         if handle not in self._points:
+            # 取最近格点后才变成整数坐标。例如 (1.2, 3.7) 对应 (1, 4)。
             self._points[handle] = nearest_vertex(self.local(handle))
         return self._points[handle]
 
@@ -91,6 +99,7 @@ class FineDynamics:
     def realize(self, local):
         x = self.frame.physical(local)
         s = self.env.feature_to_state(x)
+        # 检查抽样位置能否还原成有效状态。来回转换不一致时让调用者重新抽样。
         actual = self.frame.local(self.env.feat(s))
         if not np.allclose(actual, local, atol=1e-8, rtol=0.0):
             return None
@@ -99,6 +108,7 @@ class FineDynamics:
     def transition(self, handle, action, correction=None):
         """One deterministic transition; B and correction use local units."""
         if self.b is not None:
+            # predict 已把位移加回出发坐标，correction 只补充真实观测到的局部残差。
             y = self.b.predict(self.local(handle), np.asarray(action, float))
             if correction is not None:
                 y = y + correction

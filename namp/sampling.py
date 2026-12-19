@@ -18,6 +18,7 @@ class OffsetStats:
     variance: np.ndarray
 
 
+# 缓存按细格点组织。同格点内的连续状态编号 k 可以不同，共用同一批抽样起点。
 def cell_key(planner, handle):
     return planner.boundary.point(handle), planner.c.samples, float(planner.c.gaussian_sigma)
 
@@ -29,6 +30,7 @@ def row_key(planner, handle, action):
 
 def label(planner, source, target):
     event = planner.boundary.event(target)
+    # 先按连续后继判定成败，再量化为位移。同格点内也可能有一部分样本越过终止边界。
     anchor = GOAL if event == 1 else FAIL if event else None
     return move(source, planner.boundary.point(target), anchor), 1
 
@@ -38,6 +40,7 @@ def record_transition(planner, root, action, target):
     sim = planner.boundary
     source = sim.point(root)
     key = row_key(planner, root, action)
+    # 取出执行前的预测样本来核对真实结果，同时让此行下次查询时重新估计。
     samples = planner.raw.pop(key)
     actual = label(planner, source, target)
     known = any(label(planner, source, h) == actual for group in samples for h in group)
@@ -48,6 +51,7 @@ def record_transition(planner, root, action, target):
         planner.local_residual[key] = (n + 1, (n * old + residual) / (n + 1))
         planner.metrics["local_deterministic_B_corrections"] += 1
     planner.source_visits[source] += 1
+    # source_visits 计出发次数。相同的起点、动作和终点重复出现时只贡献一份独立记录。
     evidence = (root, action, target)
     if evidence not in planner.observed_transitions:
         planner.observed_transitions.add(evidence)
@@ -60,6 +64,7 @@ def observe(planner, point, local):
     rate = planner.c.offset_rate
     if rate == 0:
         return
+    # local 是连续格坐标，point 是最近整数坐标，两者差值描述真实起点在格子里的位置。
     offset = np.clip(np.asarray(local) - point, -0.5, 0.5)
     stats = planner.offsets.get(point)
     if stats is None:
@@ -83,6 +88,7 @@ def bank(planner, k, count=None):
     """后续只追加样本，每次翻倍使用独立种子。"""
     key = cell_key(planner, k)
     point, base, sigma = key
+    # 两个序列分别用于估计和验证。扩容保留原来的前缀，保证不同动作仍能逐样本配对。
     old = planner.gaussian_banks.get(key, ((), ()))
     start = len(old[0])
     count = base if count is None else count
@@ -99,6 +105,8 @@ def bank(planner, k, count=None):
         hashlib.blake2b(repr(token).encode(), digest_size=8).digest(), "little"
     )
     rng = np.random.default_rng(seed)
+    # 把每维的半格边界映射到高斯累积分布。区间内均匀抽数后用 ndtri 逆变换，
+    # 得到落在该格内的截断高斯样本，避免把越界样本堆到边缘。
     lo = ndtr((-0.5 - mean) / sigma)
     hi = ndtr((0.5 - mean) / sigma)
     splits = []
@@ -111,6 +119,7 @@ def bank(planner, k, count=None):
                 raise ValueError("Gaussian cell has no representable state samples")
             u = mean + sigma * ndtri(rng.uniform(lo, hi, planner.d))
             local = center + u
+            # 离散相位等维度沿用出发状态的原值，以免生成场景中不存在的状态。
             for axis in planner.boundary.env.fixed_axes:
                 local[axis] = planner.boundary.local(k)[axis]
             handle = planner.boundary.realize(local)
@@ -131,6 +140,7 @@ def suffix(planner, k, action, sources):
     result = []
     counter = "model_samples" if planner.boundary.b is not None else "oracle_samples"
     for source in sources:
+        # 格内抽到的起点本身就可能在终止区，吸收样本留在原处。
         if planner.boundary.event(source):
             result.append(source)
         else:
@@ -167,6 +177,7 @@ def impacts(planner, k, action, targets):
     if not planner.c.effect or not any(action):
         return [0.0] * len(targets)
     zero = (0.0,) * len(action)
+    # 对照组与当前动作共用起点。两组结果相减，可扣除环境自身运动造成的变化。
     neutral = raw_row(planner, k, zero)[0]
     if len(neutral) < len(targets):
         ensure(planner, k, zero, len(targets))
@@ -184,6 +195,7 @@ def estimate(planner, k, action, source, *, fitted):
         labels, validation = [
             [label(planner, source, target) for target in split] for split in samples
         ]
+        # 重复出现的 (位移或事件, 持续步数) 按频数合并。例如 4 次有 3 次向右，概率为 0.75。
         prob, holdout = distribution(labels), distribution(validation)
         n = len(labels)
         if n >= min(cfg.sample_cap, 2 * cfg.samples):
@@ -194,6 +206,7 @@ def estimate(planner, k, action, source, *, fitted):
         )
         root = planner.plan_root
         at_root = root is not None and planner.boundary.point(root) == source
+        # 这里仅决定是否再抽样。两组样本分布有差异时仍可继续搜索粗化方向。
         priority = terminal or fitted or (at_root and len(prob.keys() | holdout.keys()) > 1)
         if not priority:
             break

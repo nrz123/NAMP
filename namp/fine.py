@@ -27,10 +27,12 @@ if TYPE_CHECKING:
 
 def basis(a):
     a = np.asarray(a)
+    # 一维动作 u 对应 [1, u, u²]。多维时还要加入各维之间的交叉项。
     return np.r_[1, a, [a[i] * a[j] for i in range(len(a)) for j in range(i, len(a))]]
 
 
 def _make_row(planner, k, action, fitted):
+    # k 是一个连续状态的编号，source 是它所属的细格点。一个 Row 描述该点的一个动作。
     source = planner.boundary.point(k)
     samples, labels, pooled, holdout = sampling.estimate(
         planner, k, action, source, fitted=fitted
@@ -43,11 +45,14 @@ def _make_row(planner, k, action, fitted):
     for target, label, impact in zip(samples, labels, impacts):
         effect += impact * weight
         event = event_of(label[0])
+        # 正锚点按格点编号去重，用于调节探索。正、负锚点的价值贡献都保留在概率行中。
         if event == GOAL:
             point = planner.boundary.point(target)
             anchors.add(planner.anchor_ids.setdefault(point, len(planner.anchor_ids)))
         elif event is None:
+            # 保存这条边实际到达过的样本编号及其概率份额，供后续补点时追溯。
             front[label][target] += weight
+    # raw 保存剪枝前的规律供投影。prob 用于向前扩散，coefficient 用于折扣回传。
     law = effective_law(pooled, planner.c.prune)
     dead = (DEAD, 1) in law
     return Row(
@@ -78,6 +83,7 @@ def model(planner, active, fit_groups=None):
         buckets[planner.boundary.point(k)].append(k)
     groups = list(buckets.values())
     points = list(buckets)
+    # rows[i][j] 对应格点 points[i] 的第 j 个动作。先计算代表动作，再尝试补充拟合动作。
     rows = [[_cached_row(planner, group[0], a) for a in planner.actions] for group in groups]
 
     def assemble():
@@ -99,6 +105,7 @@ def model(planner, active, fit_groups=None):
         control = planner.fit_cache[key]
         if any(control == row.action for row in rows[i]):
             continue
+        # 只有新动作才需要追加一行。它的 Q 要从采样转移算出，拟合峰值只用于提议动作。
         rows[i].append(_cached_row(planner, group[0], control, True))
         planner.metrics["continuous_proposals"] += 1
         changed = True
@@ -109,8 +116,10 @@ def _fit_control(choices, values):
     """只提出候选。拟合峰值仍要经过与代表动作相同的采样。"""
     initial_action = choices[int(values.argmax())].action
     features = np.stack([basis(row.action) for row in choices])
+    # 解带小量正则化的最小二乘，降低样本不足或特征相关导致的数值不稳定。
     ridge = 1e-3 * np.eye(features.shape[1])
     coefficients = np.linalg.solve(features.T @ features + ridge, features.T @ values)
+    # 从 Q 最高的代表动作出发，在各维 [−1, 1] 内最小化拟合值的相反数，得到局部候选。
     optimum = minimize(
         lambda control: -float(basis(control) @ coefficients),
         initial_action,
@@ -123,10 +132,12 @@ def _fit_control(choices, values):
 
 def build(planner: Planner, root):
     """按首达质量补点，每个细格点至多保留 point_witnesses 个源样本。"""
+    # 细图从真实根开始，先用约八成预算，剩余空间供粗层引导补点。
     active = [root]
     planner.point_budget = planner.c.budget
     initial_budget = max(2, int(0.8 * planner.point_budget))
     root_point = planner.boundary.point(root)
+    # mass 的键是本层要展开的格点，值是到达它的概率质量。根点从 1 开始。
     mass = {root_point: 1.0}
     expanded = 0
     stopped = 0.0
@@ -149,6 +160,8 @@ def build(planner: Planner, root):
                 if target in graph.point_ix:
                     stopped += weight * probability
                     continue
+                # 比如到达源点的概率为 0.4，转向目标的条件概率为 0.5，这条边贡献 0.2。
+                # 同层其他来源还能继续累加到这个目标。
                 arrivals[target] += weight * probability
                 for handle, share in row.front.get((key, t), {}).items():
                     witnesses[target][handle] += weight * share
@@ -167,6 +180,7 @@ def build(planner: Planner, root):
         planner.metrics["peak_budget"] = max(
             planner.metrics["peak_budget"], planner.point_budget
         )
+        # 按到达质量从大到小添加格点。保留的连续样本让新格点后续可以继续调用动力学。
         for target in ranked:
             if point_count >= initial_budget or not witnesses[target]:
                 omitted += arrivals[target]
