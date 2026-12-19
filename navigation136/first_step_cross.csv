@@ -1,0 +1,17 @@
+group,case,path_matches_before,action_matches_before,path_matches_after,action_matches_after,roll_control,lift_control
+c_only,134001,True,True,False,False,-1.0,-1.0
+c_only,134002,True,True,False,False,0.0,0.0
+c_only,134003,True,True,False,False,0.0,0.0
+c_only,134004,True,True,False,False,-1.0,-1.0
+c_only,134005,True,True,False,False,-1.0,-1.0
+c_only,134006,True,True,False,False,-1.0,-1.0
+c_only,134007,True,True,False,False,0.0,0.0
+c_only,134008,True,True,False,False,-1.0,-1.0
+history_only,134001,False,False,False,True,0.0,1.0
+history_only,134002,False,False,True,True,-1.0,1.0
+history_only,134003,False,False,True,True,-1.0,1.0
+history_only,134004,False,False,False,True,0.0,1.0
+history_only,134005,False,False,False,True,0.0,1.0
+history_only,134006,False,False,False,True,0.0,1.0
+history_only,134007,False,False,True,True,-1.0,1.0
+history_only,134008,False,False,False,True,0.0,1.0

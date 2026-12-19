@@ -177,3 +177,5 @@ python -m benchmarks.root_coverage runs/r136
 - [policy.next_root_action](namp/policy.py) 优先补代表动作，再补拟合动作。同类中先选补算次数较少的动作，再按缺值质量和 Q 从高到低选择。补算沿用首轮尺度，完整执行建链和回传，最多追加 10 轮。补齐后立即停止。每轮的 `target` 仅指定细链从根点出发的动作，其他格点、回传和最终执行仍各自选动作。
 - [细图构建](namp/fine.py) 保留待补的连续动作，避免重新拟合后换掉目标。根点一层容纳不下全部后继时，补算先接纳未赋值的点。若到上限仍缺值，仅在最终选动作时按未赋值概率乘以一步折扣扣分，相当于暂用 −1 估值，不写回价值表。原有停滞保护和两步复核继续生效。
 - [粗层建图](namp/abstraction.py) 允许每张粗图独立增加最多 4 个插值点。细图上限仍为 36 个格点。新增推演不增加方向搜索记录，仍按每 4 步或遇到终止事件向 C 和 PUCT 结算。
+
+[R136 实验记录与训练末态](navigation136/README.md) 包含旧版对照、新版续训前后评测和根动作覆盖统计。可运行 `python -m benchmarks.root_coverage` 核对。当前最新训练流从 `navigation136` 继续，命令为 `python -m experiments.root_coverage runs/next136 --source navigation136 --first 132121`。R135 末态仍保留，可用于复查新版续训前的表现。

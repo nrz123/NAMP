@@ -1,0 +1,5 @@
+group,episodes,gate1,gate2,gate3,goal,steps,iterations,missing_at_min,missing_at_end,any_missing,chosen_missing,fitted_chosen,changed_by_check,calls_per_step
+train,8,4,0,0,0,64,538,329,0,0,0,2,0,27700.14
+original,8,3,0,0,0,58,174,297,297,50,50,0,4,8679.6
+before,8,6,0,0,0,76,657,404,0,0,0,0,0,28980.26
+after,8,1,0,0,0,46,370,228,0,0,0,0,0,24625.22

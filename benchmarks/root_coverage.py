@@ -11,7 +11,7 @@ import numpy as np
 
 from benchmarks.continuation import check_frozen
 from benchmarks.deeper import check_training
-from benchmarks.navigation import steps
+from benchmarks.navigation import guide, steps
 from experiments.continuation import evaluate, read
 from experiments.deeper import DEEP
 from experiments.root_coverage import BATCH, COVER, SOURCE, START
@@ -129,6 +129,25 @@ def summarize(group, rows):
     )
 
 
+def gate_diagnostic(rows):
+    """离线诊断。只从已通过第一门又在第二门处失败的轨迹切换到参考控制器。"""
+    failed = [row for row in rows if len(row["steps"]) == 11]
+    high = sum(
+        row["steps"][-1]["state"][2] >= DroneGates.gates[1][2] + DroneGates.half_height
+        for row in failed
+    )
+    witnesses = []
+    for row in failed:
+        env = DroneGates(row["case"])
+        for step in row["steps"][:5]:
+            env.step(step["action"])
+        while env.steps < 11 and not env.event(env.s):
+            env.step(guide(env))
+        if env.steps == 11 and not env.event(env.s):
+            witnesses.append(row["case"])
+    return dict(fail_at_gate2=len(failed), above_opening=high, guide_passed=witnesses)
+
+
 def audit(folder):
     start, end = [read(d / "base.json.gz") for d in (SOURCE, folder)]
     train = read(folder / "base_episodes.json.gz")
@@ -145,6 +164,7 @@ def audit(folder):
         rows = read(folder / f"{group}.json.gz")
         check_frozen(rows, _digest(snapshot), COVER)
         results.append(summarize(group, rows))
+        print(group, gate_diagnostic(rows), file=sys.stderr)
         source = SOURCE if group == "before" else folder
         print(
             group,
