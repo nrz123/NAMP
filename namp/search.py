@@ -1,4 +1,4 @@
-"""C 网络输入、候选方向生成、PUCT 选择和方向融合。"""
+"""精度搜索。规划时用 C 和 PUCT 选方向，走完一段真实轨迹才在 settle 中反馈。"""
 
 from __future__ import annotations
 
@@ -6,152 +6,126 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 import numpy as np
-from scipy.special import softmax
+import torch
+from torch import Tensor
+from torch.nn import functional as F
 
 from .abstraction import abstract_model
 from .attention import SparseChain, output_heads
 from .diffusion import diffuse
+from .puct import PUCT
 
 if TYPE_CHECKING:
     from .planner import Planner
 
 
-@dataclass(frozen=True)
-class Blend:
-    indices: tuple[int, ...]
-    weights: tuple[float, ...]
-    direction: tuple[int, ...]
-
-
-def final_scores(node):
-    """以相对于本次最高先验的分数为一份初始证据，再按访问量融合实际回报。"""
-    prior = node["prior"]
-    # 分数 = (累计回报 + 相对先验) / (访问量 + 1)。历史访问越多，单份先验影响越小。
-    return (node["w"] + prior / prior.max()) / (node["n"] + 1.0)
-
-
-def top_blend(cfg, directions, scores, ranked):
-    """ranked 只含已通过门控的下标，首个候选始终是回退方向。"""
-    best = ranked[0]
-    group = []
-    unit = []
-    for i in ranked:
-        if scores[i] < cfg.fuse_score or scores[best] - scores[i] > cfg.fuse_gap:
-            break
-        v = directions[i] / np.linalg.norm(directions[i])
-        # 单位向量点积就是余弦相似度。新方向要与已入组的每个方向都足够接近。
-        if all(float(v @ u) + 1e-12 >= cfg.fuse_cos for u in unit):
-            group.append(i)
-            unit.append(v)
-        if len(group) == cfg.fuse_top_k:
-            break
-    if len(group) < 2:
-        return None
-    weights = softmax((scores[group] - scores[best]) / cfg.fuse_temperature)
-    # 按得分权重对各维粗化增量取平均。融合的是尺度方向，真实控制量由细图另选。
-    mean = weights @ np.asarray(directions)[group]
-    # 各轴独立就近量化，保持对称轴一致。半格平局遵循格点坐标规则。
-    discrete = np.floor(mean + 0.5).astype(int)
-    return Blend(
-        tuple(int(i) for i in group),
-        tuple(weights.tolist()),
-        tuple(discrete.tolist()),
-    )
-
-
-def candidates(planner: Planner, exp):
-    """生成单轴与组合轴的一、二级增量。积累正反馈后保留一个轮换探索名额。"""
-    # exp 记录每维已经粗化了几级。方向是指数增量，例如 (0, 1) 只把第二维格长翻倍。
+def candidates(planner: Planner, exp) -> np.ndarray:
+    """每行是一个格长指数增量。例如 (0, 1) 只把第二维格长翻倍。"""
     available = np.flatnonzero(exp < planner.c.max_exp)
     if not len(available):
-        return []
-    directions = []
-    for axes in [available, available[1:], *[[j] for j in available]]:
-        if not len(axes):
-            continue
-        delta = np.zeros(planner.d, int)
-        delta[axes] = 1
-        if not any(np.array_equal(delta, x) for x in directions):
-            directions.append(delta)
-    for delta in directions.copy():
-        larger = np.minimum(2 * delta, planner.c.max_exp - exp)
-        if not any(np.array_equal(larger, x) for x in directions):
-            directions.append(larger)
-    # 已有足够正回报记录时，优先尝试靠近近期成功方向的候选，并轮换保留一个探索位置。
-    if len(planner.successful_directions) >= 4 and len(directions) > 5:
-        center = np.mean(planner.successful_directions[-8:], axis=0)
-        center /= max(np.linalg.norm(center), 1e-12)
-        rank = sorted(
-            range(len(directions)),
-            key=lambda i: -float(center @ directions[i] / np.linalg.norm(directions[i])),
-        )
-        chosen, other = rank[:4], rank[4:]
-        chosen.append(other[planner.branch % len(other)])
-        directions = [directions[i] for i in chosen]
-        planner.metrics["candidate_refinements"] += 1
-    return directions
+        return np.empty((0, planner.d), dtype=int)
+
+    # 按原顺序列出全部可扩轴、除首轴外的组合、各单轴。再尝试一次跨两级。
+    axes = np.eye(planner.d, dtype=int)[available]
+    unit = np.vstack((axes.sum(axis=0), axes[1:].sum(axis=0), axes))
+    unit = unit[unit.any(axis=1)]
+    larger = np.minimum(2 * unit, planner.c.max_exp - exp)
+    rows = np.vstack((unit, larger))
+    # 多个方向触及指数上限后可能相同。保留首次出现顺序，旧树的下标才能对上。
+    _, first = np.unique(rows, axis=0, return_index=True)
+    directions = rows[np.sort(first)]
+
+    history = planner.successful_directions
+    if len(history) < 4 or len(directions) <= 5:
+        return directions
+
+    # 取最近 8 次正反馈的平均方向。保留最相近的 4 个，并让其余方向轮流获得一个名额。
+    center = np.mean(history[-8:], axis=0)
+    center /= max(np.linalg.norm(center), 1e-12)
+    similarity = [center @ row / np.linalg.norm(row) for row in directions]
+    rank = np.argsort(-np.asarray(similarity), kind="stable")
+    other = rank[4:]
+    explore = other[planner.branch % len(other)]
+    planner.metrics["candidate_refinements"] += 1
+    return directions[np.append(rank[:4], explore)]
+
+
+def top_blend(cfg, directions: np.ndarray, scores: Tensor, ranked: Tensor):
+    """返回粗化增量和访问分配。只有得分高且方向两两接近的候选才能一起融合。"""
+    best = ranked[0]
+    vectors = torch.as_tensor(directions, dtype=scores.dtype)
+    unit = F.normalize(vectors, dim=1)
+    group = []
+    for i in ranked.tolist():
+        # 已按分数降序排列。分数不够就可以结束，角度不合则只跳过当前方向。
+        if scores[i] < cfg.fuse_score or scores[best] - scores[i] > cfg.fuse_gap:
+            break
+        if not group or torch.all(unit[group] @ unit[i] + 1e-12 >= cfg.fuse_cos):
+            group.append(i)
+        if len(group) == cfg.fuse_top_k:
+            break
+
+    target = torch.zeros_like(scores)
+    if len(group) < 2:
+        # 通过门槛的方向不足两个时，直接选第一名。
+        target[best] = 1
+        return directions[best.item()], target
+
+    weights = torch.softmax((scores[group] - scores[best]) / cfg.fuse_temperature, dim=0)
+    # 在指数空间加权，再逐维就近取整。半格向上，和格点坐标使用同一平局规则。
+    direction = torch.floor(weights @ vectors[group] + 0.5).long()
+    matches = (vectors[ranked] == direction).all(dim=1)
+    if matches.any():
+        # 融合结果刚好等于入围的已有方向时，完整的一次访问都归给该方向。
+        target[ranked[matches][0]] = 1
+    else:
+        target[group] = weights
+    return direction.numpy(), target
 
 
 @dataclass(frozen=True)
-# 保存这次方向决策的上下文和目标分布。直到真实轨迹窗口关闭，才能知道该选择的回报。
 class Credit:
-    node: dict
+    """保存决策时的输入和方向选择，确保稍后回报归到当时的节点和输出槽。"""
+
+    node: PUCT
     features: SparseChain
-    target: np.ndarray
-    direction: np.ndarray
+    heads: Tensor  # 候选下标 → C 的输出槽位，与注意力的头数无关
+    target: Tensor  # 和为 1 的访问分配，同时作为 C 的训练目标
+    direction: np.ndarray  # 给整数格点投影使用的最终增量
 
 
 def _choose(planner, graph, features, directions):
-    """按 PUCT 入围，再按历史回报和先验排序。建图推迟到方向确定后。"""
-    # 只有尺度、稀疏概率快照和有序候选集都相同，历史统计的每个下标才能对应当前方向。
+    # 匹配完整上下文。即使两个节点的格长相同，首达概率不同也要分别统计。
     context = (tuple(graph.exp), features, tuple(map(tuple, directions)))
     if context not in planner.tree:
-        heads = output_heads(directions, graph.exp < planner.c.max_exp)
-        planner.tree[context] = dict(
-            n=np.zeros(len(directions)), w=np.zeros(len(directions)), output={"heads": heads}
-        )
+        planner.tree[context] = PUCT.empty(len(directions))
     node = planner.tree[context]
-    if node.pop("restored", False):
+    if node.restored:
         planner.metrics["restored_puct_context_hits"] += 1
-    prior = planner.C.prior(features.matrix, **node["output"])
-    node["prior"] = prior
-    n, w = node["n"], node["w"]
-    # n[i] 是方向 i 的累计访问量，w[i] 是累计回报。未访问时平均回报暂记为 0。
-    means = np.divide(w, n, out=np.zeros_like(w), where=n > 0)
-    # PUCT 入围分 = 平均回报 + 探索项。先验高、历史访问少的方向有更多试探机会。
-    priority = means + 1.4 * prior * np.sqrt(1 + n.sum()) / (1 + n)
-    # 两次稳定排序保留原来的同分优先级，未入选的方向不产生建图开销。
-    shortlist = np.argsort(-priority, kind="stable")[: planner.c.search_budget]
-    # 入围后按历史回报和相对先验重新排序。探索项只影响哪些方向能够入围。
-    scores = final_scores(node)
-    ranked = sorted(shortlist, key=lambda i: -scores[i])
-    blend = top_blend(planner.c, directions, scores, ranked)
-    direction = directions[ranked[0]] if blend is None else np.array(blend.direction)
-    # target 记录一次访问如何分配。若融合结果恰好等于入围方向，就全部记到该方向。
-    target = np.zeros_like(n)
-    for i in ranked:
-        if np.array_equal(direction, directions[i]):
-            target[i] = 1.0
-            break
-    else:
-        # 仅融合产生全新方向时才分摊访问量。
-        target[list(blend.indices)] = blend.weights
-    return Credit(node, features, target, direction)
+        node.restored = False
+
+    # 同一节点再次出现时 C 可能已经学到了新信息，因此只复用历史统计，每次重算先验。
+    heads = output_heads(directions, graph.exp < planner.c.max_exp)
+    prior = planner.C.prior(features.matrix, heads=heads)
+    scores, ranked = node.rank(prior, planner.c.search_budget)
+    direction, target = top_blend(planner.c, directions, scores, ranked)
+    return Credit(node, features, heads, target, direction)
 
 
-def select_path(planner, finest):
+def select_path(planner: Planner, finest):
+    """每次真实决策只在首轮调用。后续迭代固定指数序列，沿用同一套格点坐标。"""
     levels, credits = [finest], []
     planner.metrics["direction_searches"] += 1
-    # 一次 select_path 可连续确定多个粗尺度。下一次选择用的是刚建好的粗图自己的链。
     for _ in range(planner.c.max_scales - 1):
+        # 每次都以刚生成的图为起点，所以下一级看到的是当前精度的首达概率。
         graph = levels[-1]
         directions = candidates(planner, graph.exp)
-        if not directions:
+        if not len(directions):
             break
         chain = diffuse(planner, graph)
         features = SparseChain.from_chain(graph, chain, planner.c.c_window)
         credit = _choose(planner, graph, features, directions)
-        # 复用生成 C 输入时选中的下层规律，确保用于选方向的链与投影来源一致。
+        # 只为最终方向建图。上层继承刚才扩散实际采用的下层规律。
         view = graph.law_view(chain["selected"])
         levels.append(abstract_model(planner, view, graph.exp + credit.direction))
         credits.append(credit)
@@ -159,20 +133,17 @@ def select_path(planner, finest):
 
 
 def settle(planner, pending, reward):
-    """窗口关闭时统一更新访问统计、累计回报、C 网络和成功方向历史。"""
+    """一次窗口只计算一个真实回报，按发生顺序逐条更新，保持原有在线学习次序。"""
     for credit in pending:
         node, target = credit.node, credit.target
-        # 例如融合得到新方向，权重为 [0.7, 0.3]，窗口回报为 0.5。
-        # 两项访问量分别增加 0.7、0.3，累计回报分别增加 0.35、0.15。
-        node["n"] += target
-        node["w"] += reward * target
-        x = credit.features.matrix
-        # 零回报也累计访问量。非零回报按符号强化或抑制所选方向。
+        node.update(target, reward)
+        x, heads = credit.features.matrix, credit.heads
+        # 零回报只累计访问量。非零回报通过符号强化或抑制所选方向。
         if reward:
-            planner.C.update(x, target, reward, "real_outcome", **node["output"])
+            planner.C.update(x, target, reward, "real_outcome", heads=heads)
         if reward > 0:
-            # 正回报时还用更新后的访问分布做一次小权重训练。因此 C 更新次数可能多于方向记录数。
-            visits = node["n"] / node["n"].sum()
-            planner.C.update(x, visits, 0.1 * reward, "returned_visit_target", **node["output"])
+            # 正回报再用更新后的访问分布训练一次。因此 C 更新次数可能多于方向记录数。
+            visits = node.visits / node.visits.sum()
+            planner.C.update(x, visits, 0.1 * reward, "returned_visit_target", heads=heads)
             planner.successful_directions.append(credit.direction / max(1, planner.c.max_exp))
     planner.metrics["real_C_returns"] += len(pending)

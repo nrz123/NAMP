@@ -9,8 +9,10 @@ from pathlib import Path
 from tempfile import NamedTemporaryFile
 
 import numpy as np
+import torch
 
 from .attention import SparseChain, output_heads
+from .puct import PUCT
 
 
 def _encode(obj):
@@ -53,7 +55,7 @@ def _snapshot(p, identity, updates):
     for (exp, summary, directions), node in p.tree.items():
         key = summary.entries
         # 每个方向保存累计访问量 n 与累计回报 w。先验依赖当前 C，加载后按需重新推理。
-        tree.append([exp, key, directions, node["n"], node["w"]])
+        tree.append([exp, key, directions, node.visits.tolist(), node.returns.tolist()])
     state = dict(
         format=1,
         identity=identity,
@@ -81,15 +83,16 @@ def _restore(p, state, identity):
     for exp, key, dirs, n, w in state["tree"]:
         directions = tuple(map(tuple, dirs))
         size = (len(directions),)
-        node = dict(n=_array(n, size), w=_array(w, size), restored=True)
-        if (node["n"] < 0).any() or (np.abs(node["w"]) > node["n"] + 1e-8).any():
+        # 读档时检查长度、有限性和取值范围。每份访问最多贡献 ±1 的回报。
+        visits, returns = _array(n, size), _array(w, size)
+        if (visits < 0).any() or (np.abs(returns) > visits + 1e-8).any():
             raise ValueError("invalid PUCT statistics")
         summary = SparseChain((p.c.c_window,) * p.d, tuple((tuple(i), v) for i, v in key))
-        node["output"] = {
-            "heads": output_heads(np.asarray(directions), np.array(exp) < p.c.max_exp)
-        }
-        # 先验由恢复后的 C 对本次输入重新计算。绝不复用旧网络输出。
-        p.tree[tuple(exp), summary, directions] = node
+        # 仍检查旧方向是否会映到重复的输出槽。先验由当前 C 在选方向时重新计算。
+        output_heads(np.asarray(directions), np.array(exp) < p.c.max_exp)
+        p.tree[tuple(exp), summary, directions] = PUCT(
+            torch.from_numpy(visits), torch.from_numpy(returns), restored=True
+        )
     if len(p.tree) != len(state["tree"]):
         raise ValueError("duplicate PUCT context")
     return state["updates"]

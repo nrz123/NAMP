@@ -3,7 +3,7 @@
 import argparse
 from pathlib import Path
 
-from scenarios.run import ARMS, GROUPS, ROOT, STREAMS
+from scenarios.run import ARMS, ROOT, STREAMS
 
 from .train import run_stream
 

@@ -1,4 +1,4 @@
-# NAMP 1.4.0 · 神经网络引导的多尺度马尔可夫链规划
+# NAMP 1.5.0 · 神经网络引导的多尺度马尔可夫链规划
 
 [从一次决策读懂 NAMP](READING.md) 用双罐案例 435100 解释建链、锚点、精度扩张、价值回传与真实轨迹反馈。建议在项目根目录用 Python 3.12 运行。演示从已有 C 和 PUCT 快照起步，只在临时目录写入。
 
@@ -11,7 +11,20 @@ python -m scenarios.walkthrough
 - [scenarios](scenarios/) 定义储罐动力学、锚点、任务评分、成功条件与存档位置。
 - [experiments](experiments/) 组织多条训练流和对照实验。[benchmarks](benchmarks/) 核对历史结果。[tests](tests/) 包含独立于储罐的一维任务。
 
-## 从 1.3.2 升级
+## 方向搜索与续训
+
+从 1.4.0 更新时可直接使用原有依赖和工作存档。C 输出的候选先验、PUCT 的统计和返回给 C 的训练目标都使用 CPU 双精度张量。候选格长指数与网格投影继续用整数数组。使用通用入口 `run_episode` 的代码无需调整。
+
+| 阅读位置 | 负责的计算 |
+|---|---|
+| [attention.py](namp/attention.py) 的 `prior` | 按候选方向顺序返回一维 PyTorch 张量。直接调用内部方法的旧代码若需要 NumPy 数组，可取 `.numpy()` |
+| [puct.py](namp/puct.py) 的 `rank` | 计算入围优先级，用两次稳定排序保留平局时的选择顺序 |
+| [search.py](namp/search.py) 的 `top_blend` | 筛选高分且两两相近的方向，计算加权增量和本次访问的分配 |
+| [search.py](namp/search.py) 的 `settle` | 真实轨迹窗口关闭后调用 `PUCT.update`，再按回报更新 C |
+
+算法保留 NAMP 的方向生成、二次排名、融合门槛和延迟反馈。候选去重和槽位映射用 NumPy，搜索评分、排序、方向归一化和融合用 PyTorch。可对照 [阅读指南](READING.md) 中案例 435100 的先验与排序结果逐步调试。
+
+## 安装或从 1.3.2 升级
 
 C 网络现在使用 PyTorch。保留原有工作存档，直接在原虚拟环境中安装更新后的依赖。Windows 下如果已在项目根目录创建 `.venv312`，可在 PyCharm 终端运行
 
@@ -23,7 +36,7 @@ C 网络现在使用 PyTorch。保留原有工作存档，直接在原虚拟环�
 调试配置继续选模块名 `scenarios.walkthrough`，工作目录选项目根目录。示例和回放采用 CPU 双精度。小矩阵推理可在启动前设置 `OMP_NUM_THREADS=1` 和 `OPENBLAS_NUM_THREADS=1`。项目不会自行修改进程的线程数。
 
 - [attention.py](namp/attention.py) 使用 PyTorch 的多头注意力、层归一化、线性层、交叉熵、自动求导和 SGD。保留 4 个头、24 维隐藏层、无偏置注意力和原有梯度范数上限。
-- [search.py](namp/search.py) 使用 SciPy 的 softmax 融合方向，[coordinates.py](namp/coordinates.py) 使用 SciPy 的 cdist 批量计算邻居距离。PUCT 入围、方向门控、抽象行为和按轨迹结算仍按 NAMP 规则执行。
+- [coordinates.py](namp/coordinates.py) 使用 SciPy 的 cdist 批量计算邻居距离。[fine.py](namp/fine.py) 用 SciPy 的 L-BFGS-B 优化连续动作。
 - 存档仍为原格式的压缩 JSON。加载时将旧矩阵转为 PyTorch 的权重布局，写入时反向转换。保留 C、树、成功方向历史和更新计数。无需清树或重新训练。
 
 ## 重构核对

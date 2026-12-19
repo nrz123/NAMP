@@ -49,23 +49,18 @@ class ProbabilityTensor:
 
 def output_heads(directions, available):
     """单轴、全部可扩轴、除首轴外的可扩轴，分别保留一级与二级输出槽。"""
+    # 第 i 行是第 i 个候选。槽位布局由旧存档决定，不能随本次可用方向数量改变。
     d = len(available)
-    full = int(np.count_nonzero(available))
-    indices = []
-    for direction in directions:
-        axes = np.flatnonzero(direction)
-        if len(axes) == 1:
-            slot = int(axes[0])
-        else:
-            # 每组 d+2 个槽位，依次表示各单轴、全部可扩轴和去掉首个可扩轴的组合。
-            slot = d if len(axes) == full else d + 1
-        # 另一组槽位表示增量达到 2 的方向。这里的槽位与多头注意力中的 head 含义不同。
-        if direction.max() > 1:
-            slot += d + 2
-        indices.append(slot)
-    if len(set(indices)) != len(indices):
+    steps = np.asarray(directions)
+    count = np.count_nonzero(steps, axis=1)
+    # 单轴取该轴编号。多轴的两种组合共用最后两个槽位 d 和 d+1。
+    combined = np.where(count == np.count_nonzero(available), d, d + 1)
+    slots = np.where(count == 1, steps.argmax(axis=1), combined)
+    # 第二组 d+2 个槽位用于至少有一个分量增大两级的方向。
+    slots += (steps.max(axis=1) > 1) * (d + 2)
+    if np.unique(slots).size != slots.size:
         raise ValueError("duplicate C output slot")
-    return np.asarray(indices, dtype=int)
+    return torch.as_tensor(slots, dtype=torch.long)
 
 
 @dataclass(frozen=True)
@@ -179,8 +174,8 @@ class AttentionPriorC(nn.Module):
 
     @torch.no_grad()
     def prior(self, matrix, *, heads=None):
-        """搜索时只对当前候选做 softmax，返回 PUCT 使用的一维 NumPy 数组。"""
-        return self(matrix, heads=heads).softmax(dim=0).numpy()
+        """按候选顺序返回长度为 K 的概率张量，直接交给 PUCT，无需保留计算图。"""
+        return self(matrix, heads=heads).softmax(dim=0)
 
     def update(self, matrix, target, weight, kind, *, heads=None):
         """窗口结算时训练一次。target 可以是一个方向，也可以是融合或访问分布。"""

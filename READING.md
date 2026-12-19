@@ -53,7 +53,7 @@ $G$ 是当前图。转移持续 $t$ 步、概率为 $p$ 时，折扣权重为 $p
 
 扩散通过 `plan_select` 使用 Q 加探索奖励。回传用 `best_action` 取最大 Q。首次写入直接保存，已有值按 `value_fusion_p` 融合。跨尺度的 `_inherit` 另用 `scale_decay` 衰减父点价值，并根据规律相似度和真实证据调节融合权重。
 
-### 在 PyCharm 中看 C 网络怎样选择方向
+### 在 PyCharm 中看 C 网络怎样给方向打分
 
 打开 [attention.py](namp/attention.py) 中的 `AttentionPriorC`。先在 [search.py](namp/search.py) 的 `prior = planner.C.prior(...)` 处暂停。用 F7 进入推理，或直接在下表所列位置设断点，再按 F9。
 
@@ -62,11 +62,40 @@ $G$ 是当前图。转移持续 $t$ 步、概率为 $p$ 时，折扣权重为 $p
 | `z = self.embed(self._features(matrix))` | `matrix.shape` 为 `(m, d+1)`。m 是窗口内非零格点数，d 是空间维数。双罐每行有 3 个相对坐标和 1 个概率 |
 | `context, _ = self.attention(...)` | `z.shape` 为 `(m, 24)`。同一个 z 提供查询、键和值的输入，4 个头各用 6 维 |
 | `logits = self.out(encoded.mean(dim=0))` | 把 m 个格点沿第 0 维求平均。双罐输出 10 个固定槽位，`heads` 挑出当前可用方向 |
-| `node["prior"] = prior` | 看 `list(zip(directions, prior))`，得到每个候选方向及其先验概率。接下来再看历史访问量和 PUCT 的入围分数 |
+| `scores, ranked = node.rank(...)` | 执行前查看 `prior.tolist()` 和 `node.visits.tolist()`。按 F7 进入 PUCT，或按 F8 后查看 `ranked.tolist()` |
 
 `forward` 输出未经归一化的分数。`prior` 关闭梯度追踪并对当前候选做 softmax。训练调用 `update`，直接把分数交给交叉熵函数。PyTorch 的 `train()` 现在只切换模块模式。
 
 在 `(weight * loss).backward()` 暂停并按 F8，可以检查 `self.embed.weight.grad`。本次更新的权重来自窗口回报，符号会改变梯度方向。随后用 PyTorch 计算全网梯度范数。超过 5 时按比例缩小这次 SGD 的步长。旧实现记录损失时在概率上加了极小常数，极低概率下日志中的损失数值可能与当前稳定交叉熵不同。回放按参数变化和实际决策核对。
+
+### 跟着案例 435100 读一次 PUCT
+
+在 [search.py](namp/search.py) 的 `_choose` 里，`directions[i]` 是第 i 个方向，`heads[i]` 才是它对应的 C 输出槽。第一步第一次粗化时会看到以下数值。各列下标从 0 开始，表中分数保留四位小数。
+
+| 候选下标 i | 方向增量 | 输出槽 | 先验 P | 最终分数 S |
+|---:|---|---:|---:|---:|
+| 0 | (0, 0, 1) | 2 | 0.1540 | 0.6025 |
+| 1 | (0, 0, 2) | 7 | 0.1656 | 0.6479 |
+| 2 | (0, 1, 1) | 4 | 0.2555 | 1.0000 |
+| 3 | (0, 2, 2) | 9 | 0.2200 | 0.8610 |
+| 4 | (1, 1, 1) | 3 | 0.2049 | 0.8020 |
+
+**为什么已经恢复旧树，访问量却全为 0？** 树按尺度指数、稀疏首达概率和有序候选集共同查找。这一次遇到的是新上下文。其他节点的统计还在，C 也保留了之前学到的权重。
+
+在 [puct.py](namp/puct.py) 的 `rank` 里跟踪两次排序。设 $N_i$ 和 $W_i$ 分别表示第 $i$ 个方向的累计访问量和累计回报。未访问时平均回报 $Q_i=0$，否则 $Q_i=W_i/N_i$。
+
+$$
+U_i=Q_i+1.4P_i\frac{\sqrt{1+\sum_j N_j}}{1+N_i},
+\qquad
+S_i=\frac{W_i+P_i/\max_j P_j}{1+N_i}.
+$$
+
+1. 按 $U_i$ 从大到小入围，最多保留 `search_budget` 个。本例 5 个全部入围。
+2. 按 $S_i$ 对入围项重排。本例 `ranked.tolist()` 为 `[2, 3, 4, 1, 0]`。同分时沿用上一步顺序。
+3. 回到 `top_blend`。前两名虽然平行，分差约为 0.139，超过 `fuse_gap=0.05`。最终采用 (0, 1, 1)，第二、三维格长各翻倍，访问分配为 `[0, 0, 1, 0, 0]`。
+4. 此时 `Credit` 只记录选择。到 `settle` 才用真实窗口回报更新 `node.visits` 和 `node.returns`。可以在 `node.update(target, reward)` 前后比较两条向量。不要在调试器的监视表达式中调用更新方法，否则会重复记账。
+
+若多个方向融合后取整恰好等于入围方向，则它独占一次访问。只有产生新方向时才按权重分摊。比如两方向各分到 0.5 次访问、窗口回报为 −0.4，各自的累计回报就减少 0.2。
 
 ## 第三遍跟踪学习和存档
 

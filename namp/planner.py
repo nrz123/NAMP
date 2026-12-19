@@ -11,6 +11,7 @@ from .config import Config
 from .dynamics import FineDynamics
 from .environment import Environment
 from .graph import action_key
+from .puct import PUCT
 
 
 @dataclass(frozen=True)
@@ -63,7 +64,8 @@ class Planner:
 
         # 跨案例持久化，按轨迹窗口更新。
         self.C = AttentionPriorC(self.d, cfg.c_window, cfg.seed)
-        self.tree = {}
+        # 键由尺度、稀疏首达概率和有序候选方向组成。值只保留节点的历史统计。
+        self.tree: dict[tuple, PUCT] = {}
         self.branch = 0
         self.successful_directions = []
 

@@ -7,9 +7,17 @@ from unittest.mock import patch
 
 import numpy as np
 
-from namp import Config, Environment, run_episode
-from namp import search
-from namp.graph import FAIL, GOAL, PRUNED, Model, Row, discounted_coefficients, effective_law, move
+from namp import Config, Environment, run_episode, search
+from namp.graph import (
+    FAIL,
+    GOAL,
+    PRUNED,
+    Model,
+    Row,
+    discounted_coefficients,
+    effective_law,
+    move,
+)
 from namp.planner import Planner
 
 
