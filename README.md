@@ -133,3 +133,5 @@ python -m pip install -r requirements-replay.txt mujoco==3.3.7
 python -m benchmarks.navigation
 python -m experiments.navigation runs/nav_next --first 132009 --count 8
 ```
+
+[R133 窗口覆盖与格点预算诊断](navigation133/README.md) 复核了 R132 的 16 条完整轨迹，在无人机新初态上测试了四种窗口与格长组合。使用 `python -m benchmarks.coverage` 核对训练连续性并打印汇总。
