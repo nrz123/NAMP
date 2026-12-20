@@ -2,8 +2,8 @@
 
 import math
 
-from . import feedback
-from .config import Config
+from . import feedback, trajectory
+from .config import Config, RankingConfig
 from .environment import Environment
 from .planner import Planner
 from .search import settle
@@ -102,13 +102,11 @@ def run_episode(
     ):
         # 第一次调试可在此检查 info['loaded'] 和 info['before']，确认读入了旧参数。
         planner.explore = config.paired_feedback
-        while env.steps < env.limit:
-            window = _run_window(planner)
-            # 窗口结算完成后保存一次。中途停止调试时，尚未结算的窗口不会写入存档。
+        # R156 一整个回合算一个窗口，其余版本保留原来的短窗口。
+        collect = trajectory.collect if isinstance(config, RankingConfig) else _run_window
+        while env.steps < env.limit and not env.event(env.s):
+            windows.append(collect(planner))
             commit()
-            windows.append(window)
-            if window["event"]:
-                break
     return dict(
         steps=env.steps,
         score=float(env.score(env.s)),

@@ -71,21 +71,21 @@ def error_stats(q, truth):
     )
 
 
-def audit_values(folder, pack, replan):
-    truth = exact()
+def audit_values(folder, pack, replan, *, modes=("base", "cross"), run=estimate, truth=None):
+    truth = exact() if truth is None else truth
     src = _digest(read(folder / "a/buffer/start.json.gz"))
     logs = packed(folder, "value", range(len(PROBES)), pack)
     for state, r in zip(PROBES, logs, strict=True):
         assert tuple(r["state"]) == state and r["source"] == src
         if replan:
-            assert _digest(estimate(folder, state)) == _digest(r)
+            assert _digest(run(folder, state)) == _digest(r)
         ref = truth[state]
-        for mode in ("base", "cross"):
+        for mode in modes:
             s = r[mode]
             q = np.array(s["q"])
             if mode == "base":
                 np.testing.assert_array_equal(q, s["fit"])
-            else:
+            elif mode == "cross":
                 assert np.all(q <= s["fit"])
             row = error_stats(q, ref)
             v = s["v"] - ref.max()
@@ -151,8 +151,8 @@ def value(env, s):
     return env.gamma**env.steps * (env.event(s) or env.waypoint_reward(s))
 
 
-def control(t, c, depth):
-    env = TASKS[t][0](c)
+def control(t, c, depth, *, tasks=TASKS):
+    env = tasks[t][0](c)
     total = 0.0
     while env.steps < env.limit and not env.event(env.s):
         _, action = search(env, env.s, min(depth, env.limit - env.steps))
@@ -217,13 +217,13 @@ def trace_buffer(folder, truth):
                     check_state(env, s)
 
 
-def replay(folder, t, g, c, phase, r, replan, truth):
+def replay(folder, t, g, c, phase, r, replan, truth, *, tasks=TASKS, cfg=CFG, run=frozen):
     src = folder / g / t / f"{PHASES[phase]}.json.gz"
     assert (r["task"], r["stream"], r["case"], r["phase"]) == (t, g, c, phase)
     assert r["source"] == _digest(read(src))
     if replan:
-        assert _digest(r) == _digest(frozen(t, c, g, phase, src))
-    env = TASKS[t][0](c)
+        assert _digest(r) == _digest(run(t, c, g, phase, src))
+    env = tasks[t][0](c)
     m = r["metrics"]
     total = 0.0
     rounds = changes = priors = 0
@@ -231,17 +231,18 @@ def replay(folder, t, g, c, phase, r, replan, truth):
     for s in r["path"]:
         ps = s["paths"]
         assert (
-            CFG.value_iterations <= len(ps) <= CFG.value_iterations + CFG.root_extra_iterations
+            cfg.value_iterations <= len(ps) <= cfg.value_iterations + cfg.root_extra_iterations
         )
-        assert all(0 < len(p) < CFG.max_scales for p in ps)
+        assert all(0 < len(p) < cfg.max_scales for p in ps)
         rounds += len(ps)
         changes += sum(a != b for a, b in zip(ps, ps[1:]))
         priors += sum(map(len, ps))
         q = np.array(s["q"])
-        assert np.all(q <= s["fit"])
+        if not hasattr(cfg, "rank_scale"):
+            assert np.all(q <= s["fit"])
         np.testing.assert_allclose(
             s["score"],
-            q - env.gamma * np.array(s["missing"]) - CFG.risk_weight * np.array(s["std"]),
+            q - env.gamma * np.array(s["missing"]) - cfg.risk_weight * np.array(s["std"]),
             rtol=0,
             atol=1e-12,
         )
@@ -255,7 +256,7 @@ def replay(folder, t, g, c, phase, r, replan, truth):
     assert all(
         not m.get(k) for k in ("bound_checks", "calibration_calls", "verification_calls")
     )
-    assert r["calls"] == CFG.warmup + len(env.actions) + m["oracle_samples"]
+    assert r["calls"] == cfg.warmup + len(env.actions) + m["oracle_samples"]
     return dict(
         task=t,
         stream=g,
@@ -274,13 +275,13 @@ def replay(folder, t, g, c, phase, r, replan, truth):
     )
 
 
-def paired_summary(pairs):
+def paired_summary(pairs, *, tasks=TASKS, tests=TEST):
     """按初态种子整组重采样。两条训练流共享测试初态，不能把它们当成独立样本。"""
-    draws = np.random.default_rng(155).integers(0, len(TEST), (10000, len(TEST)))
-    for task in (*TASKS, "all"):
+    draws = np.random.default_rng(155).integers(0, len(tests), (10000, len(tests)))
+    for task in (*tasks, "all"):
         rows = [r for r in pairs if task == "all" or r["task"] == task]
         for metric in ("return_delta", "success_delta"):
-            by_seed = [np.mean([r[metric] for r in rows if r["case"] == c]) for c in TEST]
+            by_seed = [np.mean([r[metric] for r in rows if r["case"] == c]) for c in tests]
             boot = np.array(by_seed)[draws].mean(axis=1)
             lo, hi = np.quantile(boot, [0.025, 0.975])
             yield dict(

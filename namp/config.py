@@ -171,3 +171,18 @@ class CrossConfig(RiskConfig):
         super().__post_init__()
         if self.cross_weight > 1:
             raise ValueError("cross_weight must lie in [0,1]")
+
+
+@dataclass(frozen=True)
+class RankingConfig(CrossConfig):
+    """R156。校正两侧采样偏差。冻结整回合的策略，结束后按轨迹排序。"""
+
+    rank_scale: float = 0.001  # 收益差达到此值时采用一半最大权重
+    rank_margin: float = 0.25
+    rank_min: float = 1e-6
+    probes: int = 3
+
+    def __post_init__(self):
+        super().__post_init__()
+        if self.rank_scale <= self.rank_min or self.probes < 1:
+            raise ValueError("expected rank_scale > rank_min and positive probes")

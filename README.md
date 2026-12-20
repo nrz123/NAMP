@@ -11,6 +11,10 @@ python -m scenarios.walkthrough
 - [scenarios](scenarios/) 定义储罐动力学、锚点、任务评分、成功条件与存档位置。
 - [experiments](experiments/) 组织多条训练流和对照实验。[benchmarks](benchmarks/) 核对历史结果。[tests](tests/) 包含独立于储罐的一维任务。
 
+## R156 多时距方向排序与双向价值校正
+
+[六项仿真报告与复现](portability156/README.md) 在 R155 同流存档上完成 192 回合续训，其中 146 个有效。库存精确审计的动作估值平均绝对误差下降 3.3%，但执行动作的平均损失增大。冻结测试成功数从 49/96 变为 47/96，独立方向测试未显示排序改善。[统一参数与入口](experiments/ranking.py) 使用 `RankingConfig`。运行 `python -m benchmarks.ranking` 核对结果。
+
 ## R155 随机扰动与自动学习检验
 
 [实验报告与复现](portability155/README.md) 在四个新任务上关闭场景前瞻评分与安全复核。128 个续训回合中 91 个产生非零反馈。精确库存审计中动作价值高估幅度降低 7.9%，低估增加。A 流成功数由 22/32 升至 23/32，B 流保持 23/32。独立方向比较未显示排序改善。统一配置见 [experiments/learning.py](experiments/learning.py)，运行 `python -m benchmarks.learning` 核对。

@@ -1,0 +1,15 @@
+task,metric,delta,lo,hi,wins,losses,ties
+thermal,return_delta,-0.1859363319,-0.3175239478,-0.049361316,4,11,1
+thermal,success_delta,-0.25,-0.4375,-0.0625,0,4,12
+drift,return_delta,0.0273028916,-0.1347497237,0.233102941,7,8,1
+drift,success_delta,0.0625,-0.1875,0.375,2,1,13
+buffer,return_delta,-0.013279507,-0.0242593333,-0.0019192303,3,13,0
+buffer,success_delta,0.0,0.0,0.0,0,0,16
+cascade,return_delta,-0.0533990842,-0.1529174012,-0.0014719461,1,7,8
+cascade,success_delta,-0.0625,-0.1875,0.0,0,1,15
+servo,return_delta,0.0037573451,0.0007351943,0.0073937105,13,3,0
+servo,success_delta,0.0,0.0,0.0,0,0,16
+pendulum,return_delta,0.1026940689,-0.0028062078,0.2554864772,7,9,0
+pendulum,success_delta,0.125,0.0,0.3125,2,0,14
+all,return_delta,-0.0198101029,-0.0632261137,0.0269861793,35,51,10
+all,success_delta,-0.0208333333,-0.0833333333,0.0416666667,4,6,86

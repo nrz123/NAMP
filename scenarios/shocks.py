@@ -108,3 +108,33 @@ class Pendulum(Disturbed):
     def advance(self, x, y, t, u, noise):
         v = 0.9 * y + 0.18 * sin(x) + (0.095 if 9 <= t < 15 else 0.22) * u + 0.037 * noise
         return x + v, v
+
+
+class Thermal(Disturbed):
+    """热储能。加热功率的响应缓慢，负荷高峰连续八步，热损失随温差增大。"""
+
+    bounds = (3.4, 1.6)
+    limit = 32
+
+    def start(self, rng):
+        return rng.uniform(-1.6, 1.6), rng.uniform(-0.45, 0.45)
+
+    def advance(self, x, y, t, u, noise):
+        load = 0.98 if 14 <= t < 22 else 0.04
+        return 0.96 * x - 0.004 * x**3 + 0.57 * y - load + 0.12 * noise, 0.81 * y + 0.29 * u
+
+
+class Drift(Disturbed):
+    """侧向漂移与横向速度。中段横流持续，控制能力同时减弱，阻力与速度平方相关。"""
+
+    bounds = (3.0, 1.15)
+    limit = 32
+
+    def start(self, rng):
+        return rng.uniform(-1.6, 1.6), rng.uniform(-0.36, 0.36)
+
+    def advance(self, x, y, t, u, noise):
+        gust = 12 <= t < 21
+        a = 0.16 * u + 0.235 if gust else 0.26 * u + 0.04 * sin(0.4 * t)
+        v = 0.91 * y - 0.08 * y * abs(y) + a + 0.055 * noise
+        return x + v, v

@@ -225,6 +225,19 @@ class AttentionPriorC(nn.Module):
         loss = F.softplus(-margin if advantage > 0 else margin)
         self._step(loss, abs(advantage), "paired_advantage")
 
+    def rank_pair(self, credit, gap, cfg):
+        """回合结束后，拉开赢家与输家的加权 logit。忽略近似平局，限制极端样本。"""
+        if abs(gap) <= cfg.rank_min:
+            return
+        self.optimizer.zero_grad(set_to_none=True)
+        logits = self(credit.matrix, heads=credit.heads)
+        diff = credit.target - credit.alternative().target
+        signed = logits @ (diff if gap > 0 else -diff)
+        weight = abs(gap) / (cfg.rank_scale + abs(gap))
+        if len(credit.features.entries) == 1:
+            weight *= 0.25
+        self._step(F.softplus(cfg.rank_margin - signed), weight, "trajectory_rank")
+
     def _step(self, loss, weight, kind):
         (weight * loss).backward()
         # 无动量 SGD 可等价地缩小步长，保留原公式，避免通用裁剪函数在分母引入额外常数。

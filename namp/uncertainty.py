@@ -4,6 +4,7 @@ from math import sqrt
 
 import numpy as np
 
+from .config import RankingConfig
 from .graph import DEAD, FAIL, GOAL, event_of
 from .models import tv
 
@@ -81,8 +82,9 @@ def estimates(graph, i, cfg, decay):
                 v = graph.read(k) if kind == "known" else graph.store.get(k, 0.0)
                 other += row.validation_rewards.get(edge, 0.0)
             other += p * decay**h * v
-        # 只收缩估计组相对验证组的乐观差额，不额外减一份固定风险成本。
-        q[j] -= weight * max(0.0, q[j] - other)
+        # R156 对同样本量的两组估计对称处理，允许低估值上调。旧版仍只收缩高估。
+        delta = other - q[j]
+        q[j] += weight * (delta if isinstance(cfg, RankingConfig) else min(delta, 0.0))
     return q
 
 
