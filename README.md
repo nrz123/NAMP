@@ -11,6 +11,10 @@ python -m scenarios.walkthrough
 - [scenarios](scenarios/) 定义储罐动力学、锚点、任务评分、成功条件与存档位置。
 - [experiments](experiments/) 组织多条训练流和对照实验。[benchmarks](benchmarks/) 核对历史结果。[tests](tests/) 包含独立于储罐的一维任务。
 
+## R163 长期价值回传与行为排序审计
+
+[库存审计报告与复现](portability163/README.md) 从 R162 两条训练流恢复 C 网络和 PUCT，在 32 个新种子上运行完整 NAMP。822 次决策的候选集均含全部五档命令。备货期 310 次决策中有 285 次在第一轮就观察到粗层对细层 Q 的影响，最终命中最优命令 100 次。第 8 步的排序错误最值得继续检查。运行 `python -m benchmarks.return_trace` 核对。
+
 ## R162 长期续训与同预算对照
 
 [实验报告、长期存档与复现](portability162/README.md) 在六项任务的两条训练流上继承 R161 的 C 和 PUCT。续训前、可靠性反馈 32 回合、原反馈 32 回合、原反馈同调用上限的安全轨迹数依次为 67、77、76、72，每组 144 条。三项配对回报差的 95% 区间均含零，尚未确认新反馈有稳定优势。[随机库存诊断](portability162/INVENTORY.md)进一步检查需求高峰前的调档时机。运行 `python -m benchmarks.endurance` 复查。
