@@ -5,7 +5,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from . import calibration, fine, frontier, policy, regression, sampling, search
+from . import calibration, fine, frontier, policy, regression, sampling, search, uncertainty
 from .abstraction import abstract_model
 from .attention import AttentionPriorC
 from .config import Config
@@ -190,11 +190,19 @@ class Planner:
             # 细图每条边历时一步。到上限仍缺值的概率按失败价值 −1 保守评分，
             # 不把临时估计写回格点表，不改变扩散概率或已赋的零值。
             scores = scores - self.layer_decay * np.asarray(passes[-1]["missing"])
+        # RiskConfig 先在格点 Q 上扣除不确定性。场景提供的上界最后施加，防止校准重新抬分。
+        risk = None
+        if hasattr(graph, "variance"):
+            scores, risk = uncertainty.adjust(self, graph, scores)
         width = getattr(self.boundary.env, "root_reward_width", None)
         if width is not None:
             scores = calibration.calibrate(self, graph, scores, width)
+        if risk is not None:
+            scores = uncertainty.guard(self, graph, scores, risk)
         chosen = policy.execution_choice(self, graph, index, scores, int(np.argmax(scores)))
         chosen, verification = policy.verify_execution(self, graph, index, scores, chosen)
+        if risk is not None:
+            verification["risk"] = risk
         action = graph.rows[index][chosen].action
         candidates = [(row.action, float(scores[j])) for j, row in enumerate(graph.rows[index])]
         return Decision(self.plan_root, step, action, passes, credits, candidates, verification)

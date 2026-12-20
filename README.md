@@ -7,9 +7,13 @@ python -m pip install -r requirements-replay.txt
 python -m scenarios.walkthrough
 ```
 
-- [namp](namp/) 提供通用算法。公共接口为 `Environment`、`Config` 和 `run_episode`。单独安装 `pip install .` 只安装这一层。
+- [namp](namp/) 提供通用算法。公共接口包括 `Environment`、`Config`、`RiskConfig` 和 `run_episode`。单独安装 `pip install .` 只安装这一层。
 - [scenarios](scenarios/) 定义储罐动力学、锚点、任务评分、成功条件与存档位置。
 - [experiments](experiments/) 组织多条训练流和对照实验。[benchmarks](benchmarks/) 核对历史结果。[tests](tests/) 包含独立于储罐的一维任务。
+
+## R154 价值高估与跨精度融合
+
+[实验报告与复现](portability154/README.md) 记录六项仿真、72 回合双流续训和 208 条冻结轨迹。新初态通过数由 36/48 提高到 45/48。原始价值仍有高估，带相同物理边界检查的两步策略达到 47/48。用 `python -m benchmarks.risk` 核对。实验统一配置见 [experiments/risk.py](experiments/risk.py) 中的 `CFG`，普通 `Config()` 保留 R153 行为。
 
 ## R153 逐轮搜索和多尺度价值继承
 

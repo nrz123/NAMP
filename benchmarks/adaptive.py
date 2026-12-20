@@ -29,15 +29,17 @@ from experiments.diverse import _save, read
 from namp.training import _digest
 
 
-def validate_training(folder, t, g):
+def validate_training(
+    folder, t, g, *, tasks=TASKS, streams=STREAMS, source=donor, initial=None, cfg=CFG
+):
     parent = folder / g / t
-    start = partial(donor, group=g)
+    start = partial(source, group=g)
     rows = training(
         folder / g,
         t,
-        tasks=TASKS,
-        cases=STREAMS[g],
-        start=lambda task: read(start(task)),
+        tasks=tasks,
+        cases=streams[g],
+        start=partial(initial, group=g) if initial else lambda task: read(start(task)),
         previous=start,
         outcome=outcome,
     )
@@ -69,19 +71,21 @@ def validate_training(folder, t, g):
             stream=g,
             **row,
             later=sum(i > 1 for i in rounds),
-            extra=sum(i > CFG.value_iterations for i in rounds),
+            extra=sum(i > cfg.value_iterations for i in rounds),
         )
 
 
-def validate_episode(folder, t, c, phase, r, label, replan):
-    g, name, cfg = METHODS[phase]
+def validate_episode(
+    folder, t, c, phase, r, label, replan, *, tasks=TASKS, methods=METHODS, run=frozen
+):
+    g, name, cfg = methods[phase]
     src = folder / g / t / f"{name}.json.gz"
     assert (r["task"], r["case"], r["phase"]) == (t, c, phase)
     assert r["source"] == _digest(read(src))
     if replan:
-        assert _digest(r) == _digest(frozen(t, c, phase, src))
+        assert _digest(r) == _digest(run(t, c, phase, src))
     m = r["metrics"]
-    env = TASKS[t][0](c)
+    env = tasks[t][0](c)
     path = r["path"]
     rounds = changes = priors = changed_steps = 0
     for s in path:
@@ -116,7 +120,7 @@ def validate_episode(folder, t, c, phase, r, label, replan):
     assert not success or label["feasible"]
     loss = forced = None
     if not success and label["feasible"]:
-        loss, forced = first_loss(TASKS[t][0](c), path)
+        loss, forced = first_loss(tasks[t][0](c), path)
     return dict(
         split=label["split"],
         task=t,

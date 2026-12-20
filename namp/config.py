@@ -144,3 +144,17 @@ class Config(FixedConfig):
         super().__post_init__()
         if type(self.dynamic_scales) is not bool:
             raise TypeError("dynamic_scales must be a bool")
+
+
+@dataclass(frozen=True)
+class RiskConfig(Config):
+    """R154。保持 R153 的预算和树身份。新增项只控制估计和执行风险。"""
+
+    risk_weight: float = 0.45
+    unknown_std: float = 0.06
+    guard_horizon: int = 16
+
+    def __post_init__(self):
+        super().__post_init__()
+        if not self.dynamic_scales or not self.paired_feedback or self.unknown_std <= 0:
+            raise ValueError("use dynamic paired planning with positive unknown_std")

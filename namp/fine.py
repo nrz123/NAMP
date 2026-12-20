@@ -72,6 +72,7 @@ def _make_row(planner, k, action, fitted):
         raw=pooled,
         raw_validation=holdout,
         rewards=dict(rewards),
+        samples=len(samples),
     )
 
 

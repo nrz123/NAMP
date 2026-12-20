@@ -80,6 +80,7 @@ class Row:
     raw_validation: dict | None = None
     # 与原始转移同键，保存各边的概率加权、折扣后即时奖励。普通后继仍然参与扩散。
     rewards: dict = field(default_factory=dict)
+    samples: int = 1  # 直接转移估计的样本数，向粗层投影时不增加
 
     @property
     def law(self):
@@ -109,6 +110,7 @@ class LawRow:
     anchors: frozenset
     inferred: bool = False
     rewards: dict = field(default_factory=dict)
+    samples: int = 1
 
 
 def _valid_index(index):
@@ -284,6 +286,7 @@ class Model:
                     frozenset(r.anchors),
                     r.inferred,
                     dict(r.rewards),
+                    r.samples,
                 )
             )
         return LawView(tuple(self.exp), tuple(self.points), tuple(out), self.root, self.offset)

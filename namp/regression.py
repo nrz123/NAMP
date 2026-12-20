@@ -1,6 +1,6 @@
 """先冻结所有前向链，再由粗到细逐层更新价值。"""
 
-from . import policy
+from . import policy, uncertainty
 from .abstraction import Projection, similarity
 from .diffusion import diffuse
 
@@ -36,13 +36,20 @@ def _inherit(planner, graph, parent, selected, counts):
         if getattr(planner, "memory", None) is not None:
             if parent.dead(j) or graph.dead(i):
                 continue
-            if graph.assigned(i) and graph.read(i) * parent.read(j) < 0:
+            if (
+                not hasattr(graph, "variance")
+                and graph.assigned(i)
+                and graph.read(i) * parent.read(j) < 0
+            ):
                 planner.metrics["sign_conflicts"] += 1
                 continue
         match, confidence = _match(projection, graph, i, parent_row, cfg.law_tau)
         if match is None:
             continue
         inherited[i] = match
+        if hasattr(graph, "variance"):
+            uncertainty.inherit(planner, graph, i, parent, j, confidence, counts[point])
+            continue
         # 真实证据越多，已有细层 V 就越值得保留。已有值时父值占比为 alpha × (1 − p)。
         # 首次赋值直接写入 scale_decay × 父值，具体分支见 Model.assign。
         alpha = confidence / (1 + cfg.evidence_rate * counts[point])
@@ -81,6 +88,9 @@ def coarse_to_fine(planner, levels):
         # 两处同时更新，前一层计算 Q 时就能读到刚更新的后继 V。
         for depth, layer in reversed(list(enumerate(chain["paths"]))):
             for i in layer:
+                if hasattr(graph, "variance"):
+                    selected[i] = uncertainty.backup(graph, i, planner.c, planner.layer_decay)
+                    continue
                 selected[i], incoming = graph.best_action(i, values)
                 values[i] = graph.assign(i, incoming, planner.c.value_fusion_p)
             if observe:

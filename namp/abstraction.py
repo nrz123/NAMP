@@ -139,6 +139,7 @@ def _direct_rows(planner, projection):
                 ("abstract", index),
                 inferred=source.inferred,
             )
+            row.samples = source.samples
             row.front = projection.route(index, row.law)
             # 只投影有直接证据的奖励。零位移已移除，邻居插值也不产生过门证据。
             for (label, duration), reward in source.rewards.items():

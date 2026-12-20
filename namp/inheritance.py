@@ -3,6 +3,8 @@
 from itertools import product
 from math import prod
 
+from . import uncertainty
+
 
 def next_offset(offset, old, new):
     """逐级半格向上舍入等价于 floor((细坐标 + offset) / 格宽)。"""
@@ -47,6 +49,10 @@ class MultiscaleMemory:
     def __init__(self):
         self.local = {}
         self.evidence = {}
+        # 两套方差表和各自的均值表使用相同键。本层独立回传不能读入完整表的父层信息。
+        self.local_variance = {}
+        self.full_variance = {}
+        self.noise = None
         self.begin()
 
     def begin(self):
@@ -67,6 +73,8 @@ class MultiscaleMemory:
                 if not n:
                     continue
                 weight = area * n / (n + 1)
+                if self.noise is not None:
+                    weight /= self.noise + self.local_variance[source].get(key, self.noise)
                 if max(source[0]) == 1:
                     weight *= self.mass.get(key, 0) + 1e-6
                 total += weight
@@ -80,6 +88,8 @@ class MultiscaleMemory:
     def attach(self, planner, graph):
         grid = geometry(graph)
         graph.cache_key = grid
+        if hasattr(getattr(planner, "c", None), "risk_weight"):
+            self.noise = planner.c.unknown_std**2
         graph.store = planner.value_cache.get(grid, {})
         for i, k in enumerate(graph.points):
             if k in graph.store or graph.dead(i):
@@ -103,21 +113,32 @@ class MultiscaleMemory:
         previous = self.local.get(grid, {})
         graph.store = previous.copy()
         local_values = graph.values()
+        if self.noise is not None:
+            old_variance = self.local_variance.get(grid, {})
+            graph.variance = old_variance.copy()
         evidence = self.evidence.setdefault(grid, {})
         backed = set()
         for layer in reversed(chain["paths"]):
             for i in layer:
                 k = graph.points[i]
                 backed.add(k)
-                a, v = graph.best_action(i, local_values)
+                if self.noise is not None:
+                    a = uncertainty.backup(graph, i, planner.c, planner.layer_decay, local=True)
+                else:
+                    a, v = graph.best_action(i, local_values)
                 row = graph.rows[i][a]
                 if row.inferred:
                     # 插值可供当前决策使用，但不能作为下一次跨尺度投影的独立来源。
                     evidence.pop(k, None)
                     continue
-                local_values[i] = graph.assign(i, v, planner.c.value_fusion_p)
+                if self.noise is None:
+                    local_values[i] = graph.assign(i, v, planner.c.value_fusion_p)
                 # 同一组样本反复建图只算一份证据。显式零留在原尺度，不外推死点。
-                evidence[k] = 0 if graph.dead(i) else 1 + counts[k]
+                n = row.samples if self.noise is not None else 1
+                evidence[k] = 0 if graph.dead(i) else n + counts[k]
+        if self.noise is not None:
+            self.local_variance[grid] = graph.variance
+            graph.variance = old_variance.copy()
         self.local[grid] = graph.store
         graph.store = previous.copy()
         return backed
@@ -127,4 +148,9 @@ class MultiscaleMemory:
         table = planner.value_cache.setdefault(graph.cache_key, {})
         for k in backed:
             table[k] = graph.store[k]
+        if self.noise is not None:
+            variance = self.full_variance.setdefault(graph.cache_key, {})
+            for k in backed:
+                variance[k] = graph.variance[k]
+            graph.variance = variance
         graph.store = table
