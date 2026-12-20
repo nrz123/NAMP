@@ -11,6 +11,10 @@ python -m scenarios.walkthrough
 - [scenarios](scenarios/) 定义储罐动力学、锚点、任务评分、成功条件与存档位置。
 - [experiments](experiments/) 组织多条训练流和对照实验。[benchmarks](benchmarks/) 核对历史结果。[tests](tests/) 包含独立于储罐的一维任务。
 
+## R167 格内到达状态与闭环安全性
+
+[四组对照与预算审计](portability167/README.md) 在新库存轨迹中，保留具体到达状态的实验组完成 10/64，原版为 0/64。平均每步预测调用增加约 13%，高风险行为的失败漏报仍多。正式核心和训练存档保持不变。运行 `python -m benchmarks.arrival_audit` 核对。
+
 ## R166 推演深度、格点量化与逆向行为可信度审计
 
 [时域、量化、换档安全性与预算对照](portability166/README.md) 在新种子的 223 轮同首档比较中，最粗层比细层多展开 4.39 层，平均多重放 0.37 个物理步。要求来源细格也相同时，最粗层前缀短于细层。单独将深度上限从 12 增至 24，两个预算下均未改变调档命令。运行 `python -m benchmarks.horizon_audit` 核对。
