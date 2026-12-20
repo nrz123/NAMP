@@ -11,6 +11,10 @@ python -m scenarios.walkthrough
 - [scenarios](scenarios/) 定义储罐动力学、锚点、任务评分、成功条件与存档位置。
 - [experiments](experiments/) 组织多条训练流和对照实验。[benchmarks](benchmarks/) 核对历史结果。[tests](tests/) 包含独立于储罐的一维任务。
 
+## R160 粗化方向的决策时机与有效训练样本
+
+[审计报告与复现](portability160/README.md) 在六项任务的 59 个自然到达状态上完成 339 对方向比较，复核 455 条历史训练标签。第二轮首次粗化的平均影响最大，但原选在 59 次比较中输给备选 35 次。可更新记录的 79.6% 到第二步或以后才出现动作分歧。保留原 C 和 PUCT，未修改核心或续训。运行 `python -m benchmarks.timing_audit` 核对。
+
 ## R159 方向覆盖、扰动复测与自然状态验证
 
 [实验报告与复现](portability159/README.md) 在六项任务上新增 1,400 条分支轨迹。两次扰动均值使成对误判损失下降约 20%，在 22 个自然到达的状态上未观察到稳定的选向收益。仅 3 个状态在本次单点干预下因方向不同而改变安全率。原 C、PUCT 及规划器保持不变。运行 `python -m benchmarks.direction_audit` 核对。
