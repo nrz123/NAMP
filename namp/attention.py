@@ -225,15 +225,18 @@ class AttentionPriorC(nn.Module):
         loss = F.softplus(-margin if advantage > 0 else margin)
         self._step(loss, abs(advantage), "paired_advantage")
 
-    def rank_pair(self, credit, gap, cfg):
+    def rank_pair(self, credit, gap, cfg, *, reliability=1.0):
         """回合结束后，拉开赢家与输家的加权 logit。忽略近似平局，限制极端样本。"""
-        if abs(gap) <= cfg.rank_min:
+        if not 0 <= reliability <= 1:
+            raise ValueError("expected reliability in [0,1]")
+        if reliability == 0 or abs(gap) <= cfg.rank_min:
             return
         self.optimizer.zero_grad(set_to_none=True)
         logits = self(credit.matrix, heads=credit.heads)
         diff = credit.target - credit.alternative().target
         signed = logits @ (diff if gap > 0 else -diff)
         weight = abs(gap) / (cfg.rank_scale + abs(gap))
+        weight *= reliability
         if len(credit.features.entries) == 1:
             weight *= 0.25
         self._step(F.softplus(cfg.rank_margin - signed), weight, "trajectory_rank")

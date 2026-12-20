@@ -2,6 +2,8 @@
 
 from math import fsum
 
+from . import reliability
+from .config import ReliableConfig
 from .feedback import fork
 
 
@@ -47,6 +49,22 @@ def select(d, index):
     return options[index % len(options)] if options else None
 
 
+def retest(shadow, level, chosen, seeds, cfg):
+    """两个分支都从干预前的副本出发。先采一次未来噪声，再复制给备选。"""
+    results = []
+    for seed in seeds:
+        main = fork(shadow)
+        env = main.boundary.env
+        left = env.limit - env.steps
+        env.resample_future(seed)
+        other = fork(main)
+        a = simulate(main, None, None)
+        b = simulate(other, level, chosen)
+        _, _, gap = contrast(a["rewards"], b["rewards"], left, env.gamma, cfg.window)
+        results.append(dict(seed=seed, main=a, alt=b, gap=gap))
+    return results
+
+
 def collect(p):
     """整回合构成一次存档窗口。每个等长时段抽一步，采样位置随回合轮换。"""
     env, cfg = p.boundary.env, p.c
@@ -54,6 +72,11 @@ def collect(p):
     count = min(cfg.probes, env.limit)
     start = (p.branch - 1) % max(1, env.limit // count)
     probes = {start + i * env.limit // count: i for i in range(count)}
+    plans = (
+        list(reliability.schedule(cfg, env.seed, p.branch, count))
+        if isinstance(cfg, ReliableConfig)
+        else None
+    )
     pending, steps, pairs = [], [], []
     while env.steps < env.limit and not env.event(env.s):
         i = probes.get(env.steps)
@@ -61,10 +84,23 @@ def collect(p):
             shadow = fork(p)
         d = p.plan()
         if i is not None:
-            choice = select(d, p.branch - 1 + 5 * i)
+            info = {}
+            if plans is None:
+                choice = select(d, p.branch - 1 + 5 * i)
+            else:
+                slot, seeds, draw = plans[i]
+                choice = reliability.choose(d, slot, draw)
+                if choice:
+                    info = dict(
+                        slot=slot,
+                        seeds=seeds,
+                        iteration=choice[2],
+                        depth=choice[3],
+                        entries=len(choice[1].features.entries),
+                    )
             if choice:
-                level, chosen = choice
-                pending.append((d.step, chosen, level, shadow))
+                level, chosen = choice[:2]
+                pending.append((d.step, chosen, level, shadow, info))
         p.execute(d)
         steps.append(
             dict(
@@ -77,13 +113,23 @@ def collect(p):
 
     # fork 为节省内存只浅复制树节点并共享 C。所有对照必须先跑完，才可以更新。
     rewards = [s["reward"] for s in steps]
-    for step, chosen, level, shadow in pending:
+    for step, chosen, level, shadow, info in pending:
+        if info:
+            repeats = retest(shadow, level, chosen, info.pop("seeds"), cfg)
+            p.metrics["pair_calls"] += sum(
+                x["main"]["calls"] + x["alt"]["calls"] for x in repeats
+            )
         alt = simulate(shadow, level, chosen)
         horizons, gaps, gap = contrast(
             rewards[step:], alt["rewards"], env.limit - step, env.gamma, cfg.window
         )
+        if info:
+            avg, confidence = reliability.combine([gap, *(x["gap"] for x in repeats)])
+            info.update(repeats=repeats, observed=gap, reliability=confidence)
+            gap = avg
         pairs.append(
             dict(
+                **info,
                 step=step,
                 level=level,
                 direction=chosen.direction.tolist(),
@@ -95,12 +141,15 @@ def collect(p):
             )
         )
 
-    for (_, chosen, _, _), pair in zip(pending, pairs, strict=True):
+    for (_, chosen, _, _, _), pair in zip(pending, pairs, strict=True):
         gap = pair["gap"]
         advantage = max(-1.0, min(1.0, gap / 2)) if abs(gap) > cfg.rank_min else 0.0
+        # 同一位置只结算一次，保留一次访问，按可靠性缩减成对回报和排序权重。
+        confidence = pair.get("reliability", 1.0)
+        advantage *= confidence
         chosen.node.update(chosen.target, advantage)
         chosen.node.update(chosen.alternative().target, -advantage)
-        p.C.rank_pair(chosen, gap, cfg)
+        p.C.rank_pair(chosen, gap, cfg, reliability=confidence)
         p.metrics["pairs"] += 1
         p.metrics["ties"] += int(advantage == 0)
         p.metrics["pair_calls"] += pair["alt"]["calls"]

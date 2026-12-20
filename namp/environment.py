@@ -49,6 +49,10 @@ class Environment(ABC):
         """场景可提供与格点维数相同的任务特征，如相对目标和速度。"""
         return None
 
+    def resample_future(self, seed: int):
+        """供 ReliableConfig 的仿真副本调用。只改尚未执行的随机扰动。"""
+        raise NotImplementedError("provide future noise sampling for paired retesting")
+
     def feedback_extension(self, steps):
         """离下一阶段事件很近时，可在两个仿真副本上多比较一步。"""
         return 0

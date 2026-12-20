@@ -19,6 +19,11 @@ class Disturbed(Environment):
         self.noise = rng.choice(self.shocks, self.limit, p=self.probabilities)
         return (*initial, 0)
 
+    def resample_future(self, seed):
+        self.noise[self.steps :] = np.random.default_rng(seed).choice(
+            self.shocks, self.limit - self.steps, p=self.probabilities
+        )
+
     def transition(self, state, action):
         if state[2] >= self.limit:
             return state

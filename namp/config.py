@@ -186,3 +186,15 @@ class RankingConfig(CrossConfig):
         super().__post_init__()
         if self.rank_scale <= self.rank_min or self.probes < 1:
             raise ValueError("expected rank_scale > rank_min and positive probes")
+
+
+@dataclass(frozen=True)
+class ReliableConfig(RankingConfig):
+    """R161。三次比较包含主轨迹，另两次仅在环境副本上更换未来扰动。"""
+
+    comparisons: int = 3
+
+    def __post_init__(self):
+        super().__post_init__()
+        if self.comparisons < 2:
+            raise ValueError("paired retesting requires at least two comparisons")
