@@ -7,7 +7,7 @@ from unittest.mock import patch
 
 import numpy as np
 
-from namp import Config, Environment, run_episode, search
+from namp import Environment, FixedConfig, run_episode, search
 from namp.diffusion import diffuse
 from namp.graph import (
     FAIL,
@@ -57,8 +57,8 @@ class RefactorTest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "incompatible"):
                 run_episode(changed, path)
 
-    def test_each_direction_uses_the_previous_chain(self):
-        planner = Planner(Line(1), Config(max_scales=4, max_exp=6))
+    def test_historical_fixed_path_uses_previous_chain(self):
+        planner = Planner(Line(1), FixedConfig(max_scales=4, max_exp=6))
         built = []
 
         def record_chain(planner, graph):
@@ -85,7 +85,7 @@ class RefactorTest(unittest.TestCase):
         self.assertEqual([p["search"] for p in decision.passes], [True, False, False])
 
     def test_replay_stops_at_the_actual_scale_limit(self):
-        planner = Planner(Line(1), Config(max_scales=5, max_exp=1))
+        planner = Planner(Line(1), FixedConfig(max_scales=5, max_exp=1))
         with patch.object(planner.C, "prior", wraps=planner.C.prior) as prior:
             decision = planner.plan()
         self.assertEqual(prior.call_count, 1)

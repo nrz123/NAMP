@@ -22,7 +22,7 @@ def bind_bonus(planner, graph):
     beta = cfg.beta_min + (cfg.beta_max - cfg.beta_min) * math.exp(
         -cfg.anchor_rate * len(planner.branch_anchors)
     )
-    visits = planner.visits[tuple(graph.exp)]
+    visits = planner.visits[graph.cache_key]
     bonus = np.zeros_like(graph.b)
     for i, rows in enumerate(graph.rows):
         for j, row in enumerate(rows):
@@ -39,7 +39,7 @@ def bind_bonus(planner, graph):
 
 def commit_visits(planner, passes):
     for graph, chain in passes:
-        visits = planner.visits[tuple(graph.exp)]
+        visits = planner.visits[graph.cache_key]
         for layer in chain["paths"]:
             visits.update(graph.points[i] for i in layer)
         planner.branch_anchors.update(chain["anchors"])

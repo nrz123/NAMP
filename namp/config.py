@@ -5,7 +5,11 @@ from math import isfinite
 
 
 @dataclass(frozen=True)
-class Config:
+class FixedConfig:
+    """R152 及更早的固定尺度配置，兼容已存档的参数结构。"""
+
+    dynamic_scales = False
+
     # 精度及局部采样
     seed: int = 73  # 规划采样和网络初始化的随机种子，场景初态可用独立的种子
     warmup: int = 40  # 估计初始格长所用的转移数，启用 B 时也用于拟合动力学
@@ -128,3 +132,15 @@ class Config:
             > 1
         ):
             raise ValueError("invalid probability, weight or decay")
+
+
+@dataclass(frozen=True)
+class Config(FixedConfig):
+    """默认逐轮搜索。旧的绝对回报训练仅用于历史复现。"""
+
+    dynamic_scales: bool = True
+
+    def __post_init__(self):
+        super().__post_init__()
+        if type(self.dynamic_scales) is not bool:
+            raise TypeError("dynamic_scales must be a bool")

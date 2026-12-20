@@ -11,7 +11,7 @@ import torch
 from benchmarks.navigation import check_episode, check_path
 from experiments.continuation import GROUPS, HOLDOUT, RESULT, START, combine, read
 from experiments.direction_probe import PATHS
-from namp import Config
+from namp import FixedConfig as Config
 from namp.attention import AttentionPriorC, SparseChain, output_heads
 from namp.puct import PUCT
 from namp.search import top_blend

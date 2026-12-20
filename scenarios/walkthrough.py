@@ -15,7 +15,7 @@ def main():
     # 断点 1  先执行这一行，再展开 env.s 看两罐液位和相位。
     # 435100 是初始化场景的随机种子。下面的 rep2 则指定规划器的训练流。
     env = Dual(435100)
-    # 开启执行前复核。本例中两个动作的 Q 并列，复核会改变最终选择。
+    # 开启执行前复核。比较本轮原选择和执行结果。
     config = Config(seed=STREAMS["rep2"], verify_unknown=True)
     # 左侧的逗号要求恰好匹配一份快照，防止缺失或选错一组 C 和 PUCT 参数。
     (source,) = (ROOT / "history/R130/low").glob("rep2_*.json.gz")
@@ -31,10 +31,10 @@ def main():
     step = window["steps"][0]
     print("初始格长", result["precision"])
     print("第一步的粗化指数", step["passes"][0]["path"])
-    # 比较三轮的 search、nodes 和根价值。尺度序列 path 固定，节点数可以变。
+    # 比较三轮的 search、nodes 和根价值。每轮都重新选择 path。
     for n, item in enumerate(step["passes"], 1):
         print(
-            f"迭代 {n}  搜索方向 {item['search']}  各尺度节点 {item['nodes']}"
+            f"迭代 {n}  搜索方向 {item['search']}  路径 {item['path']}  各尺度节点 {item['nodes']}"
             f"  根价值 {item['before']:.6f} → {item['after']:.6f}"
         )
     # 动作是一个向量。双罐只有一个控制量，所以取 action[0] 就能看泵的分流。
@@ -49,7 +49,7 @@ def main():
     print(f"首个窗口共 {len(window['steps'])} 步，回报 {window['branch_reward']:.6f}")
     if window["pair"]:
         pair = window["pair"]
-        print("抽查步、粗化级别", pair["step"], pair["level"])
+        print("抽查步、完整迭代、粗化级别", pair["step"], pair["iteration"], pair["level"])
         print("原方向与备选方向", pair["direction"], pair["alternative"])
         print("两路得分与成对优势", pair["actual"], pair["baseline"], pair["advantage"])
     print("演示已完成，正式存档保持不变。")

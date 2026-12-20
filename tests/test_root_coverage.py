@@ -38,7 +38,7 @@ def branch_planner(**kwargs):
 
 
 class RootCoverageTest(unittest.TestCase):
-    def test_fill_missing_actions_without_new_credits(self):
+    def test_fill_missing_actions_with_fresh_search(self):
         planner = branch_planner(root_extra_iterations=8, fit=False)
         with patch.object(search, "choose_direction", wraps=search.choose_direction) as choose:
             decision = planner.plan()
@@ -47,9 +47,9 @@ class RootCoverageTest(unittest.TestCase):
         self.assertLess(len(passes), 10)
         self.assertTrue(any(passes[1]["missing"]))
         self.assertFalse(any(passes[-1]["missing"]))
-        self.assertTrue(all(p["path"] == passes[0]["path"] for p in passes))
+        self.assertTrue(all(p["search"] and p["priors"] == 1 for p in passes))
         self.assertEqual(choose.call_count, len(decision.credits))
-        self.assertEqual(choose.call_count, 1)
+        self.assertEqual(choose.call_count, len(passes))
         self.assertEqual(planner.boundary.env.steps, 0)
         self.assertIsNone(planner.root_target)
 

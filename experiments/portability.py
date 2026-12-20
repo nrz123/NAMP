@@ -10,7 +10,8 @@ from experiments.flight_comparison import SOURCE as FLIGHT
 from experiments.flight_turns import TurnTrial
 from experiments.inertia_lane import SOURCE as PLANE
 from experiments.inertia_lane import setup
-from namp import Config, run_episode
+from namp import FixedConfig as Config
+from namp import run_episode
 from namp.planner import Planner
 from namp.training import _save, _summary, training_session
 from scenarios.run import ROOT

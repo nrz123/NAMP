@@ -13,6 +13,7 @@ from .diffusion import diffuse
 from .dynamics import FineDynamics
 from .environment import Environment
 from .graph import action_key
+from .inheritance import MultiscaleMemory
 from .puct import PUCT
 
 
@@ -22,7 +23,7 @@ class Decision:
     step: int  # 决策前已执行的真实步数
     action: tuple  # 最终交给环境的连续控制向量
     passes: list  # 每轮完整迭代的尺度、节点数和根价值变化
-    credits: list  # 首轮各次粗化的选择记录，留到轨迹窗口结束再训练
+    credits: list  # 按迭代、层级顺序保存各次粗化的选择记录，留到轨迹窗口结束再训练
     candidates: list  # 按原顺序保存的 (候选动作, Q 值)
     verification: dict  # 执行前复核的原选择、未知质量、试算结果及开销
 
@@ -53,6 +54,8 @@ class Planner:
 
         # 同一条真实轨迹共享价值、访问记录和采样证据。
         self.value_cache = {}
+        # 旧的绝对回报模式只供历史轨迹重放，不能把同一奖励发给每轮搜索。
+        self.memory = MultiscaleMemory() if cfg.dynamic_scales and cfg.paired_feedback else None
         # visits 统计链展开次数，用于探索。下面的 observations 只数去重的真实转移。
         self.visits = defaultdict(Counter)
         self.stalls = 0
@@ -75,7 +78,7 @@ class Planner:
         self.successful_directions = []
 
     def plan(self, *, alternative_level=None) -> Decision:
-        """同一个真实根只搜索一次尺度。后续轮次重新选动作、建图和回传。"""
+        """每轮从最新细链逐级搜索。alternative_level 为本次决策中的扁平搜索序号。"""
         self._decision_ticket = None
         self.row_cache.clear()
         self.fit_cache.clear()
@@ -84,29 +87,39 @@ class Planner:
         root = self.plan_root = self.boundary.root()
         step = self.boundary.env.steps
         passes = []
-        # path 存从细到粗的尺度指数，不记录运动经过的格点。每次真实决策重新选一次。
+        # path 存从细到粗的尺度指数，不记录运动经过的格点。每轮从空路径开始。
         path = []
         credits = []
-        self.metrics["direction_searches"] += 1
         self.root_target = None
         attempts = Counter()
         for iteration in range(self.c.value_iterations + self.c.root_extra_iterations):
             # 第 1 步  根据最新价值重新建细图。清空上一轮链缓存，保留 value_cache。
             # active 是连续状态编号列表，finest 将落在同一格点的状态合并为一个节点。
+            rescan = self.memory is not None or iteration == 0
+            if rescan:
+                path = []
+                self.metrics["direction_searches"] += 1
+            if self.memory is not None:
+                self.memory.begin()
             self.chain_cache.clear()
             active, finest, fine_chain = fine.build(self, root)
 
-            # 第 2 步  每次只粗化一级。首轮逐级搜索，后续轮次按已选的尺度数重建。
+            if self.memory is not None:
+                self.memory.mass = {
+                    finest.points[i]: m for i, m in fine_chain["arrivals"].items()
+                }
+
+            # 第 2 步  C 和 PUCT 每次只选一级。下一次必须读取刚建好的粗链。
             levels = [finest]
             chain = fine_chain
-            expansions = self.c.max_scales - 1 if iteration == 0 else len(path)
+            expansions = self.c.max_scales - 1 if rescan else len(path)
             for level in range(expansions):
                 graph = levels[-1]
-                if iteration == 0:
+                if rescan:
                     credit = search.choose_direction(self, graph, chain)
                     if credit is None:  # 所有维度都已达到格长上限
                         break
-                    if level == alternative_level:
+                    if len(credits) == alternative_level:
                         # 对照分支只干预这一级。下一层照常读取新建的粗链。
                         credit = credit.alternative()
                     credits.append(credit)
@@ -134,8 +147,8 @@ class Planner:
             depths = regression.coarse_to_fine(self, levels)
             passes.append(
                 dict(
-                    search=iteration == 0,
-                    priors=len(credits) if iteration == 0 else 0,
+                    search=rescan,
+                    priors=len(path) if rescan else 0,
                     path=[g.exp.tolist() for g in levels[1:]],
                     nodes=[g.n for g in levels],
                     depths=depths,
@@ -143,7 +156,12 @@ class Planner:
                     after=graph.read(index),
                 )
             )
-            # 只检查坐标尺度是否一致，以保证上轮保存的 V 仍能按格点坐标找到。
+            if self.memory is not None:
+                self.metrics["prior_calls"] += len(path)
+                self.metrics["path_changes"] += int(
+                    iteration > 0 and path != passes[-2]["path"]
+                )
+            # 仅检查本轮补点重建没有错用尺度。轮间允许路径相同或不同。
             if passes[-1]["path"] != path:
                 raise RuntimeError("grid scales changed within a decision")
             if self.c.root_extra_iterations:
@@ -203,7 +221,10 @@ class Planner:
     def attach_values(self, graph):
         """图可以重建，价值表按尺度和整数格点在当前任务内保留。"""
         # setdefault 让同尺度的新图引用原字典。持久键是格点坐标，图内行号可能变化。
-        graph.store = self.value_cache.setdefault(tuple(graph.exp), {})
+        if self.memory is None:
+            graph.store = self.value_cache.setdefault(tuple(graph.exp), {})
+        else:
+            self.memory.attach(self, graph)
         policy.bind_bonus(self, graph)
         return graph
 

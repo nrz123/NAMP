@@ -12,7 +12,7 @@ from benchmarks.continuation import check_frozen, summary
 from benchmarks.navigation import check_episode, steps
 from experiments.continuation import RESULT, read
 from experiments.deeper import COUNT, DEEP, FIRST
-from namp import Config
+from namp import FixedConfig as Config
 from namp.training import _digest, _summary
 
 

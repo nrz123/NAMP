@@ -33,6 +33,12 @@ def _inherit(planner, graph, parent, selected, counts):
         if j not in selected:
             continue
         parent_row = parent.rows[j][selected[j]]
+        if getattr(planner, "memory", None) is not None:
+            if parent.dead(j) or graph.dead(i):
+                continue
+            if graph.assigned(i) and graph.read(i) * parent.read(j) < 0:
+                planner.metrics["sign_conflicts"] += 1
+                continue
         match, confidence = _match(projection, graph, i, parent_row, cfg.law_tau)
         if match is None:
             continue
@@ -58,11 +64,16 @@ def coarse_to_fine(planner, levels):
     selected = {}
     # 阶段二  最粗图先算。之后每次先继承相邻粗层价值，再用当前层的链修正。
     observe = getattr(planner, "observe_backup", None)
+    memory = getattr(planner, "memory", None)
     for (graph, chain), evidence in reversed(list(zip(passes, counts))):
+        if memory is not None:
+            backed = memory.prepare(planner, graph, chain, evidence)
         if observe:
             observe(levels, graph, "begin")
         if parent is not None:
-            selected = _inherit(planner, graph, parent, selected, evidence)
+            inherited = _inherit(planner, graph, parent, selected, evidence)
+            # 未在当前层回传的点不能把刚继承的值继续送给下一层。
+            selected = {} if memory is not None else inherited
             if observe:
                 observe(levels, graph, "inherit")
         values = graph.values()
@@ -74,6 +85,8 @@ def coarse_to_fine(planner, levels):
                 values[i] = graph.assign(i, incoming, planner.c.value_fusion_p)
             if observe:
                 observe(levels, graph, str(depth))
+        if memory is not None:
+            memory.commit(planner, graph, backed)
         parent = graph
     policy.commit_visits(planner, passes)
     # 所有尺度都已处理完，到这里才算一次完整迭代。

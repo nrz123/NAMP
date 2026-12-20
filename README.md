@@ -11,6 +11,10 @@ python -m scenarios.walkthrough
 - [scenarios](scenarios/) 定义储罐动力学、锚点、任务评分、成功条件与存档位置。
 - [experiments](experiments/) 组织多条训练流和对照实验。[benchmarks](benchmarks/) 核对历史结果。[tests](tests/) 包含独立于储罐的一维任务。
 
+## R153 逐轮搜索和多尺度价值继承
+
+[实验报告与复现](portability153/README.md) 记录了动态路径、格点对齐、轨迹归因及同状态误差。默认 `Config()` 在每次完整迭代和补算中重新搜索。固定路径和逐轮搜索均完成 44/48 个新初态。完整训练与冻结评测使用 R152 的四个任务和两条存档流。运行 `python -m benchmarks.adaptive` 核对。
+
 ## R152 价值回传与动作排序
 
 [逐层误差与闭环试验](portability152/README.md) 重放 20 个旧失误和 377 个新早期决策。同一份 A 存档增加两步物理前缀与限幅残差后，新初态完成数从 26/64 提高至 59/64。两条流分别续训后为 58/64 和 59/64。运行 `python -m benchmarks.layer_report` 和 `python -m benchmarks.calibrated` 核对。
@@ -121,7 +125,7 @@ python -m experiments.credit runs/next137 --source navigation137 --first 132129 
 
 [细图构建](namp/fine.py) 和 [固定图扩散](namp/diffusion.py) 共用 `ForwardChain.advance`。在 PyCharm 中单步越过 `active, finest, fine_chain = fine.build(self, root)`，展开 `fine_chain["layers"]` 即可查看根层到末层的概率。每个字典的键是当前图内的节点编号，用 `finest.points[i]` 查看坐标。示例见[阅读指南](READING.md#查看每一层的概率)。
 
-在 [Planner.plan](namp/planner.py) 中，外层 `iteration` 控制完整迭代，内层 `level` 每次粗化一级。首轮从细链开始，选一次方向就建一张粗图并在该图上扩散。下一次选择读取刚得到的粗链。后续轮次沿用首轮的尺度序列，按最新价值重新建链。分层概率仅保留在内存，持久化存档保留学习状态。
+在 [Planner.plan](namp/planner.py) 中，外层 `iteration` 控制完整迭代，内层 `level` 每次粗化一级。每轮从细链开始，选一次方向就建一张粗图并在该图上扩散。下一次选择读取刚得到的粗链。最新配置在下轮重新选尺度，历史复现实验使用 FixedConfig 保留首轮路径。分层概率仅保留在内存，持久化存档保留学习状态。
 
 内部函数 `search.choose_direction(planner, graph, chain)` 只负责选择一级方向，返回一条选择记录或 `None`。`frontier.find_additions` 只返回待补样本，补点后的重建也在 `Planner.plan` 中。公共接口 `run_episode` 保持不变。
 
@@ -260,7 +264,7 @@ python -m benchmarks.deeper runs/r135
 | `--budget` | 14 | 28 | 细图初始格点预算 |
 | `--budget-cap` | 18 | 36 | 细图扩容上限 |
 
-在 PyCharm 里选模块名 `experiments.deeper`，参数填 `runs/r135`，工作目录选项目根目录。在 [Planner.plan](namp/planner.py) 的 `passes.append` 处查看 `depths`，从左到右对应最细到最粗各链到达的最后一个非空层，根层记为 0。仅首轮完整迭代选方向，之后两轮沿用尺度并按更新后的价值重建链。某条链提前终止或所有维度已到粗化上限时，实际层数会少于上限。
+在 PyCharm 里选模块名 `experiments.deeper`，参数填 `runs/r135`，工作目录选项目根目录。在 [Planner.plan](namp/planner.py) 的 `passes.append` 处查看 `depths`，从左到右对应最细到最粗各链到达的最后一个非空层，根层记为 0。此历史实验仅首轮完整迭代选方向，之后两轮沿用尺度并按更新后的价值重建链。某条链提前终止或所有维度已到粗化上限时，实际层数会少于上限。
 
 训练使用初态 132049 至 132112，评测固定使用 134001 至 134008。每个轨迹窗口正常更新 C 与 PUCT，每完成一个回合原子保存 `progress.json.gz`。中断后重跑原命令即可，未完整保存的回合从头重演。更换参数要用新目录。下一批可执行 `python -m experiments.deeper runs/next --source runs/r135 --first 132113`。训练存档与评测副本相互隔离。
 
@@ -278,7 +282,7 @@ python -m benchmarks.root_coverage runs/r136
 
 [实验配置](experiments/root_coverage.py) 在 R135 的基础上启用两个通用选项。默认 `Config()` 保留旧实验行为，其他环境可通过 `Config(root_extra_iterations=10, independent_interp=True)` 启用。
 
-- [Planner.plan](namp/planner.py) 先做 3 次常规迭代，只有第一轮选粗化方向。每次回传后，`passes[-1]["missing"]` 按候选动作顺序记录普通后继仍缺价值的概率质量。锚点和已停止的事件不需要再查值，明确写入的零价值也算已赋值。覆盖只说明后继有可查的价值，无法保证估计准确。
+- [Planner.plan](namp/planner.py) 在该历史实验中先做 3 次常规迭代，只有第一轮选粗化方向。每次回传后，`passes[-1]["missing"]` 按候选动作顺序记录普通后继仍缺价值的概率质量。锚点和已停止的事件不需要再查值，明确写入的零价值也算已赋值。覆盖只说明后继有可查的价值，无法保证估计准确。
 - [policy.next_root_action](namp/policy.py) 优先补代表动作，再补拟合动作。同类中先选补算次数较少的动作，再按缺值质量和 Q 从高到低选择。补算沿用首轮尺度，完整执行建链和回传，最多追加 10 轮。补齐后立即停止。每轮的 `target` 仅指定细链从根点出发的动作，其他格点、回传和最终执行仍各自选动作。
 - [细图构建](namp/fine.py) 保留待补的连续动作，避免重新拟合后换掉目标。根点一层容纳不下全部后继时，补算先接纳未赋值的点。若到上限仍缺值，仅在最终选动作时按未赋值概率乘以一步折扣扣分，相当于暂用 −1 估值，不写回价值表。原有停滞保护和两步复核继续生效。
 - [粗层建图](namp/abstraction.py) 允许每张粗图独立增加最多 4 个插值点。细图上限仍为 36 个格点。新增推演不增加方向搜索记录，仍按每 4 步或遇到终止事件向 C 和 PUCT 结算。

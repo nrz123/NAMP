@@ -24,6 +24,7 @@ from .graph import (
     event_of,
     move,
 )
+from .inheritance import next_offset
 from .models import tv
 
 if TYPE_CHECKING:
@@ -193,6 +194,7 @@ def abstract_model(planner: Planner, lower: LawView, exp) -> Model:
             root_index=root,
         )
         # 保存每个下层点当时选择的行号。回传前会检查粗图和冻结的下层链是否来自相同选择。
+        graph.offset = next_offset(lower.offset or (0,) * len(source), source, scale)
         graph.lower_selected_rows = tuple(r.row_id for r in lower.rows)
         return planner.attach_values(graph)
 

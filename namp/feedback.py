@@ -16,7 +16,7 @@ def fork(planner):
 
 
 def rollout(branch, until, level=None, expected=None):
-    """已执行的前缀不变。只在第一步替换指定级别，后续动作重新规划。"""
+    """已执行的前缀不变。只在第一步替换指定顺序的一次粗化，后续动作重新规划。"""
     env = branch.boundary.env
     calls = env.calls
     actions = []
@@ -58,9 +58,16 @@ def compare(planner, shadow, decision, until):
     planner.metrics["pair_calls"] += calls + extra_calls
     planner.metrics["pairs"] += 1
     planner.metrics["ties"] += int(advantage == 0)
+    index = level
+    for iteration, record in enumerate(decision.passes, 1):
+        if index < record["priors"]:
+            break
+        index -= record["priors"]
+    extra = {"iteration": iteration} if planner.memory is not None else {}
     return dict(
+        **extra,
         step=decision.step + 1,
-        level=level + 1,
+        level=index + 1,
         until=until,
         direction=chosen.direction.tolist(),
         alternative=other.direction.tolist(),

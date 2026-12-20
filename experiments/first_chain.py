@@ -6,7 +6,8 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from experiments.navigation import ARCHIVE, TASKS
-from namp import Config, fine
+from namp import FixedConfig as Config
+from namp import fine
 from namp.graph import FAIL
 from namp.planner import Planner
 from namp.training import training_session

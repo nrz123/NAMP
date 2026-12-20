@@ -7,7 +7,8 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from time import perf_counter
 
-from namp import Config, run_episode
+from namp import FixedConfig as Config
+from namp import run_episode
 from scenarios.navigation import DroneGates, Inertia2D
 
 # R132 至 R134 的历史对照留用当时的过门评分。

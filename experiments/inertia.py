@@ -10,7 +10,8 @@ import numpy as np
 
 from experiments.continuation import read
 from experiments.navigation import ARCHIVE as PREVIOUS
-from namp import Config, run_episode
+from namp import FixedConfig as Config
+from namp import run_episode
 from namp.planner import Planner
 from namp.training import _digest, _save, _summary, training_session
 from scenarios.navigation import Inertia2D

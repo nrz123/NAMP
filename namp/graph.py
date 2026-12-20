@@ -112,7 +112,9 @@ class LawRow:
 
 
 def _valid_index(index):
-    return isinstance(index, Integral) and not isinstance(index, (bool, np.bool_)) and index >= 0
+    return (
+        isinstance(index, Integral) and not isinstance(index, (bool, np.bool_)) and index >= 0
+    )
 
 
 @dataclass(frozen=True)
@@ -123,6 +125,7 @@ class LawView:
     points: tuple
     rows: tuple
     root: int
+    offset: tuple = ()
 
     def __post_init__(self):
         dim = len(exponent(self.exp))
@@ -197,6 +200,10 @@ class Model:
         if not _valid_index(root_index) or root_index >= len(self.points):
             raise ValueError("invalid local root index")
         self.source_exp = None if source_exp is None else exponent(source_exp, len(self.exp))
+        self.offset = (0,) * len(self.exp)
+        self.cache_key = tuple(self.exp)
+        self.hints = {}  # 跨分区估计仅供前向选行，不能让未知后继冒充已赋值点。
+        self.hint_sources = {}
         self.store = {}
         self.root = root_index
         self.bonus = None
@@ -279,7 +286,7 @@ class Model:
                     dict(r.rewards),
                 )
             )
-        return LawView(tuple(self.exp), tuple(self.points), tuple(out), self.root)
+        return LawView(tuple(self.exp), tuple(self.points), tuple(out), self.root, self.offset)
 
     def dead(self, i):
         return self._dead[i]
@@ -314,7 +321,12 @@ class Model:
 
     def plan_select(self):
         """扩散和规律导出使用探索奖励，价值回传和动作拟合使用纯 Q。"""
-        q = self.scores()
+        values = None
+        if self.hints:
+            values = self.values()
+            for i, value in self.hints.items():
+                values[i] = value
+        q = self.scores(values=values)
         chosen = np.argmax(q if self.bonus is None else q + self.bonus, axis=1)
         if self.root_choice is not None:
             chosen[self.root] = self.root_choice

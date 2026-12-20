@@ -6,7 +6,8 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from experiments.continuation import HOLDOUT, RESULT, evaluate, read
-from namp import Config, run_episode
+from namp import FixedConfig as Config
+from namp import run_episode
 from namp.training import _digest, _exclusive, _save
 from scenarios.navigation import DroneGates
 
