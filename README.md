@@ -11,6 +11,10 @@ python -m scenarios.walkthrough
 - [scenarios](scenarios/) 定义储罐动力学、锚点、任务评分、成功条件与存档位置。
 - [experiments](experiments/) 组织多条训练流和对照实验。[benchmarks](benchmarks/) 核对历史结果。[tests](tests/) 包含独立于储罐的一维任务。
 
+## R171 固定首行为与后续重选
+
+[四组对照、可行路径和双档复核](portability171/README.md) 在 65 个新反例中，逐步重选恢复 2 条名义安全路径。双档复核与基线均完成 9/64 条闭环，最优命中从 95/256 降至 70/256。第二档复核改变了 91 次选择，其中 89 次最终选中未复核档。运行 `python -m benchmarks.reselect` 和 `python -m benchmarks.reselect_rivals` 核对。
+
 ## R170 未赋值后继与优先续推
 
 [四组对照、截断路径和闭环复核](portability170/README.md) 在 252 个相同决策点，优先续推使最优命中从 89 次降到 73 次，闭环完成 12/64，基线 13/64。90 次实际续推中有 67 次首档可行、历史前缀结束时已无安全路径。保留原核心，运行 `python -m benchmarks.tail_audit` 核对。
