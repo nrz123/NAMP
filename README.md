@@ -11,6 +11,10 @@ python -m scenarios.walkthrough
 - [scenarios](scenarios/) 定义储罐动力学、锚点、任务评分、成功条件与存档位置。
 - [experiments](experiments/) 组织多条训练流和对照实验。[benchmarks](benchmarks/) 核对历史结果。[tests](tests/) 包含独立于储罐的一维任务。
 
+## R169 逆向行为价值高估与安全可行性
+
+[回传来源、格内共享与首次失去安全路径](portability169/README.md) 到达状态组的 88 个名义必败节点中，86 个选中动作仍为正 Q。39 个有路误选的动作中，35 个直接后继的读写位置相同，旧值均在未赋值处截断。另逐条验证 120 条失败轨迹的替代路径。运行 `python -m benchmarks.reverse_audit` 核对。
+
 ## R168 跨轮次价值继承与最终排序
 
 [缓存读取、失败贡献与逆向改选](portability168/README.md) 复核上轮 57 次末轮换档，全部完整读回了更早轮次保存的价值。22 次最后同档触及失败的案例中，逆向改选后 16 次仍无名义安全续路。新种子闭环到达状态组完成 8/64，原版 0/64。运行 `python -m benchmarks.inheritance_audit` 核对。
