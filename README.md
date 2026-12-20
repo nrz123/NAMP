@@ -11,6 +11,10 @@ python -m scenarios.walkthrough
 - [scenarios](scenarios/) 定义储罐动力学、锚点、任务评分、成功条件与存档位置。
 - [experiments](experiments/) 组织多条训练流和对照实验。[benchmarks](benchmarks/) 核对历史结果。[tests](tests/) 包含独立于储罐的一维任务。
 
+## R165 根行为覆盖与历史刷新审计
+
+[独立扩散、同迭代数对照与新种子复核](portability165/README.md) 在原主过程第 8 步之后，比较五档独立各补算 3 轮与自由补算 15 轮。新样本均命中 16/64，独立组动力学调用多 49.85%。后继刷新和失败接触增多，未确认平均决策损失下降。运行 `python -m benchmarks.root_audit` 核对。
+
 ## R164 长期价值传播路径审计
 
 [失败信号与首选反转报告](portability164/README.md) 在 R163 同一批 822 次决策上审计四个尺度。同源投影保留失败概率。第 8 步 50 次误选中，47 张末轮细图包含失败转移，固定执行档后 10 次能接触失败，45 次在检查的各轮各阶段均未把最优档排到第一。报告列出其余 5 次反转的具体位置。运行 `python -m benchmarks.failure_trace` 核对。
