@@ -79,9 +79,20 @@ def train(folder):
 
 
 def evaluate(case, arm, source, *, extend=False):
-    env, cfg = environment(case), CONFIGS[arm]
+    return rollout(
+        environment(case), CONFIGS[arm], arm, source, first_only=arm == "large" and not extend
+    )
+
+
+def rollout(env, cfg, arm, source, *, first_only=False, frame_limit=None):
+    """每个评测回合从同一只读快照恢复，允许场景单独设定中间奖励。"""
+    case = env.seed
     initial = env.s.tolist()
     p = Planner(env, cfg)
+    if frame_limit is not None:
+        # 仅在登记首个状态之前限制格长，沿用自适应格长较小的维度和原坐标原点。
+        frame = p.boundary.frame
+        p.boundary.frame = replace(frame, h=np.minimum(frame.h, frame_limit))
     steps = []
     calls = 0
     with (
@@ -95,7 +106,7 @@ def evaluate(case, arm, source, *, extend=False):
             d = p.plan()
             path = d.passes[0]["path"]
             assert len(d.credits) == len(path) and len(path) <= cfg.max_scales - 1
-            assert bool(path) == (arm != "single")
+            assert bool(path) == (cfg.max_scales > 1)
             assert all(
                 v["path"] == path and v["search"] == (i == 0) for i, v in enumerate(d.passes)
             )
@@ -114,7 +125,7 @@ def evaluate(case, arm, source, *, extend=False):
                 )
             )
             calls = total
-            if arm == "large" and not extend:  # 仅增加首决策的格点预算，另两组执行完整闭环。
+            if first_only:  # 仅增加首决策的格点预算，另两组执行完整闭环。
                 break
         assert not p.C.updates
         assert sum(float(t.visits.sum()) for t in p.tree.values()) == info["before"]["visits"]

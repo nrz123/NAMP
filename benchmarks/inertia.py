@@ -63,20 +63,21 @@ def training(folder):
     return logs
 
 
-def check_run(r, source, *, extended=False):
+def check_run(r, source, *, extended=False, cfg=None):
     env = environment(r["case"])
     arm = r["arm"]
-    cfg = CONFIGS[arm]
+    cfg = cfg or CONFIGS[arm]
     assert r["source"] == source
     np.testing.assert_array_equal(env.s, r["initial"])
-    for s in r["steps"]:
-        assert s["calls"] > 0
+    for i, s in enumerate(r["steps"]):
+        # 首步有预热。后续决策可能完全复用已有格点的动力学样本。
+        assert s["calls"] >= 0 if i else s["calls"] > 0
         assert (
             cfg.value_iterations
             <= s["iterations"]
             <= cfg.value_iterations + cfg.root_extra_iterations
         )
-        assert 0 <= len(s["path"]) < cfg.max_scales and bool(s["path"]) == (arm != "single")
+        assert 0 <= len(s["path"]) < cfg.max_scales and bool(s["path"]) == (cfg.max_scales > 1)
         a, q = zip(*s["candidates"])
         np.testing.assert_array_equal(a[: len(env.actions)], env.actions)
         assert s["action"] in a and len(a) == len(s["missing"])
