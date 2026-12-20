@@ -11,6 +11,10 @@ python -m scenarios.walkthrough
 - [scenarios](scenarios/) 定义储罐动力学、锚点、任务评分、成功条件与存档位置。
 - [experiments](experiments/) 组织多条训练流和对照实验。[benchmarks](benchmarks/) 核对历史结果。[tests](tests/) 包含独立于储罐的一维任务。
 
+## R162 长期续训与同预算对照
+
+[实验报告、长期存档与复现](portability162/README.md) 在六项任务的两条训练流上继承 R161 的 C 和 PUCT。续训前、可靠性反馈 32 回合、原反馈 32 回合、原反馈同调用上限的安全轨迹数依次为 67、77、76、72，每组 144 条。三项配对回报差的 95% 区间均含零，尚未确认新反馈有稳定优势。[随机库存诊断](portability162/INVENTORY.md)进一步检查需求高峰前的调档时机。运行 `python -m benchmarks.endurance` 复查。
+
 ## R161 有效样本调度与反馈可靠性
 
 [实验报告、续训存档与复现](portability161/README.md) 在六项任务中复用 C 和 PUCT，使用 `ReliableConfig` 优先采集前两轮首次粗化，按三组共同扰动的回报差和稳定性加权。两组各续训 48 回合，有 C 更新的回合从 32 增至 42。R161 与续训前相比，20 个有效方向对的排序未变，全程安全数均为 38/72。训练模型调用量达到原方案的 3.19 倍。运行 `python -m benchmarks.reliable` 核对。
