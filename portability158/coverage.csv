@@ -1,0 +1,6 @@
+scope,n,assigned,hint,terminal,positive,reward,variance
+train,224,211,133,18,0,224,211
+pair,49,31,20,2,0,49,31
+exact,48,0,0,0,0,48,0
+peak,4,0,0,2,0,4,0
+new,48,48,27,7,0,47,48
