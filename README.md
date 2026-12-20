@@ -11,6 +11,15 @@ python -m scenarios.walkthrough
 - [scenarios](scenarios/) 定义储罐动力学、锚点、任务评分、成功条件与存档位置。
 - [experiments](experiments/) 组织多条训练流和对照实验。[benchmarks](benchmarks/) 核对历史结果。[tests](tests/) 包含独立于储罐的一维任务。
 
+## R145 六步惯性避障与停靠
+
+[精确价值与调用量审计](navigation145/README.md) 从 R132 平面存档继续训练 6 回合，在 48 个新初态上核对 432 个首动作价值。完整 NAMP 相比直接穷举减少 93.0% 的首步模型调用，但用量为运动学剪枝精确求解的 2.33 倍。标准预算停靠 26/48，单尺度与补充的大预算闭环各为 30/48。复现需安装导航依赖。
+
+~~~bash
+python -m benchmarks.inertia
+python -m benchmarks.inertia_follow
+~~~
+
 ## R144 无人机配对验证
 
 [实验结果与复现](navigation144/README.md) 包含 24 条新赛道、144 条在线轨迹和 24 组离线可行动作。完整 NAMP、单尺度、CEM 960 和 MPPI 类 960 分别完赛 7、4、12 和 15 条。该任务目前未显示模型调用优势。详见[配对分析](navigation144/paired.csv)与[理论边界和研究设计](navigation144/study_plan.md)。
