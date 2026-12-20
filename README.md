@@ -11,6 +11,15 @@ python -m scenarios.walkthrough
 - [scenarios](scenarios/) 定义储罐动力学、锚点、任务评分、成功条件与存档位置。
 - [experiments](experiments/) 组织多条训练流和对照实验。[benchmarks](benchmarks/) 核对历史结果。[tests](tests/) 包含独立于储罐的一维任务。
 
+## R144 无人机配对验证
+
+[实验结果与复现](navigation144/README.md) 包含 24 条新赛道、144 条在线轨迹和 24 组离线可行动作。完整 NAMP、单尺度、CEM 960 和 MPPI 类 960 分别完赛 7、4、12 和 15 条。该任务目前未显示模型调用优势。详见[配对分析](navigation144/paired.csv)与[理论边界和研究设计](navigation144/study_plan.md)。
+
+~~~bash
+python -m benchmarks.flight_comparison
+python -m benchmarks.flight_witness
+~~~
+
 ## R142 有体积无人机的长通道压力测试
 
 [安全余量、配对结果与复现](navigation142/README.md) 覆盖 54 条六门、八门与十门随机赛道。机身使用半径 10 cm 的球形包络，执行端加入质量、增益、风力扰动和 50 ms 指令延迟。完整 NAMP 从 R141 末态恢复 C 和 PUCT，连续训练 9 个回合。安装导航依赖后可重放全部 90 条冻结轨迹和训练记录。
