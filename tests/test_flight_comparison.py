@@ -84,3 +84,26 @@ class FlightComparisonTest(unittest.TestCase):
         self.assertEqual(results[0]["namp_only"], 6)
         self.assertEqual(results[0]["more"], 6)
         self.assertIsNone(results[-1]["p_holm"])
+
+    def test_witness_requires_safe_execution(self):
+        from benchmarks.flight_witness import verify
+
+        env, _ = environment(CASES[0], "namp")
+        actions = np.zeros((env.limit, 2))
+        self.assertNotEqual(verify(CASES[0], actions)["outcome"], "goal")
+        with self.assertRaises(AssertionError):
+            verify(CASES[0], actions[:-1])
+        actions[0, 0] = 1.01
+        with self.assertRaises(AssertionError):
+            verify(CASES[0], actions)
+
+
+class PowerTest(unittest.TestCase):
+    def test_exact_power(self):
+        from benchmarks.flight_power import power
+
+        # alpha = 0.05 / 3 时，至少需要 7 个方向一致的不一致对才能拒绝。
+        self.assertEqual(power(6, 1, 0), 0.0)
+        self.assertEqual(power(7, 1, 0), 1.0)
+        self.assertAlmostEqual(power(7, 0.3, 0.1), 0.3**7 + 0.1**7)
+        self.assertAlmostEqual(power(24, 0.3, 0.1), power(24, 0.1, 0.3))
