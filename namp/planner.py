@@ -5,7 +5,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from . import fine, frontier, policy, regression, sampling, search
+from . import calibration, fine, frontier, policy, regression, sampling, search
 from .abstraction import abstract_model
 from .attention import AttentionPriorC
 from .config import Config
@@ -172,6 +172,9 @@ class Planner:
             # 细图每条边历时一步。到上限仍缺值的概率按失败价值 −1 保守评分，
             # 不把临时估计写回格点表，不改变扩散概率或已赋的零值。
             scores = scores - self.layer_decay * np.asarray(passes[-1]["missing"])
+        width = getattr(self.boundary.env, "root_reward_width", None)
+        if width is not None:
+            scores = calibration.calibrate(self, graph, scores, width)
         chosen = policy.execution_choice(self, graph, index, scores, int(np.argmax(scores)))
         chosen, verification = policy.verify_execution(self, graph, index, scores, chosen)
         action = graph.rows[index][chosen].action

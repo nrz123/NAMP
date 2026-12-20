@@ -57,16 +57,23 @@ def coarse_to_fine(planner, levels):
     parent = None
     selected = {}
     # 阶段二  最粗图先算。之后每次先继承相邻粗层价值，再用当前层的链修正。
+    observe = getattr(planner, "observe_backup", None)
     for (graph, chain), evidence in reversed(list(zip(passes, counts))):
+        if observe:
+            observe(levels, graph, "begin")
         if parent is not None:
             selected = _inherit(planner, graph, parent, selected, evidence)
+            if observe:
+                observe(levels, graph, "inherit")
         values = graph.values()
         # 尺度内从链尾往根回传。values 是本轮工作向量，graph.store 跨重建保存。
         # 两处同时更新，前一层计算 Q 时就能读到刚更新的后继 V。
-        for layer in reversed(chain["paths"]):
+        for depth, layer in reversed(list(enumerate(chain["paths"]))):
             for i in layer:
                 selected[i], incoming = graph.best_action(i, values)
                 values[i] = graph.assign(i, incoming, planner.c.value_fusion_p)
+            if observe:
+                observe(levels, graph, str(depth))
         parent = graph
     policy.commit_visits(planner, passes)
     # 所有尺度都已处理完，到这里才算一次完整迭代。

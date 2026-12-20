@@ -7,10 +7,14 @@ SIGNED_LOW, SIGNED_HIGH = -0.015, 0.008
 
 
 class BoundedReward:
-    def __init__(self, seed, *, look=6, verify_immediate=True, signed=False):
+    def __init__(self, seed, *, look=6, verify_immediate=True, signed=False, calibrate=False):
         if look < 3:
             raise ValueError("the state chart needs a three-step zero-input projection")
         self.signed = signed
+        if calibrate:
+            if signed:
+                raise ValueError("use the bounded positive reward for calibration")
+            self.root_reward_width = HIGH - LOW
         self.look = look
         self.verify_immediate = verify_immediate
         super().__init__(seed)
@@ -25,13 +29,16 @@ class BoundedReward:
         return LOW + (HIGH - LOW) * (1 + self.score(state)) / 2
 
     def training_identity(self):
-        return dict(
+        identity = dict(
             task=type(self).__name__,
             preview=self.look,
             verify_immediate=self.verify_immediate,
             reward=[SIGNED_LOW, SIGNED_HIGH] if self.signed else [LOW, HIGH],
             version=1,
         )
+        if hasattr(self, "root_reward_width"):
+            identity["calibration"] = "two-step-residual-v1"
+        return identity
 
 
 class Stock(BoundedReward, StockPreview):

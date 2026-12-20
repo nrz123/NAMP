@@ -11,6 +11,10 @@ python -m scenarios.walkthrough
 - [scenarios](scenarios/) 定义储罐动力学、锚点、任务评分、成功条件与存档位置。
 - [experiments](experiments/) 组织多条训练流和对照实验。[benchmarks](benchmarks/) 核对历史结果。[tests](tests/) 包含独立于储罐的一维任务。
 
+## R152 价值回传与动作排序
+
+[逐层误差与闭环试验](portability152/README.md) 重放 20 个旧失误和 377 个新早期决策。同一份 A 存档增加两步物理前缀与限幅残差后，新初态完成数从 26/64 提高至 59/64。两条流分别续训后为 58/64 和 59/64。运行 `python -m benchmarks.layer_report` 和 `python -m benchmarks.calibrated` 核对。
+
 ## R151 有界奖励与短窗口锚点
 
 [价值尺度与闭环仿真](portability151/README.md) 在原四项任务上把锚点窗口缩至 6 步，分离安全和失败的轨迹回报。原 14 对轨迹中偏好失败的组数从 5 降至 0。主分支在 48 个新初态上完成 25 例，低于原方案的 39 例。保留 R150 性能参照和两条 R151 续训末态。用 `python -m benchmarks.bounded` 核对。

@@ -137,7 +137,7 @@ def check(
         assert sum(s["iterations"] for s in r["path"]) == m["complete_iterations"]
         assert r["calls"] == CFG.warmup + len(env.actions) + m.get("oracle_samples", 0) + m.get(
             "verification_calls", 0
-        )
+        ) + m.get("calibration_calls", 0)
         for s in r["path"]:
             assert 0 < len(s["path"]) < CFG.max_scales
             assert (
