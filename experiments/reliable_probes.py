@@ -26,6 +26,11 @@ def design(t, c):
 def probe(t, c):
     g, step, iteration, seeds = design(t, c)
     p, sha = restore(t, g, c, "learner")
+    return compare(t, c, p, sha, g, step, iteration, seeds)
+
+
+def compare(t, c, p, sha, g, step, iteration, seeds):
+    """从给定冻结快照推进到自然状态，只干预一次粗化。"""
     env = p.boundary.env
     prefix = []
     for _ in range(step):

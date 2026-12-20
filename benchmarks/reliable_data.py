@@ -182,7 +182,14 @@ def checkpoint(folder, t, g, arm):
 def training(folder, t, g, arm):
     end = source(folder, t, g, arm)
     prev = _summary(read(source(folder, t, g, "before")))
-    for c, log in zip(TRAIN[g], read(end.with_name("train.json.gz")), strict=True):
+    yield from training_rows(
+        t, g, arm, prev, TRAIN[g], read(end.with_name("train.json.gz")), end
+    )
+
+
+def training_rows(t, g, arm, prev, cases, logs, end):
+    """核对相邻回合、轨迹、对照和末态。长程续训使用同一套检查。"""
+    for c, log in zip(cases, logs, strict=True):
         info = log["training"]
         assert info["loaded"] and info["before"] == prev
         post = info["after"]

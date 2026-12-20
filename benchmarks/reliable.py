@@ -23,10 +23,10 @@ from namp.reliability import combine
 from namp.training import _digest
 
 
-def probe_gap(row):
+def probe_gap(row, layout=design):
     """固定旧策略生成的一对方向，标签只来自独立测试后缀。"""
     t, c = row["task"], row["case"]
-    g, step, i, seeds = design(t, c)
+    g, step, i, seeds = layout(t, c)
     assert row["stream"] == g and row["iteration"] == i
     env = TASKS[t][0](c)
     for u in row["prefix"]:
