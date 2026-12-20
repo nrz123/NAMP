@@ -71,6 +71,11 @@ def train(folder, task):
 def evaluate(folder, task, phase, case):
     env = TASKS[task][0](case)
     source = origin(folder, task, phase)
+    return frozen(env, source, task, phase, case)
+
+
+def frozen(env, source, task, phase, case):
+    """按 R147 的统一参数和轨迹格式评估一份只读存档。"""
     p = Planner(env, CFG)
     path = []
     with (

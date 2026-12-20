@@ -11,6 +11,10 @@ python -m scenarios.walkthrough
 - [scenarios](scenarios/) 定义储罐动力学、锚点、任务评分、成功条件与存档位置。
 - [experiments](experiments/) 组织多条训练流和对照实验。[benchmarks](benchmarks/) 核对历史结果。[tests](tests/) 包含独立于储罐的一维任务。
 
+## R148 五类新仿真任务
+
+[迁移、续训与对照结果](portability148/README.md) 复用 R147 的规划配置，在倒立摆、两关节机械臂、温控、电池削峰与延迟补货上分别迁入同维 C 和 PUCT。每项续训 5 回合，保留 400 条评测的结果。安装导航依赖后用 `python -m benchmarks.diverse` 核对。
+
 ## R147 统一配置跨场景评测
 
 [跨场景适用性](portability147/README.md) 比较同一配置下的单罐、双罐、局部停靠与四门扰动飞行。各自续训 3 回合，分别在 12 个新初态上冻结比较。四个任务均有成功轨迹，追加训练收益尚不稳定。安装导航依赖后运行 `python -m benchmarks.portability`。
