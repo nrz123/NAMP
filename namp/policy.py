@@ -118,16 +118,21 @@ def next_root_action(graph, missing, representatives, attempts):
 
 
 def verify_execution(planner, graph, index, scores, chosen):
-    """原选择有未知后继时按原顺序优先、再按 Q 降序，寻找短期可行见证。
+    """优先复核原选择，再按 Q 降序找可行见证。未知后继查两步，场景可为已赋值后继加查一步。
     不改链、访问计数或价值。第二步只枚举代表动作，无见证不等于无连续解。
     """
     rows = graph.rows[index]
     unknown = unassigned_mass(graph, index, rows[chosen])
     log = dict(original=rows[chosen].action, unknown=unknown, checks=[], calls=0)
-    if not planner.c.verify_unknown or not unknown:
+    if not planner.c.verify_unknown:
         return chosen, log
 
     sim = planner.boundary
+    # 确定性环境可以要求在已赋值时也核对当前连续状态的一步后继。
+    # 只排除当步越界，保留 Q 顺序。原有未知后继的两步复核逻辑不变。
+    immediate = not unknown
+    if immediate and not getattr(sim.env, "verify_immediate", False):
+        return chosen, log
     remaining = sim.env.limit - sim.env.steps
     start = sim.env.calls
     # 先查原动作，再按 Q 从高到低查其他动作。只改将执行的选择，候选 Q 保持原样。
@@ -141,6 +146,9 @@ def verify_execution(planner, graph, index, scores, chosen):
             continue
         if fallback is None:
             fallback = j
+        if immediate:
+            log["checks"].append([j, "safe_now"])
+            break
         if event > 0 or remaining == 1:
             log["checks"].append([j, "terminal_ok"])
             break
@@ -155,6 +163,10 @@ def verify_execution(planner, graph, index, scores, chosen):
         j = chosen if fallback is None else fallback
         planner.metrics["verification_fallbacks"] += 1
 
+    if immediate:
+        planner.metrics["immediate_checks"] += 1
+        planner.metrics["immediate_changes"] += int(j != chosen)
+        planner.metrics["all_failed_now"] += int(fallback is None)
     log["calls"] = sim.env.calls - start
     planner.metrics["verified_decisions"] += 1
     planner.metrics["verification_calls"] += log["calls"]
