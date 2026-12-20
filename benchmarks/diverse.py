@@ -39,12 +39,15 @@ def search(env, state, depth):
     return best, choice
 
 
-def baseline(task, phase, case):
-    env = TASKS[task][0](case)
+def baseline(task, phase, case, *, tasks=TASKS, policy=None):
+    env = tasks[task][0](case)
     path = []
     while not env.event(env.s) and env.steps < env.limit:
-        depth = min(BASELINES[phase], env.limit - env.steps)
-        action = search(env, env.s, depth)[1] if depth else env.actions[0]
+        if policy is not None:
+            action = policy(env)
+        else:
+            depth = min(BASELINES[phase], env.limit - env.steps)
+            action = search(env, env.s, depth)[1] if depth else env.actions[0]
         env.step(action)
         path.append(dict(action=action.tolist(), state=env.s.tolist()))
     return dict(task=task, case=case, phase=phase, path=path, calls=env.calls - env.steps)
@@ -64,18 +67,20 @@ def result(task, env):
     return "tilt" if task == "balance" else "temperature"
 
 
-def training(folder, task):
+def training(
+    folder, task, *, tasks=TASKS, cases=TRAIN, start=transfer, previous=donor, outcome=result
+):
     root = folder / task
     state = read(root / "start.json.gz")
-    assert state == transfer(task)
-    source = read(donor(task))
+    assert state == start(task)
+    source = read(previous(task))
     assert dict(state, identity=source["identity"]) == source
     before = _summary(state)
-    for case, r in zip(TRAIN, read(root / "train.json.gz"), strict=True):
+    for case, r in zip(cases, read(root / "train.json.gz"), strict=True):
         info = r["training"]
         assert info["loaded"] and info["before"] == before
         after = info["after"]
-        env = TASKS[task][0](case)
+        env = tasks[task][0](case)
         pairs = updates = 0
         for w in r["windows"]:
             pair = w["pair"]
@@ -100,7 +105,7 @@ def training(folder, task):
             task=task,
             case=case,
             steps=env.steps,
-            outcome=result(task, env),
+            outcome=outcome(task, env),
             pairs=pairs,
             updates=updates,
             c_before=before["c_updates"],
@@ -116,16 +121,18 @@ def training(folder, task):
     assert _summary(read(root / "learner.json.gz")) == before
 
 
-def check(folder, task, phase, case, r, replan):
+def check(
+    folder, task, phase, case, r, replan, *, tasks=TASKS, controls=BASELINES, classify=result
+):
     assert (r["task"], r["phase"], r["case"]) == (task, phase, case)
-    env = TASKS[task][0](case)
+    env = tasks[task][0](case)
     m = r.get("metrics", {})
-    if phase not in BASELINES:
+    if phase not in controls:
         source = source_of(folder, task, phase)
         assert r["source"] == _digest(read(source))
         if replan:
             assert _digest(r) == _digest(frozen(env, source, task, phase, case))
-            env = TASKS[task][0](case)
+            env = tasks[task][0](case)
         assert m["direction_searches"] == len(r["path"])
         assert sum(s["iterations"] for s in r["path"]) == m["complete_iterations"]
         assert r["calls"] == CFG.warmup + len(env.actions) + m.get("oracle_samples", 0) + m.get(
@@ -140,7 +147,7 @@ def check(folder, task, phase, case, r, replan):
             )
     for s in r["path"]:
         check_state(env, s)
-    outcome = result(task, env)
+    outcome = classify(task, env)
     return dict(
         task=task,
         case=case,

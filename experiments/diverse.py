@@ -32,24 +32,29 @@ def donor(task):
 def transfer(task):
     """跨任务只迁移搜索经验。验证源身份和全部形状约束，目标存档使用真实任务名。"""
     make, old = TASKS[task]
-    state = read(donor(task))
-    original = _identity(Planner(OLD[old][0](147003), CFG))
-    target = _identity(Planner(make(TRAIN.start), CFG))
-    assert state["identity"] == original
+    return migrate(donor(task), OLD[old][0](147003), make(TRAIN.start))
+
+
+def migrate(path, old_env, new_env):
+    state = read(path)
+    original = _identity(Planner(old_env, CFG))
+    target = _identity(Planner(new_env, CFG))
+    if state["identity"] != original:
+        raise ValueError("unexpected source identity")
     for key in ("actions", "dim", "revision", "window", "max_exp", "use_b"):
         if target[key] != original[key]:
             raise ValueError(f"incompatible transfer: {key}")
     return dict(state, identity=target)
 
 
-def train(folder, task):
+def train(folder, task, make, cases):
     parent = folder / task
     source = parent / "start.json.gz"
     logs = []
     with TemporaryDirectory(dir=parent) as tmp:
         target = Path(tmp) / "learner.json.gz"
-        for case in TRAIN:
-            env = TASKS[task][0](case)
+        for case in cases:
+            env = make(case)
             r = run_episode(env, target, CFG, source=source)
             assert r["training"]["loaded"]
             logs.append(r)
@@ -63,27 +68,31 @@ def source_of(folder, task, phase):
 
 
 def job(spec):
-    folder, task, phase, case = spec
+    folder, task, make, phase, case = spec
     if phase == "train":
-        return train(folder, task)
+        return train(folder, task, make, case)
     source = source_of(folder, task, phase)
-    r = frozen(TASKS[task][0](case), source, task, phase, case)
+    r = frozen(make(case), source, task, phase, case)
     _save(folder / task / f"{phase}_{case}.json.gz", r)
     print(task, phase, case, len(r["path"]), flush=True)
 
 
-def run(folder, workers):
+def run(folder, workers, tasks=TASKS, train_cases=TRAIN, test_cases=TEST, initial=transfer):
     folder.mkdir(parents=True, exist_ok=False)
-    for task in TASKS:
+    for task in tasks:
         root = folder / task
         root.mkdir()
-        state = transfer(task)
+        state = initial(task)
         _save(root / "start.json.gz", state)
         print(task, _summary(state)["visits"], flush=True)
     with get_context("spawn").Pool(workers, maxtasksperchild=16) as pool:
         for phase in ("before", "after"):
-            jobs = [(folder, t, "train", None) for t in TASKS] if phase == "before" else []
-            jobs.extend((folder, t, phase, c) for c in TEST for t in TASKS)
+            jobs = (
+                [(folder, t, tasks[t][0], "train", train_cases) for t in tasks]
+                if phase == "before"
+                else []
+            )
+            jobs.extend((folder, t, tasks[t][0], phase, c) for c in test_cases for t in tasks)
             list(pool.imap_unordered(job, jobs))
 
 
