@@ -30,7 +30,16 @@ from namp.training import _digest
 
 
 def validate_training(
-    folder, t, g, *, tasks=TASKS, streams=STREAMS, source=donor, initial=None, cfg=CFG
+    folder,
+    t,
+    g,
+    *,
+    tasks=TASKS,
+    streams=STREAMS,
+    source=donor,
+    initial=None,
+    cfg=CFG,
+    outcome=outcome,
 ):
     parent = folder / g / t
     start = partial(source, group=g)

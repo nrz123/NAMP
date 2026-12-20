@@ -158,3 +158,16 @@ class RiskConfig(Config):
         super().__post_init__()
         if not self.dynamic_scales or not self.paired_feedback or self.unknown_std <= 0:
             raise ValueError("use dynamic paired planning with positive unknown_std")
+
+
+@dataclass(frozen=True)
+class CrossConfig(RiskConfig):
+    """R155 用第二组格内样本校正细层 Bellman 目标。沿用旧存档的形状与树键。"""
+
+    cross_weight: float = 0.5
+    guard_horizon: int = 0
+
+    def __post_init__(self):
+        super().__post_init__()
+        if self.cross_weight > 1:
+            raise ValueError("cross_weight must lie in [0,1]")

@@ -1,0 +1,11 @@
+task,metric,delta,lo,hi,wins,losses,ties
+buffer,return_delta,0.0042160452,-0.0092170585,0.0179350259,4,3,9
+buffer,success_delta,0.0,0.0,0.0,0,0,16
+cascade,return_delta,0.0012655182,-0.0099584859,0.0108257782,5,4,7
+cascade,success_delta,0.0,0.0,0.0,0,0,16
+servo,return_delta,0.0007459508,-0.0016536177,0.0034065245,5,4,7
+servo,success_delta,0.0,0.0,0.0,0,0,16
+pendulum,return_delta,0.0479066824,-0.0048869802,0.1470942978,10,6,0
+pendulum,success_delta,0.0625,0.0,0.1875,1,0,15
+all,return_delta,0.0135335491,-0.003817881,0.043119022,24,17,23
+all,success_delta,0.015625,0.0,0.046875,1,0,63

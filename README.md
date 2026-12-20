@@ -7,9 +7,13 @@ python -m pip install -r requirements-replay.txt
 python -m scenarios.walkthrough
 ```
 
-- [namp](namp/) 提供通用算法。公共接口包括 `Environment`、`Config`、`RiskConfig` 和 `run_episode`。单独安装 `pip install .` 只安装这一层。
+- [namp](namp/) 提供通用算法。公共接口包括 `Environment`、`Config`、`RiskConfig`、`CrossConfig` 和 `run_episode`。单独安装 `pip install .` 只安装这一层。
 - [scenarios](scenarios/) 定义储罐动力学、锚点、任务评分、成功条件与存档位置。
 - [experiments](experiments/) 组织多条训练流和对照实验。[benchmarks](benchmarks/) 核对历史结果。[tests](tests/) 包含独立于储罐的一维任务。
+
+## R155 随机扰动与自动学习检验
+
+[实验报告与复现](portability155/README.md) 在四个新任务上关闭场景前瞻评分与安全复核。128 个续训回合中 91 个产生非零反馈。精确库存审计中动作价值高估幅度降低 7.9%，低估增加。A 流成功数由 22/32 升至 23/32，B 流保持 23/32。独立方向比较未显示排序改善。统一配置见 [experiments/learning.py](experiments/learning.py)，运行 `python -m benchmarks.learning` 核对。
 
 ## R154 价值高估与跨精度融合
 

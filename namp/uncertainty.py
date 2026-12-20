@@ -62,9 +62,33 @@ def variance(graph, i, j, cfg, decay):
     return propagated + spread + model + 0.25 * missed**2
 
 
+def estimates(graph, i, cfg, decay):
+    """只在细层用独立样本重估同一行为。两组都读同一张后继表，缺值保持零。"""
+    rows = graph.rows[i]
+    q = graph.scores(i)[: len(rows)]
+    weight = getattr(cfg, "cross_weight", 0.0)
+    if not weight or graph.source_exp is not None or graph.dead(i):
+        return q
+    for j, row in enumerate(rows):
+        other = -row.cost
+        for edge, p in row.validation.items():
+            label, h = edge
+            event = event_of(label)
+            if event is not None:
+                v = int(event == GOAL) - int(event == FAIL)
+            else:
+                kind, k = graph.resolve(i, label)
+                v = graph.read(k) if kind == "known" else graph.store.get(k, 0.0)
+                other += row.validation_rewards.get(edge, 0.0)
+            other += p * decay**h * v
+        # 只收缩估计组相对验证组的乐观差额，不额外减一份固定风险成本。
+        q[j] -= weight * max(0.0, q[j] - other)
+    return q
+
+
 def backup(graph, i, cfg, decay, local=False):
     """按保守分择行动，保存所选行动的期望与方差。"""
-    q = graph.scores(i)[: len(graph.rows[i])]
+    q = estimates(graph, i, cfg, decay)
     var = [variance(graph, i, j, cfg, decay) for j in range(len(q))]
     j = max(range(len(q)), key=lambda a: q[a] - cfg.risk_weight * sqrt(var[a]))
     row = graph.rows[i][j]

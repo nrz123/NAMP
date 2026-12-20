@@ -61,6 +61,18 @@ def _make_row(planner, k, action, fitted):
     # raw 保存剪枝前的规律供投影。prob 用于向前扩散，coefficient 用于折扣回传。
     law = effective_law(pooled, planner.c.prune)
     dead = (DEAD, 1) in law
+    # 第二组沿用同一格长和动作，单独记录奖励。复用已试算的目标，不再次调用动力学。
+    validation_rewards = Counter()
+    if hasattr(planner.c, "cross_weight"):
+        targets = sampling.raw_row(planner, k, action)[1]
+        for target in targets:
+            edge = sampling.label(planner, source, target)
+            if event_of(edge[0]) is None:
+                validation_rewards[edge] += (
+                    planner.layer_decay
+                    * planner.boundary.waypoint_reward(target)
+                    / len(targets)
+                )
     return Row(
         action=action,
         prob=law,
@@ -73,6 +85,7 @@ def _make_row(planner, k, action, fitted):
         raw_validation=holdout,
         rewards=dict(rewards),
         samples=len(samples),
+        validation_rewards=dict(validation_rewards),
     )
 
 

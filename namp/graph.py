@@ -82,6 +82,8 @@ class Row:
     rewards: dict = field(default_factory=dict)
     samples: int = 1  # 直接转移估计的样本数，向粗层投影时不增加
 
+    validation_rewards: dict = field(default_factory=dict)
+
     @property
     def law(self):
         # 投影时优先取原始规律。多条小概率边投到同一个粗点后，合计质量可能超过剪枝阈值。

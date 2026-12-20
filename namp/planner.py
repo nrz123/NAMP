@@ -185,7 +185,7 @@ class Planner:
         """最终动作使用最新细层 Q，依次考虑停滞保护和可选复核。"""
         index = graph.root
         # scores[j] 是第 j 个候选的 Q。argmax 得到下标，停滞保护和复核可能改选。
-        scores = graph.scores(index)[: len(graph.rows[index])]
+        scores = uncertainty.estimates(graph, index, self.c, self.layer_decay)
         if self.c.root_extra_iterations:
             # 细图每条边历时一步。到上限仍缺值的概率按失败价值 −1 保守评分，
             # 不把临时估计写回格点表，不改变扩散概率或已赋的零值。
