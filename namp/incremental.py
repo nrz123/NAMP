@@ -135,6 +135,8 @@ class DynamicModel(Model):
                 if event_of(label) is not None or not any(label[1]):
                     continue
                 target = self.destination(i, label)
+                if hasattr(self, "regions") and self.regions.anchor(target) is not None:
+                    continue
                 dst = self.point_ix.get(target)
                 if dst is None or not self.dead(dst):
                     self.bonus[i, j] += beta * mass / math.sqrt(1 + visits[target])

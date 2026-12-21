@@ -88,13 +88,19 @@ def _run_window(planner):
 
 
 def run_episode(
-    env: Environment, checkpoint, config: Config = Config(), *, source=None, initialize=False
+    env: Environment,
+    checkpoint,
+    config: Config = Config(),
+    *,
+    source=None,
+    initialize=False,
+    planner_factory=Planner,
 ):
     """运行完整任务。优先恢复工作存档。仅新任务可显式选择 initialize=True。"""
     if env.steps or env.event(env.s):
         raise ValueError("expected a fresh environment with a nonterminal initial state")
     # 先确定最细格长和状态维度，再由 training_session 校验并载入匹配的 C 和树。
-    planner = Planner(env, config)
+    planner = planner_factory(env, config)
     windows = []
     with training_session(planner, checkpoint, source=source, initialize=initialize) as (
         info,

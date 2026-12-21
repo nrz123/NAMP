@@ -67,18 +67,21 @@ def coarse_to_fine(planner, levels):
         if passes and tuple(passes[-1][1]["selected"]) != graph.lower_selected_rows:
             raise RuntimeError("abstract law differs from its immediate source")
         passes.append((graph, chain))
-    counts = policy.observed_counts(planner, levels)
+    shared = hasattr(planner, "regions")
+    counts = [None] * len(passes) if shared else policy.observed_counts(planner, levels)
     parent = None
     selected = {}
     # 阶段二  最粗图先算。之后每次先继承相邻粗层价值，再用当前层的链修正。
     observe = getattr(planner, "observe_backup", None)
-    memory = getattr(planner, "memory", None)
+    # A regional write is immediately visible at every scale. A second local
+    # backup or a separate parent injection would mix the same evidence twice.
+    memory = None if shared else getattr(planner, "memory", None)
     for (graph, chain), evidence in reversed(list(zip(passes, counts))):
         if memory is not None:
             backed = memory.prepare(planner, graph, chain, evidence)
         if observe:
             observe(levels, graph, "begin")
-        if parent is not None:
+        if parent is not None and not shared:
             inherited = _inherit(planner, graph, parent, selected, evidence)
             # 未在当前层回传的点不能把刚继承的值继续送给下一层。
             selected = {} if memory is not None else inherited

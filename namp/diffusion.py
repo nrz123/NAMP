@@ -67,6 +67,8 @@ class ForwardChain:
         # 每层结束时换一个新字典，已保存的层不会随下一步变化。
         self.layers.append(self.mass)
         edges = self._edges(graph, selected)
+        if hasattr(graph, "regions"):
+            edges = graph.regions.absorb(graph, self, edges)
         if admit is not None:
             # 仅增长中的细图需要暂存本层边。先按预算补点，再按原转移次序合并概率。
             edges = list(edges)

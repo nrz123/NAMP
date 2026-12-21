@@ -95,6 +95,10 @@ class Hover(Navigation):
             x * x + y * y >= 2.25 or abs(z) >= 1 or r * r + p * p >= 0.75**2 or abs(w) >= 1.0
         )
 
+    def region_anchor(self, feature):
+        # The same fixed physical failure region applies on every scale.
+        return -1.0 if self.event(feature) else None
+
     def score(self, s):
         if self.event(s):
             return -1.0

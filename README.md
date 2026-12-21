@@ -11,6 +11,10 @@ python -m scenarios.walkthrough
 - [scenarios](scenarios/) 定义储罐动力学、锚点、任务评分、成功条件与存档位置。
 - [experiments](experiments/) 组织多条训练流和对照实验。[benchmarks](benchmarks/) 核对历史结果。[tests](tests/) 包含独立于储罐的一维任务。
 
+## 当前算法更新　跨尺度区域价值
+
+[RegionPlanner](namp/regional.py) 在增量式规划中使用统一的状态空间区域价值。推理和更新均查询格点中心，普通区域取最近更新值，固定锚点优先吸收。细区域第一次写入也会和覆盖中心的历史值融合。[数学定义、例子与用法](REGIONS.md) 说明新规则。下方 R183 及更早的结果来自各自原始实现。
+
 ## R183 增量补点与全量建图的等价性
 
 [飞行器配对实验](portability183/README.md) 在 64 个新起点比较两个完整 NAMP 实现。每步 CPU 限制 1.5 秒时，超时从 45 次降至 1 次，成功从 2/64 增至 25/64。3 秒下两版均成功 26/64，增量版在共同决策上少用 25.91% CPU 时间。两档共同完成的 1,054 次决策中，根候选价值与最终动作逐项一致。[方法与复现](portability183/METHODS.md) 说明增量缓存的适用条件。

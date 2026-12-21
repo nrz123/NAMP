@@ -3,6 +3,8 @@
 from .config import Config, CrossConfig, FixedConfig, RankingConfig, ReliableConfig, RiskConfig
 from .environment import Environment
 from .episode import run_episode
+from .regional import RegionPlanner
+from .regions import AnchorRegion, RegionField
 
 __all__ = [
     "Config",
@@ -13,4 +15,7 @@ __all__ = [
     "ReliableConfig",
     "Environment",
     "run_episode",
+    "RegionPlanner",
+    "RegionField",
+    "AnchorRegion",
 ]

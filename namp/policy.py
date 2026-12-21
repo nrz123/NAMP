@@ -33,6 +33,8 @@ def bind_bonus(planner, graph):
                 if event_of(label) is not None or not any(label[1]):
                     continue
                 target = shift(graph.points[i], label[1])
+                if hasattr(graph, "regions") and graph.regions.anchor(target) is not None:
+                    continue
                 target_id = graph.point_ix.get(target)
                 if target_id is not None and graph.dead(target_id):
                     continue

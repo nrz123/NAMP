@@ -297,7 +297,7 @@ class Model:
         return self._dead[i]
 
     def read(self, i):
-        if self.dead(i):
+        if self.dead(i) and not hasattr(self, "regions"):
             return 0.0
         return float(self.store.get(self.points[i], 0.0))
 
@@ -344,6 +344,10 @@ class Model:
 
     def assign(self, i, new, p):
         """只在已有值时融合。已赋值的 0 也算已有值。"""
+        if hasattr(self, "regions"):
+            if self.dead(i):
+                new = 0.0
+            return self.regions.update_region(self.points[i], new, p)
         if self.dead(i):
             new = 0.0
         elif self.assigned(i):

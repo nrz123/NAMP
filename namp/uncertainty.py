@@ -44,7 +44,11 @@ def variance(graph, i, j, cfg, decay):
                 k = graph.points[k]
             value = discount * graph.store.get(k, 0.0) + row.rewards.get((lab, h), 0.0) / p
             var = graph.variance.get(k, prior)
-            if k in graph.point_ix and graph.dead(graph.point_ix[k]):
+            if (
+                k in graph.point_ix
+                and graph.dead(graph.point_ix[k])
+                and not hasattr(graph, "regions")
+            ):
                 value = row.rewards.get((lab, h), 0.0) / p
                 var = 0.0
         mean += p * value
@@ -97,6 +101,13 @@ def backup(graph, i, cfg, decay, local=False):
     if local and row.inferred:
         return j
     k = graph.points[i]
+    if hasattr(graph, "regions"):
+        # Mean, variance and revision must describe the same winning region.
+        if graph.dead(i):
+            graph.regions.update_region(k, 0.0, cfg.value_fusion_p)
+        else:
+            graph.regions.update_region(k, float(q[j]), cfg.value_fusion_p, var[j])
+        return j
     p = cfg.value_fusion_p if graph.assigned(i) else 0.0
     old = graph.read(i)
     graph.variance[k] = (
