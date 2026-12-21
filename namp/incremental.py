@@ -85,6 +85,8 @@ class Updates:
         key = tuple(exp)
         if key not in self.graphs:
             model_type = getattr(self, "model_type", DynamicModel)
+            if source_exp is not None:
+                model_type = getattr(self, "coarse_model_type", model_type)
             self.graphs[key] = model_type(
                 groups, [r.copy() for r in rows], exp, points, source_exp, root_index
             )

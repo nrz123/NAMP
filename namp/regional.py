@@ -46,6 +46,8 @@ class RegionPlanner(IncrementalPlanner):
 
     For direct dynamics with ActionBlend, reuse deterministic work within
     each decision by default. Set reuse=False for the R191/R192 reference.
+    Set direct_interpolation=True to allow same-scale neighbor laws on
+    coarse graphs. Direct fine dynamics and the no-backfill rule still apply.
     Other backends keep their original propagation and caching rules.
     """
 
@@ -59,9 +61,13 @@ class RegionPlanner(IncrementalPlanner):
         root_only=None,
         control=None,
         reuse=True,
+        direct_interpolation=False,
     ):
         if engine is None:
             engine = "matrix" if cfg.use_b else getattr(env, "regional_engine", "matrix")
+        if direct_interpolation and engine != "direct":
+            raise ValueError("direct_interpolation requires direct dynamics")
+        self.direct_interpolation = direct_interpolation
         self.action_blend = None
         if engine == "direct":
             from .weighted import ActionBlend
@@ -106,9 +112,11 @@ class RegionPlanner(IncrementalPlanner):
                 DirectUpdates if self.action_blend is None else WeightedUpdates
             )
             if self.action_blend is not None and reuse:
-                from .replay import ReusingUpdates
+                from .replay import InterpolatingUpdates, ReusingUpdates
 
-                self.updates_factory = ReusingUpdates
+                self.updates_factory = (
+                    InterpolatingUpdates if direct_interpolation else ReusingUpdates
+                )
             self.root_predictions = {}
 
     def plan(self, *, alternative_level=None):

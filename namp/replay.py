@@ -6,6 +6,7 @@ from .abstraction import apply_support
 from .diffusion import ForwardChain
 from .direct import DirectModel
 from .graph import DEAD, FAIL, GOAL, REPEAT, Row, event_of
+from .mapped import MappedModel
 from .matrix import label_batch
 from .weighted import WeightedUpdates
 
@@ -229,3 +230,16 @@ class ReusingUpdates(WeightedUpdates):
             self.assemble(planner, (source, a), t, edge, impact)
             for a, t, edge, impact in zip(actions, handles, edges, impacts, strict=True)
         ]
+
+
+class InterpolatingUpdates(ReusingUpdates):
+    """Reuse direct fine work. Coarse graphs can have multiple successors."""
+
+    coarse_model_type = MappedModel
+
+    def bucket(self, planner, projection, children, build):
+        # Even a single remaining increment can have fractional mass or be
+        # inferred. Keep its provenance, pruning and uncertainty at every scale.
+        if any(projection.lower.rows[i].inferred for i in children):
+            return build(planner, projection, children)
+        return super().bucket(planner, projection, children, build)
