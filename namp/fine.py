@@ -35,9 +35,15 @@ def basis(a):
 def _make_row(planner, k, action, fitted):
     # k 是一个连续状态的编号，source 是它所属的细格点。一个 Row 描述该点的一个动作。
     source = planner.boundary.point(k)
-    samples, labels, pooled, holdout = sampling.estimate(
-        planner, k, action, source, fitted=fitted
-    )
+    if hasattr(planner.c, "cross_weight"):
+        samples, labels, pooled, holdout, check, check_labels = sampling.estimate(
+            planner, k, action, source, fitted=fitted, with_validation=True
+        )
+    else:
+        samples, labels, pooled, holdout = sampling.estimate(
+            planner, k, action, source, fitted=fitted
+        )
+        check = check_labels = ()
     front = defaultdict(Counter)
     anchors = set()
     rewards = Counter()
@@ -63,16 +69,11 @@ def _make_row(planner, k, action, fitted):
     dead = (DEAD, 1) in law
     # 第二组沿用同一格长和动作，单独记录奖励。复用已试算的目标，不再次调用动力学。
     validation_rewards = Counter()
-    if hasattr(planner.c, "cross_weight"):
-        targets = sampling.raw_row(planner, k, action)[1]
-        for target in targets:
-            edge = sampling.label(planner, source, target)
-            if event_of(edge[0]) is None:
-                validation_rewards[edge] += (
-                    planner.layer_decay
-                    * planner.boundary.waypoint_reward(target)
-                    / len(targets)
-                )
+    for target, edge in zip(check, check_labels, strict=True):
+        if event_of(edge[0]) is None:
+            validation_rewards[edge] += (
+                planner.layer_decay * planner.boundary.waypoint_reward(target) / len(check)
+            )
     return Row(
         action=action,
         prob=law,
@@ -105,7 +106,14 @@ def model(planner, active, fit_groups=None):
     groups = list(buckets.values())
     points = list(buckets)
     # rows[i][j] 对应格点 points[i] 的第 j 个动作。先计算代表动作，再尝试补充拟合动作。
-    rows = [[_cached_row(planner, group[0], a) for a in planner.actions] for group in groups]
+    if getattr(planner, "engine", "reference") != "reference":
+        from .matrix import representative_rows
+
+        rows = [representative_rows(planner, group[0], _cached_row) for group in groups]
+    else:
+        rows = [
+            [_cached_row(planner, group[0], a) for a in planner.actions] for group in groups
+        ]
 
     # 固定上轮提出的连续动作，避免补算时重新拟合又换成另一个未覆盖的动作。
     target = getattr(planner, "root_target", None)
@@ -126,6 +134,19 @@ def model(planner, active, fit_groups=None):
             graph.root_choice = next(j for j, r in enumerate(rows[0]) if r.action == target)
         return graph
 
+    fast_root = (
+        getattr(planner, "engine", None) == "fast"
+        and getattr(planner, "fit_root_only", False)
+        and planner.c.fit
+        and not fixed_fit
+    )
+    # Within one pass a patch can change the known/external partition but
+    # never the regional values. Keep the proposed root control until backup.
+    if fast_root and planner.increment.root_fit is not None:
+        proposal = planner.increment.root_fit
+        if proposal not in planner.actions:
+            rows[0].append(_cached_row(planner, groups[0][0], proposal, True))
+        return assemble()
     graph = assemble()
     if not planner.c.fit:
         return graph
@@ -145,8 +166,15 @@ def model(planner, active, fit_groups=None):
         # 代表动作及顺序在一次决策内固定，同一组 Q 只求解一次。
         key = values.tobytes()
         if key not in planner.fit_cache:
-            planner.fit_cache[key] = _fit_control(rows[i], values)
+            if getattr(planner, "engine", None) == "fast":
+                from .matrix import projected_control
+
+                planner.fit_cache[key] = projected_control(rows[i], values)
+            else:
+                planner.fit_cache[key] = _fit_control(rows[i], values)
         control = planner.fit_cache[key]
+        if fast_root:
+            planner.increment.root_fit = control
         if any(control == row.action for row in rows[i]):
             continue
         # 只有新动作才需要追加一行。它的 Q 要从采样转移算出，拟合峰值只用于提议动作。
@@ -176,9 +204,16 @@ def _fit_control(choices, values):
 
 def _admit(planner, active, graph, edges):
     """按首达概率添加格点。先用约八成预算，剩下的留给粗层引导补点。"""
-    cfg = planner.c
     # 按上一层的入图顺序累计候选。概率相等时，优先采用先入图的来源。
     # 正式链保留原转移次序，保证价值回传顺序不受补点排序影响。
+    if hasattr(edges, "admissions"):
+        arrivals, witnesses = edges.admissions()
+    else:
+        arrivals, witnesses = _candidates(edges)
+    return _rank(planner, active, graph, arrivals, witnesses)
+
+
+def _candidates(edges):
     arrivals = Counter()
     witnesses = defaultdict(Counter)
     for _, (kind, point), weight, contribution, sources in sorted(edges, key=lambda e: e[0]):
@@ -187,6 +222,11 @@ def _admit(planner, active, graph, edges):
         arrivals[point] += contribution
         for handle, share in sources.items():
             witnesses[point][handle] += weight * share
+    return arrivals, witnesses
+
+
+def _rank(planner, active, graph, arrivals, witnesses):
+    cfg = planner.c
     ranked = arrivals.most_common()
     masses = [weight for point, weight in ranked if witnesses[point]]
     limit = max(2, int(0.8 * planner.point_budget))
@@ -241,7 +281,15 @@ def build(planner: Planner, root):
     planner.metrics["fine_build_repeat_mass"] += chain.events[REPEAT]
     # 补齐最后一层和其余格点的拟合动作。动作编号相同也可能对应不同拟合值，
     # 因此直接核对缓存中的 Row 对象。未展开的末层行为不影响前向传播。
-    graph = model(planner, active)
+    complete = not planner.c.fit or (
+        getattr(planner, "engine", None) == "fast" and getattr(planner, "fit_root_only", False)
+    )
+    if (
+        getattr(planner, "engine", "reference") == "reference"
+        or not complete
+        or len(active) != sum(map(len, graph.groups))
+    ):
+        graph = model(planner, active)
     selected = graph.plan_select()
     changed = any(graph.rows[i][selected[i]] is not row for i, row in expanded_rows.items())
     # 若先前预算外的点后来入图，它的首次到达深度可能提前，必须按最终图再算。

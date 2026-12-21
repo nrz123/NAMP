@@ -18,6 +18,10 @@ def descend_frontier(levels, front):
     No raw data returns to any coarse model.
     """
     # 初始键是粗层引用的下层边。每下降一级就换成更细一级的来源，最后得到连续样本编号。
+    if hasattr(levels[0], "advance_matrix"):
+        from .propagation import descend
+
+        return descend(levels, front)
     masses = Counter(front)
     for lower in reversed(levels[:-1]):
         requests = Counter()

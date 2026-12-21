@@ -16,7 +16,7 @@ from .planner import Planner
 
 class IncrementalPlanner(Planner):
     def plan(self, *, alternative_level=None):
-        self.increment = Updates()
+        self.increment = getattr(self, "updates_factory", Updates)()
         try:
             return super().plan(alternative_level=alternative_level)
         finally:
@@ -84,7 +84,8 @@ class Updates:
     def model(self, planner, groups, rows, exp, points, source_exp=None, root_index=0):
         key = tuple(exp)
         if key not in self.graphs:
-            self.graphs[key] = DynamicModel(
+            model_type = getattr(self, "model_type", DynamicModel)
+            self.graphs[key] = model_type(
                 groups, [r.copy() for r in rows], exp, points, source_exp, root_index
             )
         else:

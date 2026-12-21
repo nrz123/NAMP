@@ -25,6 +25,8 @@ class RegionalMemory:
             self.field = RegionField(
                 boundary.frame, self.anchors, getattr(boundary.env, "region_anchor", None)
             )
+            if getattr(self, "indexed", False):
+                self.field.start_queries()
         return self.field
 
     def attach(self, planner, graph):
@@ -39,9 +41,28 @@ class RegionalMemory:
 class RegionPlanner(IncrementalPlanner):
     """The full planner with region-based reads, backups and fixed anchors."""
 
-    def __init__(self, env, cfg=Config(), *, anchors=()):
+    def __init__(self, env, cfg=Config(), *, anchors=(), engine="matrix", root_only=None):
+        if engine not in ("matrix", "reference", "fast"):
+            raise ValueError("unknown regional planning engine")
+        if root_only is not None:
+            self.fit_root_only = root_only
+        self.engine = engine
+        if engine != "reference":
+            from .matrix import MatrixUpdates
+
+            self.updates_factory = MatrixUpdates
         super().__init__(env, cfg)
         self.memory = RegionalMemory(anchors)
+        self.memory.indexed = engine != "reference"
+
+    def plan(self, *, alternative_level=None):
+        if self.engine != "reference":
+            self.regions.start_queries()
+            self.boundary._event_cache = {}
+        try:
+            return super().plan(alternative_level=alternative_level)
+        finally:
+            self.boundary._event_cache = None
 
     @property
     def regions(self):

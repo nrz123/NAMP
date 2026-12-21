@@ -201,13 +201,24 @@ def impacts(planner, k, action, targets):
     ]
 
 
-def estimate(planner, k, action, source, *, fitted):
+def estimate(planner, k, action, source, *, fitted, with_validation=False):
     cfg = planner.c
     samples = raw_row(planner, k, action)
+    labels, validation = [], []
     while True:
-        labels, validation = [
-            [label(planner, source, target) for target in split] for split in samples
-        ]
+        if getattr(planner, "engine", "reference") == "reference":
+            labels, validation = [
+                [label(planner, source, target) for target in split] for split in samples
+            ]
+        else:
+            # Append only the new suffix. Both splits share the lattice origin.
+            from .matrix import label_batch
+
+            n = len(labels)
+            added = label_batch(planner.boundary, source, samples[0][n:] + samples[1][n:])
+            half = len(added) // 2
+            labels.extend(added[:half])
+            validation.extend(added[half:])
         # 重复出现的 (位移或事件, 持续步数) 按频数合并。例如 4 次有 3 次向右，概率为 0.75。
         prob, holdout = distribution(labels), distribution(validation)
         n = len(labels)
@@ -228,4 +239,7 @@ def estimate(planner, k, action, source, *, fitted):
             raise RuntimeError("sampling failed to extend a transition row")
         planner.metrics["sample_refinements"] += 1
     planner.metrics["largest_split"] = max(n, planner.metrics["largest_split"])
-    return samples[0], labels, prob, holdout
+    result = samples[0], labels, prob, holdout
+    if with_validation:
+        return (*result, samples[1], validation)
+    return result

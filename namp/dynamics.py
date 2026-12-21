@@ -20,6 +20,7 @@ class FineDynamics:
         self._local = {}
         self._identities = {}
         self.b = None
+        self._event_cache = None
         s = env.s.copy()
         S = []
         A = []
@@ -91,7 +92,32 @@ class FineDynamics:
         return self._points[handle]
 
     def event(self, handle):
-        return self.env.event(self._states[handle])
+        cache = self._event_cache
+        if cache is None:
+            return self.env.event(self._states[handle])
+        if handle not in cache:
+            cache[handle] = self.env.event(self._states[handle])
+        return cache[handle]
+
+    def prepare_points(self, handles):
+        """Quantize a batch of new outcomes in the same chart as point()."""
+        ids = list(dict.fromkeys(k for k in handles if k not in self._points))
+        if not ids:
+            return
+        coords = np.asarray([self.env.feat(self._states[k]) for k in ids], dtype=float)
+        if coords.shape != (len(ids), len(self.frame.h)) or not np.isfinite(coords).all():
+            raise ValueError("invalid batch of physical features")
+        local = (coords - self.frame.origin) / self.frame.h
+        if not np.isfinite(local).all():
+            raise ValueError("nonfinite lattice coordinate")
+        local.flags.writeable = False
+        rounded = np.floor(local + 0.5)
+        if np.max(np.abs(rounded)) < 2**62:
+            points = map(tuple, rounded.astype(np.int64).tolist())
+        else:
+            points = (tuple(map(int, x)) for x in rounded)
+        self._points.update(zip(ids, points, strict=True))
+        self._local.update(zip(ids, local, strict=True))
 
     def waypoint_reward(self, handle):
         return self.env.waypoint_reward(self._states[handle])

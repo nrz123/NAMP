@@ -87,7 +87,7 @@ def coarse_to_fine(planner, levels):
             selected = {} if memory is not None else inherited
             if observe:
                 observe(levels, graph, "inherit")
-        values = graph.values()
+        values = None if hasattr(graph, "variance") else graph.values()
         # 尺度内从链尾往根回传。values 是本轮工作向量，graph.store 跨重建保存。
         # 两处同时更新，前一层计算 Q 时就能读到刚更新的后继 V。
         for depth, layer in reversed(list(enumerate(chain["paths"]))):

@@ -66,6 +66,10 @@ class ForwardChain:
         """保存本层并生成下一层。只有细图在增长时才交给 admit 选择新格点。"""
         # 每层结束时换一个新字典，已保存的层不会随下一步变化。
         self.layers.append(self.mass)
+        if hasattr(graph, "advance_matrix"):
+            graph.advance_matrix(self, selected, admit)
+            self._check_mass()
+            return
         edges = self._edges(graph, selected)
         if hasattr(graph, "regions"):
             edges = graph.regions.absorb(graph, self, edges)
@@ -94,6 +98,9 @@ class ForwardChain:
         self.seen_unknown.update(new_unknown)
         self.arrivals.update(following)
         self.mass = dict(following)
+        self._check_mass()
+
+    def _check_mass(self):
         error = abs(sum(self.mass.values()) + sum(self.events.values()) - 1)
         self.mass_error = max(self.mass_error, error)
 

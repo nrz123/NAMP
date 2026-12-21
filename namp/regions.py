@@ -45,6 +45,42 @@ def _address(local, width):
     return tuple(((x + w // 2) // w) * w for x, w in zip(local, width, strict=True))
 
 
+class _CenterIndex:
+    """Bit-packed axis/region incidence matrices for integer center queries.
+
+    Each write adds one column in revision order. Its intersection across
+    dimensions is a membership mask. The highest set bit wins. No pairwise
+    box intersections, no copy of a value on a grid node.
+    """
+
+    def __init__(self, dimension):
+        self.axes = [{} for _ in range(dimension)]
+        self.records = []
+        self.entries = 0
+
+    def add(self, center, width, record):
+        # Keep the optional fast index bounded even for arbitrary exponents.
+        if len(self.records) >= 4096 or max(width) > 32 or self.entries > 32768:
+            return False
+        bit = 1 << len(self.records)
+        self.records.append(record)
+        for axis, x, w in zip(self.axes, center, width, strict=True):
+            left = x - w // 2
+            old = len(axis)
+            for k in range(left, left + w):
+                axis[k] = axis.get(k, 0) | bit
+            self.entries += len(axis) - old
+        return True
+
+    def lookup(self, center):
+        mask = -1
+        for axis, x in zip(self.axes, center, strict=True):
+            mask &= axis.get(x, 0)
+            if not mask:
+                return None
+        return self.records[mask.bit_length() - 1]
+
+
 class RegionField:
     """Index dyadic boxes by width and center in units of the finest grid.
 
@@ -63,6 +99,14 @@ class RegionField:
         self._boxes = {}
         self._views = {}
         self._ordinary = set()
+        self._fixed = {}
+        self._index = None
+
+    def start_queries(self):
+        # Build at most once per episode. Wide or very long histories keep
+        # using the exact hash-by-width lookup, without unbounded bitmaps.
+        if self._index is None and self.revision == 0:
+            self._index = _CenterIndex(self.dimension)
 
     def view(self, exp):
         key = exponent(exp, self.dimension)
@@ -84,6 +128,8 @@ class RegionField:
 
     def _latest(self, local):
         # Integer center queries use exact floor division, even at negative ties.
+        if self._index is not None:
+            return self._index.lookup(local)
         newest = None
         for width, table in self._boxes.items():
             center = _address(local, width)
@@ -143,9 +189,13 @@ class RegionView:
         center = self.center(point)
         if center in f._ordinary:
             return None
+        if center in f._fixed:
+            return f._fixed[center]
         value = f._anchor(f.frame.physical(center))
         if value is None:
             f._ordinary.add(center)
+        elif f._index is not None:
+            f._fixed[center] = value
         return value
 
     def _stop(self, point, value, chain, contribution):
@@ -212,6 +262,8 @@ class RegionView:
             incoming = p * old.value + (1 - p) * incoming
         f.revision += 1
         table[c] = Estimate(float(incoming), float(variance), f.revision)
+        if f._index is not None and not f._index.add(c, self.width, table[c]):
+            f._index = None
         return table[c].value
 
 

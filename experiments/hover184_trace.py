@@ -43,7 +43,12 @@ def trace(c, arm):
         counts = Counter()
         graphs = []
         interpolate = abstraction._interpolate
-        fit = fine._fit_control
+        fit_module, fit_name = fine, "_fit_control"
+        if getattr(p, "engine", None) == "fast":
+            from namp import matrix
+
+            fit_module, fit_name = matrix, "projected_control"
+        fit = getattr(fit_module, fit_name)
 
         def infer(pp, g, target, selected):
             counts["covered" if target in g.store else "missing"] += 1
@@ -77,7 +82,7 @@ def trace(c, arm):
         p.observe_backup = record
         with (
             patch.object(abstraction, "_interpolate", infer),
-            patch.object(fine, "_fit_control", propose),
+            patch.object(fit_module, fit_name, propose),
             meter() as audit,
         ):
             a, d, _, stop, _, _ = trial.decide(e, p, None, None, None)

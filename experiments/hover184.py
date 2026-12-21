@@ -2,6 +2,7 @@
 
 import argparse
 from dataclasses import replace
+from functools import partial
 from multiprocessing import get_context
 from pathlib import Path
 from unittest.mock import patch
@@ -42,9 +43,10 @@ def describe(p, d):
     )
 
 
-def run(c, arm, mode):
+def run(c, arm, mode, *, engine="reference"):
     config, planner = settings(arm)
-    with patch.object(trial, "Planner", planner), patch.object(trial, "CFG", config):
+    factory = partial(planner, engine=engine)
+    with patch.object(trial, "Planner", factory), patch.object(trial, "CFG", config):
         if mode == "audit":
             from experiments.hover184_trace import trace
 
