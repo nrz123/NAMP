@@ -68,6 +68,13 @@ class RegionPlanner(IncrementalPlanner):
         finally:
             self.boundary._event_cache = None
 
+    def execute(self, decision):
+        event = super().execute(decision)
+        # One field survives all real actions and feedback windows. Only
+        # successful execution can advance this boundary, never a speculative plan.
+        self.metrics["regions_pruned"] += self.regions.finish_action()
+        return event
+
     @property
     def regions(self):
         return self.memory.bind(self.boundary)

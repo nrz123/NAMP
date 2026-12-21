@@ -32,7 +32,7 @@ class AnchorRegion:
         return all(a <= x < b for a, x, b in zip(self.lower, feature, self.upper, strict=True))
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, slots=True)
 class Estimate:
     value: float
     variance: float
@@ -72,13 +72,17 @@ class _CenterIndex:
             self.entries += len(axis) - old
         return True
 
-    def lookup(self, center):
+    def matches(self, center):
         mask = -1
         for axis, x in zip(self.axes, center, strict=True):
             mask &= axis.get(x, 0)
             if not mask:
-                return None
-        return self.records[mask.bit_length() - 1]
+                break
+        return mask
+
+    def lookup(self, center):
+        mask = self.matches(center)
+        return self.records[mask.bit_length() - 1] if mask else None
 
 
 class RegionField:
@@ -101,10 +105,14 @@ class RegionField:
         self._ordinary = set()
         self._fixed = {}
         self._index = None
+        self._pages = []
+        self._indexed_records = 0
+        self.inherited_through = 0
+        self._next_compaction = 1024
 
     def start_queries(self):
-        # Build at most once per episode. Wide or very long histories keep
-        # using the exact hash-by-width lookup, without unbounded bitmaps.
+        # Wide regions keep the exact hash-by-width path. Long histories
+        # get bounded pages so that a single bitset never grows indefinitely.
         if self._index is None and self.revision == 0:
             self._index = _CenterIndex(self.dimension)
 
@@ -129,7 +137,13 @@ class RegionField:
     def _latest(self, local):
         # Integer center queries use exact floor division, even at negative ties.
         if self._index is not None:
-            return self._index.lookup(local)
+            result = self._index.lookup(local)
+            if result is None and self._pages:
+                for page in reversed(self._pages):
+                    result = page.lookup(local)
+                    if result is not None:
+                        break
+            return result
         newest = None
         for width, table in self._boxes.items():
             center = _address(local, width)
@@ -137,6 +151,95 @@ class RegionField:
             if item is not None and (newest is None or item.revision > newest.revision):
                 newest = item
         return newest
+
+    @property
+    def box_count(self):
+        return sum(len(t) for t in self._boxes.values())
+
+    def _index_record(self, c, w, item):
+        if self._index is None:
+            return
+        if not self._index.add(c, w, item):
+            if max(w) > 32:
+                self._index = None
+                self._pages.clear()
+                self._indexed_records = 0
+                return
+            self._pages.append(self._index)
+            self._index = _CenterIndex(self.dimension)
+            self._index.add(c, w, item)
+        self._indexed_records += 1
+
+    def _store(self, c, w, item):
+        self.revision = item.revision
+        self._boxes.setdefault(w, {})[c] = item
+        self._index_record(c, w, item)
+
+    def _covering(self, c):
+        if self._index is None:
+            for w, table in self._boxes.items():
+                item = table.get(_address(c, w))
+                if item is not None:
+                    yield item
+            return
+        for page in (self._index, *reversed(self._pages)):
+            mask = page.matches(c)
+            while mask:
+                i = mask.bit_length() - 1
+                yield page.records[i]
+                mask ^= 1 << i
+
+    def compact(self):
+        """Remove only boxes proven invisible everywhere, then repack by write order."""
+        live = {v.revision: (c, w, v) for w, t in self._boxes.items() for c, v in t.items()}
+        removed = 0
+        for c, w, v in tuple(live.values()):
+            for later in self._covering(c):
+                if later.revision <= v.revision or later.revision not in live:
+                    continue
+                other, width, _ = live[later.revision]
+                # Doubled coordinates protect half cells, including negative ties.
+                if all(
+                    2 * abs(x - y) + a <= b
+                    for x, y, a, b in zip(c, other, w, width, strict=True)
+                ):
+                    del self._boxes[w][c]
+                    del live[v.revision]
+                    removed += 1
+                    break
+        self._boxes = {w: t for w, t in self._boxes.items() if t}
+        if self._index is not None and self._indexed_records != len(live):
+            self._index = _CenterIndex(self.dimension)
+            self._pages.clear()
+            self._indexed_records = 0
+            for revision in sorted(live):
+                self._index_record(*live[revision])
+        self._next_compaction = self.revision + max(1024, len(live))
+        return removed
+
+    def finish_action(self, *, periodic=False):
+        """Mark inherited estimates. Never replay a Bellman update on an actual step."""
+        self.inherited_through = self.revision
+        n = self.box_count
+        # On ordinary short flights a periodic sweep cost more than it saved.
+        # Repack under index pressure or after repeated overwrites of the same box.
+        due = (periodic or bool(self._pages)) and self.revision >= self._next_compaction
+        if due or self._indexed_records - n >= max(64, n // 2):
+            return self.compact()
+        return 0
+
+    def partition(self):
+        """Optional disjoint snapshot of ordinary boxes, independent of the live field."""
+        from .partition import Partition
+
+        result = Partition(self.dimension)
+        records = sorted(
+            (v.revision, c, w, v) for w, t in self._boxes.items() for c, v in t.items()
+        )
+        for _, c, w, v in records:
+            result.store(c, w, v)
+        result.finish_action()
+        return result
 
     def read(self, feature, default=None):
         """Read a continuous point, including points away from lattice centers."""
@@ -256,15 +359,12 @@ class RegionView:
         f = self.field
         c = self.center(point)
         old = f._latest(c)
-        table = f._boxes.setdefault(self.width, {})
         if old is not None:
             variance = mix(variance, old.variance, old.value - incoming, p)
             incoming = p * old.value + (1 - p) * incoming
-        f.revision += 1
-        table[c] = Estimate(float(incoming), float(variance), f.revision)
-        if f._index is not None and not f._index.add(c, self.width, table[c]):
-            f._index = None
-        return table[c].value
+        item = Estimate(float(incoming), float(variance), f.revision + 1)
+        f._store(c, self.width, item)
+        return item.value
 
 
 class VarianceView:
