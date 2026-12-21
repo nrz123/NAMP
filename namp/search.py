@@ -145,8 +145,11 @@ def choose_direction(planner: Planner, graph, chain) -> Credit | None:
         planner.metrics["restored_puct_context_hits"] += 1
         node.restored = False
 
-    # 同一节点再次出现时 C 可能已经学到了新信息，因此只复用历史统计，每次重算先验。
-    prior = planner.C.prior(matrix, heads=heads)
+    # 仅在同一决策内对完全相同的输入复用先验。PUCT 仍用当前节点重新排序。
+    if hasattr(updates, "cached_prior"):
+        prior = updates.cached_prior(planner, matrix, heads)
+    else:
+        prior = planner.C.prior(matrix, heads=heads)
     if planner.c.paired_feedback:
         if old:
             # 旧值是绝对轨迹回报，仅作为有界的先验修正，不混入新的成对收益。

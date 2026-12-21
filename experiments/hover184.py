@@ -86,9 +86,9 @@ def describe(p, d):
     )
 
 
-def run(c, arm, mode, *, engine="reference", control=None):
+def run(c, arm, mode, *, engine="reference", control=None, reuse=False):
     config, planner = settings("off_none" if arm == "off_weighted" else arm)
-    factory = partial(planner, engine=engine, control=control)
+    factory = partial(planner, engine=engine, control=control, reuse=reuse)
     with patch.object(trial, "Planner", factory), patch.object(trial, "CFG", config):
         if mode == "audit":
             from experiments.hover184_trace import trace

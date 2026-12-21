@@ -29,6 +29,8 @@ def variance(graph, i, j, cfg, decay):
     if graph.dead(i):
         return 0.0
     prior = cfg.unknown_std**2
+    if hasattr(graph, "single_variance"):
+        return graph.single_variance(i, row, prior, decay)
     mean = second = propagated = 0.0
     for (lab, h), p in row.prob.items():
         if not p:

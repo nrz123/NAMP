@@ -42,10 +42,23 @@ class RegionalMemory:
 
 
 class RegionPlanner(IncrementalPlanner):
-    """The full planner with region-based reads, backups and fixed anchors."""
+    """The full planner with region-based reads, backups and fixed anchors.
+
+    For direct dynamics with ActionBlend, reuse deterministic work within
+    each decision by default. Set reuse=False for the R191/R192 reference.
+    Other backends keep their original propagation and caching rules.
+    """
 
     def __init__(
-        self, env, cfg=Config(), *, anchors=(), engine=None, root_only=None, control=None
+        self,
+        env,
+        cfg=Config(),
+        *,
+        anchors=(),
+        engine=None,
+        root_only=None,
+        control=None,
+        reuse=True,
     ):
         if engine is None:
             engine = "matrix" if cfg.use_b else getattr(env, "regional_engine", "matrix")
@@ -92,6 +105,10 @@ class RegionPlanner(IncrementalPlanner):
             self.updates_factory = (
                 DirectUpdates if self.action_blend is None else WeightedUpdates
             )
+            if self.action_blend is not None and reuse:
+                from .replay import ReusingUpdates
+
+                self.updates_factory = ReusingUpdates
             self.root_predictions = {}
 
     def plan(self, *, alternative_level=None):

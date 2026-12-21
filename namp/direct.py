@@ -65,6 +65,11 @@ class DirectUpdates(MappedUpdates):
             self.predict(planner, source, [action, neutral] if compare else [action])
         target = self.targets[key]
         edge = label(planner, sim.point(source), target)
+        return self.assemble(planner, key, target, edge, None)
+
+    def assemble(self, planner, key, target, edge, impact):
+        sim, cfg = planner.boundary, planner.c
+        source, action = key
         raw = {edge: 1.0}
         law = effective_law(raw, cfg.prune)
         anchors, front, rewards = set(), {}, {}
@@ -79,11 +84,12 @@ class DirectUpdates(MappedUpdates):
             if reward:
                 rewards[edge] = planner.layer_decay * reward
         cost = 0.0
-        if compare and (DEAD, 1) not in law:
-            idle = self.targets[source, neutral]
-            impact = np.mean(
-                np.abs(sim.local(target) - sim.local(idle)) >= cfg.effect_threshold
-            )
+        if cfg.effect and any(action) and (DEAD, 1) not in law:
+            if impact is None:
+                idle = self.targets[source, (0.0,) * len(action)]
+                impact = np.mean(
+                    np.abs(sim.local(target) - sim.local(idle)) >= cfg.effect_threshold
+                )
             cost = float(cfg.effect * (1 - planner.gamma) * impact)
         # Existing projection/support APIs expect a second law. Alias the same law
         # without another observation, inference pass or independent validation.
