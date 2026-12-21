@@ -1,6 +1,6 @@
 # 跨尺度的状态空间区域价值
 
-新版入口是 [RegionPlanner](namp/regional.py)。它沿用 R183 的增量式建图、动力学采样、连续行为拟合、C 与 PUCT、每轮搜索和由粗到细的逆序回传。各尺度和各次重建共享同一个 [RegionField](namp/regions.py)，生命周期为一条实际轨迹。反馈副本独立复制区域记录。C 网络和 PUCT 存档不包含轨迹的区域价值。
+新版入口是 [RegionPlanner](namp/regional.py)。它沿用增量式建图、C 与 PUCT、每轮搜索和由粗到细的逆序回传。飞行器默认使用直接动力学和[高分行为加权平均](portability191/README.md)，不再做格内采样、补点或连续行为拟合。各尺度和各次重建共享同一个 [RegionField](namp/regions.py)，生命周期为一条实际轨迹。反馈副本独立复制区域记录。C 网络和 PUCT 存档不包含轨迹的区域价值。
 
 ## 区域定义
 

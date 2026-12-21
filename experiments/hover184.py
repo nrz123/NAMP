@@ -35,6 +35,18 @@ def settings(arm):
 
 def describe(p, d):
     counters = {}
+    if getattr(p, "action_blend", None) is not None:
+        counters["final_blend"] = d.verification["blend"]
+        counters["blend"] = {
+            key: p.metrics["blend_" + key]
+            for key in (
+                "evaluations",
+                "contributors",
+                "failures",
+                "candidates",
+                "root_candidates",
+            )
+        }
     if getattr(p, "engine", None) == "direct":
         counters["direct"] = dict(
             rows=p.metrics["direct_rows"],
@@ -74,9 +86,9 @@ def describe(p, d):
     )
 
 
-def run(c, arm, mode, *, engine="reference"):
-    config, planner = settings(arm)
-    factory = partial(planner, engine=engine)
+def run(c, arm, mode, *, engine="reference", control=None):
+    config, planner = settings("off_none" if arm == "off_weighted" else arm)
+    factory = partial(planner, engine=engine, control=control)
     with patch.object(trial, "Planner", factory), patch.object(trial, "CFG", config):
         if mode == "audit":
             from experiments.hover184_trace import trace

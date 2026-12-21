@@ -226,7 +226,7 @@ def flight(c, mode):
     e = Meter(c)
     cfg, cls = settings("off_all")
     with (
-        patch.object(trial, "Planner", partial(cls, engine="direct")),
+        patch.object(trial, "Planner", partial(cls, engine="direct", control="legacy_fit")),
         patch.object(trial, "CFG", cfg),
     ):
         p, meta = trial.setup(e, "auto")

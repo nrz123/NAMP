@@ -185,15 +185,14 @@ class Planner:
         self._decision_ticket = self._choose_action(graph, step, passes, credits)
         return self._decision_ticket
 
-    def _choose_action(self, graph, step, passes, credits):
-        """最终动作使用最新细层 Q，依次考虑停滞保护和可选复核。"""
+    def _root_scores(self, graph, missing):
         index = graph.root
         # scores[j] 是第 j 个候选的 Q。argmax 得到下标，停滞保护和复核可能改选。
         scores = uncertainty.estimates(graph, index, self.c, self.layer_decay)
         if self.c.root_extra_iterations:
             # 细图每条边历时一步。到上限仍缺值的概率按失败价值 −1 保守评分，
             # 不把临时估计写回格点表，不改变扩散概率或已赋的零值。
-            scores = scores - self.layer_decay * np.asarray(passes[-1]["missing"])
+            scores = scores - self.layer_decay * np.asarray(missing)
         # RiskConfig 先在格点 Q 上扣除不确定性。场景提供的上界最后施加，防止校准重新抬分。
         risk = None
         if hasattr(graph, "variance"):
@@ -203,10 +202,25 @@ class Planner:
             scores = calibration.calibrate(self, graph, scores, width)
         if risk is not None:
             scores = uncertainty.guard(self, graph, scores, risk)
-        chosen = policy.execution_choice(self, graph, index, scores, int(np.argmax(scores)))
+        return scores, risk
+
+    def _choose_action(self, graph, step, passes, credits):
+        """最终动作使用最新细层 Q，依次考虑停滞保护和可选复核。"""
+        index = graph.root
+        scores, risk = self._root_scores(graph, passes[-1].get("missing"))
+        blend = None
+        if getattr(self, "action_blend", None) is not None:
+            from .weighted import final_control
+
+            graph, scores, risk, chosen, blend = final_control(self, graph, scores, risk)
+        else:
+            chosen = int(np.argmax(scores))
+        chosen = policy.execution_choice(self, graph, index, scores, chosen)
         chosen, verification = policy.verify_execution(self, graph, index, scores, chosen)
         if risk is not None:
             verification["risk"] = risk
+        if blend is not None:
+            verification["blend"] = blend
         action = graph.rows[index][chosen].action
         candidates = [(row.action, float(scores[j])) for j, row in enumerate(graph.rows[index])]
         return Decision(self.plan_root, step, action, passes, credits, candidates, verification)

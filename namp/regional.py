@@ -1,5 +1,7 @@
 """Incremental NAMP with a single trajectory-local field of regional estimates."""
 
+from dataclasses import replace
+
 from .config import Config
 from .incremental import IncrementalPlanner
 from .inheritance import geometry
@@ -42,9 +44,24 @@ class RegionalMemory:
 class RegionPlanner(IncrementalPlanner):
     """The full planner with region-based reads, backups and fixed anchors."""
 
-    def __init__(self, env, cfg=Config(), *, anchors=(), engine=None, root_only=None):
+    def __init__(
+        self, env, cfg=Config(), *, anchors=(), engine=None, root_only=None, control=None
+    ):
         if engine is None:
             engine = "matrix" if cfg.use_b else getattr(env, "regional_engine", "matrix")
+        self.action_blend = None
+        if engine == "direct":
+            from .weighted import ActionBlend
+
+            if control is None and cfg.fit:
+                control = ActionBlend()
+            if isinstance(control, ActionBlend):
+                self.action_blend = control
+                cfg = replace(cfg, fit=False)
+            elif control not in (None, "legacy_fit"):
+                raise ValueError("invalid direct control rule")
+        elif control is not None:
+            raise ValueError("control selection requires direct dynamics")
         if engine == "direct" and cfg.use_b:
             raise ValueError("direct planning requires a physical dynamics oracle")
         if engine not in ("matrix", "reference", "fast", "cached", "batch", "mapped", "direct"):
@@ -70,8 +87,11 @@ class RegionPlanner(IncrementalPlanner):
             self.memory.field_type = MappedField
         if engine == "direct":
             from .direct import DirectUpdates
+            from .weighted import WeightedUpdates
 
-            self.updates_factory = DirectUpdates
+            self.updates_factory = (
+                DirectUpdates if self.action_blend is None else WeightedUpdates
+            )
             self.root_predictions = {}
 
     def plan(self, *, alternative_level=None):

@@ -34,7 +34,13 @@ def job(spec):
     path = folder / f"{c}_{mode}_{engine}.json.gz"
     if path.exists():
         return
-    z = run(c, ARMS[engine], mode, engine=engine)
+    z = run(
+        c,
+        ARMS[engine],
+        mode,
+        engine=engine,
+        control="legacy_fit" if engine == "direct" else None,
+    )
     z["engine"] = engine
     _save(path, z)
     print(c, mode, engine, len(z.get("records", ())), flush=True)

@@ -5,8 +5,10 @@ from .environment import Environment
 from .episode import run_episode
 from .regional import RegionPlanner
 from .regions import AnchorRegion, RegionField
+from .weighted import ActionBlend
 
 __all__ = [
+    "ActionBlend",
     "Config",
     "FixedConfig",
     "RiskConfig",

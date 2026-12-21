@@ -73,7 +73,10 @@ def inspect(out, z):
         assert z["action"] in [v[0] for v in z["candidates"]]
     if arm.startswith("off"):
         assert count.get("covered", 0) + count.get("missing", 0) == 0
-    if not arm.endswith("all"):
+    if arm == "off_weighted":
+        # Weighted controls can add a candidate anywhere without a curve fit.
+        assert not count.get("solves", 0)
+    elif not arm.endswith("all"):
         assert count.get("other_extra", 0) == 0
     if arm.endswith("none"):
         assert not count.get("solves", 0) and not count.get("root_extra", 0)
