@@ -11,6 +11,10 @@ python -m scenarios.walkthrough
 - [scenarios](scenarios/) 定义储罐动力学、锚点、任务评分、成功条件与存档位置。
 - [experiments](experiments/) 组织多条训练流和对照实验。[benchmarks](benchmarks/) 核对历史结果。[tests](tests/) 包含独立于储罐的一维任务。
 
+## R173 条件双档复核与回退
+
+[五组闭环、首次分歧与分时段计费](portability173/README.md) 在 32 个新种子的两条训练流中，条件双档完成 13/64 条，原始 NAMP 完成 9/64 条。配对成功率差的 95% 区间包含零，平均每步计费为原始组的 6.08 倍。条件双档与固定双档首次调档不同的 57 对轨迹中，29 对在分歧前已无安全续路。
+
 ## R172 行为价值可比性与动态复核
 
 [调度对照、估值误差和完成档数分析](portability172/README.md) 在 256 个相同决策点中，动态复核比固定双档少 30 次未复核档入选，最优命中由 82 次增至 90 次。闭环成功 13/64，基线和固定双档均为 15/64。限制候选范围在查完一档和两档时效果相反。运行 `python -m benchmarks.schedule172` 与 `python -m benchmarks.schedule172_budget` 核对。
