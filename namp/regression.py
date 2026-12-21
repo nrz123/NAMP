@@ -25,7 +25,8 @@ def _match(projection, graph, index, parent_row, tau):
 def _inherit(planner, graph, parent, selected, counts):
     """仅传递本轮已更新的父点。规律相似度和真实样本数调节融合权重。"""
     cfg = planner.c
-    projection = Projection(graph.law_view(), parent.exp)
+    project = planner.increment.projection if hasattr(planner, "increment") else Projection
+    projection = project(graph.law_view(), parent.exp)
     inherited = {}
     for i, point in enumerate(graph.points):
         # i 是细图编号，j 是同一位置在父图的编号。只有本轮已有选择记录的父点才能传值。

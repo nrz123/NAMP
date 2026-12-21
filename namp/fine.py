@@ -114,7 +114,13 @@ def model(planner, active, fit_groups=None):
         rows[0].append(_cached_row(planner, groups[0][0], target, True))
 
     def assemble():
-        graph = planner.attach_values(Model(groups, rows, planner.fine_exp, points))
+        updates = getattr(planner, "increment", None)
+        graph = (
+            Model(groups, rows, planner.fine_exp, points)
+            if updates is None
+            else updates.model(planner, groups, rows, planner.fine_exp, points)
+        )
+        planner.attach_values(graph)
         # 同一轮可能先增长、再补点重建，所有细图都要使用同一个根动作。
         if target is not None:
             graph.root_choice = next(j for j, r in enumerate(rows[0]) if r.action == target)
@@ -204,6 +210,8 @@ def _admit(planner, active, graph, edges):
 
 def build(planner: Planner, root):
     """从根出发，逐层建立细图并保存概率链。返回源样本、最终细图和可直接使用的链。"""
+    if hasattr(planner, "increment"):
+        planner.increment.begin()
     active = [root]
     planner.point_budget = planner.c.budget
     chain = ForwardChain(0)  # active 的第一个状态是根，后续只向末尾追加
@@ -220,6 +228,8 @@ def build(planner: Planner, root):
         selected = graph.plan_select()
         for i in chain.mass:
             expanded_rows[i] = graph.rows[i][selected[i]]
+        if hasattr(graph, "capture"):
+            graph.capture(chain)
         chain.advance(graph, selected, admit)
 
     planner.metrics["fine_build_unique_expanded"] += len(expanded_rows)
@@ -232,8 +242,12 @@ def build(planner: Planner, root):
     # 若先前预算外的点后来入图，它的首次到达深度可能提前，必须按最终图再算。
     if changed or not chain.seen_unknown.isdisjoint(graph.point_ix):
         planner.metrics["fine_chain_rebuilds"] += 1
+        if hasattr(graph, "snapshots"):
+            graph.snapshots.clear()
         result = diffuse(planner, graph)
     else:
         planner.metrics["fine_chain_reuses"] += 1
+        if hasattr(graph, "remember"):
+            graph.remember(chain, selected)
         result = chain.save(planner, graph, selected)
     return active, graph, result

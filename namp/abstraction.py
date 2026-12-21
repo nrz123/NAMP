@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import math
 from collections import Counter, defaultdict
+from functools import partial
 from typing import TYPE_CHECKING
 
 import numpy as np
@@ -126,32 +127,41 @@ class Projection:
 
 
 def _direct_rows(planner, projection):
-    rows = []
-    for children in projection.buckets.values():
-        choices = []
-        # 同一粗点的不同下层来源分别建行。上层可在这些规律中选择，无需知道物理控制量。
-        for index in children:
-            source = projection.lower.rows[index]
-            row = _abstract_row(
-                planner,
-                projection.law(index, source.prob),
-                projection.law(index, source.validation),
-                ("abstract", index),
-                inferred=source.inferred,
-            )
-            row.samples = source.samples
-            row.front = projection.route(index, row.law)
-            # 只投影有直接证据的奖励。零位移已移除，邻居插值也不产生过门证据。
-            for (label, duration), reward in source.rewards.items():
-                edge = projection.label(index, label), duration
-                if edge in row.law:
-                    row.rewards[edge] = row.rewards.get(edge, 0.0) + reward
-            if any(event_of(label) == GOAL for label, _ in row.prob):
-                row.anchors = set(source.anchors)
-            choices.append(row)
-        apply_support(planner.c, choices)
-        rows.append(choices)
-    return rows
+    updates = getattr(planner, "increment", None)
+    if updates is not None:
+        return [
+            updates.bucket(planner, projection, children, _direct_group)
+            for children in projection.buckets.values()
+        ]
+    return [
+        _direct_group(planner, projection, children) for children in projection.buckets.values()
+    ]
+
+
+def _direct_group(planner, projection, children):
+    choices = []
+    # 同一粗点的不同下层来源分别建行。上层可在这些规律中选择，无需知道物理控制量。
+    for index in children:
+        source = projection.lower.rows[index]
+        row = _abstract_row(
+            planner,
+            projection.law(index, source.prob),
+            projection.law(index, source.validation),
+            ("abstract", index),
+            inferred=source.inferred,
+        )
+        row.samples = source.samples
+        row.front = projection.route(index, row.law)
+        # 只投影有直接证据的奖励。零位移已移除，邻居插值也不产生过门证据。
+        for (label, duration), reward in source.rewards.items():
+            edge = projection.label(index, label), duration
+            if edge in row.law:
+                row.rewards[edge] = row.rewards.get(edge, 0.0) + reward
+        if any(event_of(label) == GOAL for label, _ in row.prob):
+            row.anchors = set(source.anchors)
+        choices.append(row)
+    apply_support(planner.c, choices)
+    return choices
 
 
 def _interpolate(planner, graph, target, selected):
@@ -177,7 +187,10 @@ def abstract_model(planner: Planner, lower: LawView, exp) -> Model:
     if np.any(scale < source) or np.array_equal(scale, source):
         raise ValueError("strict coarsening required")
     planner.metrics["law_abstraction_attempts"] += 1
-    projection = Projection(lower, scale)
+    updates = getattr(planner, "increment", None)
+    projection = (
+        Projection(lower, scale) if updates is None else updates.projection(lower, scale)
+    )
     points = list(projection.buckets)
     groups = list(projection.buckets.values())
     rows = _direct_rows(planner, projection)
@@ -186,7 +199,8 @@ def abstract_model(planner: Planner, lower: LawView, exp) -> Model:
 
     def assemble():
         # 新点只改变图索引和可达性，不会改变已投影的概率行。
-        graph = Model(
+        create = Model if updates is None else partial(updates.model, planner)
+        graph = create(
             groups.copy(),
             rows.copy(),
             scale,

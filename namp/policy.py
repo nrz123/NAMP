@@ -23,6 +23,9 @@ def bind_bonus(planner, graph):
         -cfg.anchor_rate * len(planner.branch_anchors)
     )
     visits = planner.visits[graph.cache_key]
+    if getattr(graph, "refresh", None) is not None:
+        graph.refresh_bonus(beta, visits)
+        return
     bonus = np.zeros_like(graph.b)
     for i, rows in enumerate(graph.rows):
         for j, row in enumerate(rows):

@@ -45,6 +45,14 @@ class ForwardChain:
 
     def _edges(self, graph, selected):
         """每条边只做一次坐标还原和概率乘法。"""
+        if hasattr(graph, "products_for") and graph.source_exp is not None:
+            for i, weight in self.mass.items():
+                j = int(selected[i])
+                for edge in graph.products_for(i, j, weight):
+                    if edge[1] == GOAL and edge[3] > 0:
+                        self.anchors.update(graph.rows[i][j].anchors)
+                    yield edge
+            return
         for i, weight in self.mass.items():
             row = graph.rows[i][selected[i]]
             for edge, probability in row.prob.items():
@@ -117,6 +125,8 @@ def diffuse(planner: Planner, graph):
         planner.metrics["chain_cache_hits"] += 1
         return cached
 
+    if hasattr(graph, "resume"):
+        return graph.resume(planner, selected)
     chain = ForwardChain(graph.root)
     for _ in range(planner.c.depth):
         if not chain.mass:
