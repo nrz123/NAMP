@@ -214,7 +214,7 @@ def abstract_model(planner: Planner, lower: LawView, exp) -> Model:
         return planner.attach_values(graph)
 
     graph = assemble()
-    limit = planner.c.interp_budget
+    limit = 0 if getattr(planner, "engine", None) == "direct" else planner.c.interp_budget
     if not planner.c.independent_interp:
         limit = min(limit, planner.point_budget - direct)
     for _ in range(limit):

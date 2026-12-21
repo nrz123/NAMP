@@ -133,7 +133,11 @@ class Planner:
                 chain = diffuse(self, coarse)
 
             # 第 3 步  仅在粗层请求到新细格点时，按原尺度重新投影补点后的图。
-            additions = frontier.find_additions(self, levels)
+            additions = (
+                []
+                if getattr(self, "engine", None) == "direct"
+                else frontier.find_additions(self, levels)
+            )
             if additions:
                 active.extend(additions)
                 levels = [fine.model(self, active)]

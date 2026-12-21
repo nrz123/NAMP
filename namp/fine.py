@@ -91,6 +91,8 @@ def _make_row(planner, k, action, fitted):
 
 
 def _cached_row(planner, k, action, fitted=False):
+    if getattr(planner, "engine", None) == "direct":
+        return planner.increment.row(planner, k, action)
     # 细层行建好后只读。粗层基于 law_view 的副本创建自己的行。
     key = (planner.boundary.point(k), action, fitted)
     if key not in planner.row_cache:
@@ -106,7 +108,9 @@ def model(planner, active, fit_groups=None):
     groups = list(buckets.values())
     points = list(buckets)
     # rows[i][j] 对应格点 points[i] 的第 j 个动作。先计算代表动作，再尝试补充拟合动作。
-    if getattr(planner, "engine", "reference") != "reference":
+    if getattr(planner, "engine", None) == "direct":
+        rows = [planner.increment.representatives(planner, group[0]) for group in groups]
+    elif getattr(planner, "engine", "reference") != "reference":
         from .matrix import representative_rows
 
         rows = [representative_rows(planner, group[0], _cached_row) for group in groups]
@@ -135,7 +139,7 @@ def model(planner, active, fit_groups=None):
         return graph
 
     fast_root = (
-        getattr(planner, "engine", None) in ("fast", "cached", "batch", "mapped")
+        getattr(planner, "engine", None) in ("fast", "cached", "batch", "mapped", "direct")
         and getattr(planner, "fit_root_only", False)
         and planner.c.fit
         and not fixed_fit
@@ -177,7 +181,7 @@ def model(planner, active, fit_groups=None):
             planner.increment.root_fit = control
         if any(control == row.action for row in rows[i]):
             continue
-        # 只有新动作才需要追加一行。它的 Q 要从采样转移算出，拟合峰值只用于提议动作。
+        # 只有新动作才需要追加一行。它的 Q 要从实际转移规律算出，拟合峰值只用于提议动作。
         rows[i].append(_cached_row(planner, group[0], control, True))
         planner.metrics["continuous_proposals"] += 1
         changed = True
@@ -185,7 +189,7 @@ def model(planner, active, fit_groups=None):
 
 
 def _fit_control(choices, values):
-    """只提出候选。拟合峰值仍要经过与代表动作相同的采样。"""
+    """只提出候选。拟合峰值仍要经过与代表动作相同的动力学评估。"""
     initial_action = choices[int(values.argmax())].action
     features = np.stack([basis(row.action) for row in choices])
     # 解带小量正则化的最小二乘，降低样本不足或特征相关导致的数值不稳定。
@@ -229,12 +233,14 @@ def _rank(planner, active, graph, arrivals, witnesses):
     cfg = planner.c
     ranked = arrivals.most_common()
     masses = [weight for point, weight in ranked if witnesses[point]]
-    limit = max(2, int(0.8 * planner.point_budget))
+    # Direct planning uses the full grid allowance during normal forward expansion.
+    share = 1.0 if getattr(planner, "engine", None) == "direct" else 0.8
+    limit = max(2, int(share * planner.point_budget))
     while planner.point_budget < cfg.budget_cap:
         if sum(masses[max(0, limit - graph.n) :]) <= cfg.omitted_limit:
             break
         planner.point_budget = min(2 * planner.point_budget, cfg.budget_cap)
-        limit = max(2, int(0.8 * planner.point_budget))
+        limit = max(2, int(share * planner.point_budget))
         planner.metrics["budget_increases"] += 1
     planner.metrics["peak_budget"] = max(planner.metrics["peak_budget"], planner.point_budget)
 
@@ -282,7 +288,7 @@ def build(planner: Planner, root):
     # 补齐最后一层和其余格点的拟合动作。动作编号相同也可能对应不同拟合值，
     # 因此直接核对缓存中的 Row 对象。未展开的末层行为不影响前向传播。
     complete = not planner.c.fit or (
-        getattr(planner, "engine", None) in ("fast", "cached", "batch", "mapped")
+        getattr(planner, "engine", None) in ("fast", "cached", "batch", "mapped", "direct")
         and getattr(planner, "fit_root_only", False)
     )
     if (

@@ -38,11 +38,15 @@ def record_transition(planner, root, action, target):
     """执行后校正采样证据。方向网络和树的反馈另按窗口结算。"""
     sim = planner.boundary
     source = sim.point(root)
-    key = row_key(planner, root, action)
-    # 取出执行前的预测样本来核对真实结果，同时让此行下次查询时重新估计。
-    samples = planner.raw.pop(key)
     actual = label(planner, source, target)
-    known = any(label(planner, source, h) == actual for group in samples for h in group)
+    direct = getattr(planner, "engine", None) == "direct"
+    if direct:
+        known = label(planner, source, planner.root_predictions[action]) == actual
+        planner.root_predictions.clear()
+    else:
+        key = row_key(planner, root, action)
+        samples = planner.raw.pop(key)
+        known = any(label(planner, source, h) == actual for group in samples for h in group)
     planner.metrics["novel_outcomes"] += int(not known)
     if sim.b is not None:
         residual = sim.local(target) - sim.b.predict(sim.local(root), np.asarray(action, float))
@@ -56,7 +60,7 @@ def record_transition(planner, root, action, target):
         planner.observed_transitions.add(evidence)
         planner.observations[source] += 1
     # 整格均匀分布始终覆盖整个格子，重复出发不会使样本向某个位置集中。
-    if planner.c.gaussian_sigma is not None:
+    if not direct and planner.c.gaussian_sigma is not None:
         _observe_offset(planner, source, sim.local(root))
 
 

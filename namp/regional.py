@@ -42,8 +42,12 @@ class RegionalMemory:
 class RegionPlanner(IncrementalPlanner):
     """The full planner with region-based reads, backups and fixed anchors."""
 
-    def __init__(self, env, cfg=Config(), *, anchors=(), engine="matrix", root_only=None):
-        if engine not in ("matrix", "reference", "fast", "cached", "batch", "mapped"):
+    def __init__(self, env, cfg=Config(), *, anchors=(), engine=None, root_only=None):
+        if engine is None:
+            engine = "matrix" if cfg.use_b else getattr(env, "regional_engine", "matrix")
+        if engine == "direct" and cfg.use_b:
+            raise ValueError("direct planning requires a physical dynamics oracle")
+        if engine not in ("matrix", "reference", "fast", "cached", "batch", "mapped", "direct"):
             raise ValueError("unknown regional planning engine")
         if root_only is not None:
             self.fit_root_only = root_only
@@ -59,13 +63,20 @@ class RegionPlanner(IncrementalPlanner):
         super().__init__(env, cfg)
         self.memory = RegionalMemory(anchors)
         self.memory.indexed = engine != "reference"
-        if engine == "mapped":
+        if engine in ("mapped", "direct"):
             from .mapped import MappedField, MappedUpdates
 
             self.updates_factory = MappedUpdates
             self.memory.field_type = MappedField
+        if engine == "direct":
+            from .direct import DirectUpdates
+
+            self.updates_factory = DirectUpdates
+            self.root_predictions = {}
 
     def plan(self, *, alternative_level=None):
+        if self.engine == "direct":
+            self.root_predictions.clear()
         if self.engine != "reference":
             self.regions.start_queries()
             self.boundary._event_cache = {}
@@ -73,7 +84,7 @@ class RegionPlanner(IncrementalPlanner):
             return super().plan(alternative_level=alternative_level)
         finally:
             self.boundary._event_cache = None
-            if self.engine == "mapped":
+            if self.engine in ("mapped", "direct"):
                 self.regions.release_queries()
 
     def execute(self, decision):

@@ -76,7 +76,12 @@ def estimates(graph, i, cfg, decay):
     rows = graph.rows[i]
     q = graph.scores(i)[: len(rows)]
     weight = getattr(cfg, "cross_weight", 0.0)
-    if not weight or graph.source_exp is not None or graph.dead(i):
+    if (
+        not weight
+        or graph.source_exp is not None
+        or getattr(graph, "deterministic", False)
+        or graph.dead(i)
+    ):
         return q
     for j, row in enumerate(rows):
         other = -row.cost

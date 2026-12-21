@@ -35,12 +35,18 @@ def settings(arm):
 
 def describe(p, d):
     counters = {}
-    if getattr(p, "engine", None) == "mapped":
+    if getattr(p, "engine", None) == "direct":
+        counters["direct"] = dict(
+            rows=p.metrics["direct_rows"],
+            banks=len(p.sample_banks),
+            refinements=p.metrics["sample_refinements"],
+        )
+    if getattr(p, "engine", None) in ("mapped", "direct"):
         f = p.regions
         counters["mapping"] = {
             k: getattr(f, k) for k in ("bound", "batched", "batches", "rebound", "possible")
         }
-    if getattr(p, "engine", None) in ("cached", "batch", "mapped"):
+    if getattr(p, "engine", None) in ("cached", "batch", "mapped", "direct"):
         counters["reuse"] = {
             k: p.metrics[k]
             for k in (

@@ -20,6 +20,7 @@ def representatives():
 
 
 class Hover(Navigation):
+    regional_engine = "direct"
     actions = representatives()
     limit = 16
     substeps = 6
