@@ -1,0 +1,13 @@
+source,lead,n,zero_fail,full_u,all_zero_fail,all_full_u
+signals,,666,665,602,634,575
+signals,0,57,56,56,50,50
+signals,1,57,57,57,53,53
+signals,2,57,57,57,56,56
+signals,3,57,57,57,53,53
+signals,4,57,57,57,56,56
+nominal_signals,,373,373,373,,
+nominal_signals,0,137,137,137,,
+nominal_signals,1,89,89,89,,
+nominal_signals,2,51,51,51,,
+nominal_signals,3,27,27,27,,
+nominal_signals,4,10,10,10,,
