@@ -1,0 +1,6 @@
+arm,n,original_optimal,original_cut,original_excluded,cut_harmed,excluded_harmed,harmed,saved,first_optimal,false_before,false_after,lighter,wrong_direction,further,missed,mean_penalty
+A,252,94,0,0,0,0,0,0,0,0,0,0,0,0,0,
+B,252,94,77,0,48,0,48,33,92,77,77,0,27,41,51,0.323630646723
+C,252,94,77,0,50,0,50,33,92,77,77,17,27,41,55,0.313481407508
+D,252,94,77,0,47,0,47,33,92,77,77,21,27,41,51,0.302101980693
+E,252,94,76,0,47,0,47,33,92,77,76,35,27,40,53,0.291451090825

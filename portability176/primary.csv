@@ -1,0 +1,4 @@
+group,contrast,metric,n,d,lo,hi,up,down,p,holm
+episodes,C-B,success,64,0.03125,0.0,0.078125,2,0,0.5,1
+episodes,D-B,success,64,0.03125,0.0,0.078125,2,0,0.5,1
+episodes,E-B,success,64,0.0,-0.0625,0.0625,2,2,1.0,1
