@@ -1,0 +1,17 @@
+seed,distance,step,first_depth,levels,min_remaining,horizontal_bound,impossible,within_limit,via_inferred,max_mass,fine_depth,prior_hit,same_fine_hit,first_fine_hit,delta_v,delta_q,best_changed,action_changed,post,masked_once,masked_all,action_only,screened,new_beyond
+197222,2.4,1,11,1|2,1.95,22.42036158,False,True,True,0.9755154278,10,False,False,False,-0.0850777912,0.95598696,False,True,0,-1,-1,1,True,True
+197245,2.4,1,11,1,1.95,22.11307368,False,True,True,1,10,False,False,False,0.7337783577,0.9852671556,True,True,1,-1,1,-1,True,True
+197204,3.6,3,12,1,2.667417577,26.58212194,False,True,True,0.06387408843,10,False,False,False,0.01107963708,0.006641701039,False,False,0,0,0,0,True,True
+197204,3.6,11,9,1|2|3,1.061455717,14.71001424,False,False,True,1,10,True,False,False,0.151175887,0.869878268,True,True,0,0,0,0,False,False
+197205,3.6,4,10,2,2.403356435,18.71658828,False,True,True,1,10,False,False,False,0.001800351872,0.0005509697979,False,True,-1,0,0,0,True,False
+197209,3.6,2,11,1|2,2.920306287,22.48400754,False,True,True,1,10,False,True,False,-0.08174624437,1.755387788,True,True,1,1,1,1,False,False
+197216,3.6,1,12,1,3.15,26.81010541,False,True,True,0.7566226929,10,False,False,False,0.2560199565,0.9314128207,True,True,1,1,0,1,True,True
+197226,3.6,1,2,2|3,3.15,1.162324237,True,True,False,1,10,False,False,False,0.7163827332,0.7923475591,True,True,1,1,1,1,False,False
+197231,3.6,1,11,1,3.15,22.31291899,False,True,True,1,10,False,False,False,0.5340743074,0.7117294301,False,True,-1,1,-1,1,True,True
+197233,3.6,7,11,1,1.759702001,22.46755501,False,False,True,0.6038253751,10,False,False,False,0.05369487057,0,False,True,0,0,0,1,False,False
+197237,3.6,2,12,1,2.944596189,25.94705436,False,True,True,1,10,False,False,False,0.08673029512,0.3821238427,False,True,0,0,0,0,True,True
+197241,3.6,2,12,1,2.874358415,27.07965812,False,True,True,0.2459351207,10,False,False,False,0.30468401,0.4595956107,False,True,0,1,0,0,True,True
+197241,3.6,3,11,1,2.615382155,23.20023683,False,True,True,0.825887605,10,True,False,False,0.1337821236,0.1078581839,True,True,0,-1,0,-1,True,False
+197244,3.6,1,12,1|2,3.15,26.91260379,False,True,True,1,10,False,True,True,0.4271971682,0.9894333007,True,True,1,1,1,1,False,False
+197244,3.6,2,11,1|2,2.881429241,22.96104169,False,True,True,1,10,True,False,True,0.03326009582,0.1251369794,False,False,1,1,1,1,True,False
+197246,3.6,1,11,1|2,3.15,22.60400187,False,True,True,0.825887605,10,False,False,False,0.3295220248,0.4900081352,False,False,1,1,1,1,True,True
