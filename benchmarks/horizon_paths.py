@@ -63,13 +63,14 @@ def supported(edges, dst, event):
     )
 
 
-def horizon(levels, frame, s):
+def horizon(levels, frame, s, *, allow_inferred_root=False):
     """按实际展开层对齐，格点命中且该条边具有相符事件，方可计数。"""
     g = levels[-1]
     rows = {tuple(g["points"][i]): (i, d, edges) for i, d, _, _, edges in g["rows"]}
     raw = max(d for i, d, edges in rows.values())
     first, _ = source(levels, g["root"])
-    assert first is not None
+    # R178 允许间接来源落在下层插值点。此时直接可重放前缀为零。
+    assert first is not None or allow_inferred_root
 
     def check(mode):
         live = {s}

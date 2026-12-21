@@ -1,0 +1,15 @@
+family,arm,ref,scope,metric,n,up,down,delta,low,high,p,holm
+grid,B12,A12,episodes,success,64,3,4,-0.015625,-0.09375,0.078125,1.0,1.0
+grid,C12,A12,episodes,success,64,4,7,-0.046875,-0.15625,0.078125,0.6171875,1.0
+grid,D12,A12,episodes,success,64,6,6,0.0,-0.125,0.125,1.0,1.0
+grid,E12,A12,episodes,success,64,1,0,0.015625,0.0,0.046875,1.0,1.0
+depth,A24,A12,episodes,success,64,2,6,-0.0625,-0.15625,0.015625,0.3125,1.0
+depth,A48,A12,episodes,success,64,2,6,-0.0625,-0.15625,0.015625,0.3125,1.0
+depth,B24,B12,episodes,success,64,3,6,-0.046875,-0.15625,0.0625,0.59375,1.0
+depth,B48,B12,episodes,success,64,3,6,-0.046875,-0.15625,0.0625,0.59375,1.0
+depth,C24,C12,episodes,success,64,1,6,-0.078125,-0.171875,0.0,0.1875,1.0
+depth,C48,C12,episodes,success,64,1,6,-0.078125,-0.171875,0.0,0.1875,1.0
+depth,D24,D12,episodes,success,64,3,8,-0.078125,-0.171875,0.03125,0.234375,1.0
+depth,D48,D12,episodes,success,64,4,8,-0.0625,-0.15625,0.046875,0.3984375,1.0
+depth,E24,E12,episodes,success,64,3,8,-0.078125,-0.1875,0.03125,0.2734375,1.0
+depth,E48,E12,episodes,success,64,3,8,-0.078125,-0.1875,0.03125,0.2734375,1.0
