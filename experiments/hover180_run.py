@@ -27,6 +27,15 @@ class Meter(Hover):
             raise Exhausted
         return super().predict(s, a)
 
+    def predict_many(self, states, actions):
+        remaining = max(0, self.ceiling - (self.calls - self.steps))
+        if len(states) > remaining:
+            # Charge the exact affordable prefix, just like sequential prediction.
+            if remaining:
+                super().predict_many(states[:remaining], actions[:remaining])
+            raise Exhausted
+        return super().predict_many(states, actions)
+
     def step(self, a):
         self.ceiling += 1
         return super().step(a)

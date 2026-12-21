@@ -241,7 +241,10 @@ def representative_rows(planner, handle, cached_row):
     blocks = planner.increment.blocks
     key = planner.boundary.point(handle)
     if key not in blocks:
-        samples = [raw_row(planner, handle, a) for a in planner.actions]
+        if hasattr(planner.increment, "prepare_rows"):
+            samples = planner.increment.prepare_rows(planner, handle)
+        else:
+            samples = [raw_row(planner, handle, a) for a in planner.actions]
         planner.boundary.prepare_points(
             k for splits in samples for split in splits for k in split
         )

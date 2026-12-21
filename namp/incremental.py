@@ -167,12 +167,15 @@ class DynamicModel(Model):
         dead_changes = {i for i in range(keep) if dead[i] != self._dead[i]}
         # Keep identical logical shapes/strides for the original NumPy reduction.
         a = min(self.maxa, width)
-        D = np.zeros((n, width, n))
-        b = np.full((n, width), -np.inf)
-        bonus = np.zeros_like(b)
-        D[:keep, :a, :keep] = self.D[:keep, :a, :keep]
-        b[:keep, :a] = self.b[:keep, :a]
-        bonus[:keep, :a] = self.bonus[:keep, :a]
+        if hasattr(self, "patch_buffers"):
+            D, b, bonus = self.patch_buffers(planner, n, width, keep, a)
+        else:
+            D = np.zeros((n, width, n))
+            b = np.full((n, width), -np.inf)
+            bonus = np.zeros_like(b)
+            D[:keep, :a, :keep] = self.D[:keep, :a, :keep]
+            b[:keep, :a] = self.b[:keep, :a]
+            bonus[:keep, :a] = self.bonus[:keep, :a]
         self.refresh = set()
         self.dirty.update(range(keep, self.n))
         changed = set()

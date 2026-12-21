@@ -39,17 +39,19 @@ TRACK = {
 }
 
 
-def profile(engine):
+def profile(
+    engine, *, track=TRACK, cases=(184103, 184121, 184151), arm="off_root", cpu_clock=None
+):
     from functools import partial
 
-    cfg, cls = settings("off_root")
-    pr = cProfile.Profile()
+    cfg, cls = settings(arm)
+    pr = cProfile.Profile() if cpu_clock is None else cProfile.Profile(cpu_clock)
     signatures = []
     with (
         patch.object(trial, "Planner", partial(cls, engine=engine)),
         patch.object(trial, "CFG", cfg),
     ):
-        for c in (184103, 184121, 184151):
+        for c in cases:
             e = Meter(c)
             p, _ = trial.setup(e, "auto")
             with (
@@ -57,8 +59,8 @@ def profile(engine):
                 training_session(p, Path(tmp) / "r.gz", source=trial.snapshot(trial.stream(c))),
             ):
                 p.branch += 1
-                for _ in range(5):
-                    e.ceiling = e.calls - e.steps + CAP
+                for i in range(5):
+                    e.ceiling = (e.calls - e.steps if i else 0) + CAP
                     pr.enable()
                     a, d, _, stop, _, _ = trial.decide(e, p, None, None, None)
                     pr.disable()
@@ -70,7 +72,7 @@ def profile(engine):
     s = pstats.Stats(pr).strip_dirs()
     rows = [(engine, "total", "total", s.total_calls, s.total_tt, s.total_tt)]
     for (file, _, func), (_, n, t, cum, _) in sorted(s.stats.items()):
-        if (file, func) in TRACK:
+        if (file, func) in track:
             rows.append((engine, file, func, n, t, cum))
     return rows, signatures
 

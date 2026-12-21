@@ -34,7 +34,27 @@ def settings(arm):
 
 
 def describe(p, d):
+    counters = {}
+    if getattr(p, "engine", None) in ("cached", "batch"):
+        counters["reuse"] = {
+            k: p.metrics[k]
+            for k in (
+                "graph_patches",
+                "buffer_grows",
+                "buffer_reuses",
+                "outside_reuses",
+                "edge_reuses",
+                "selection_reuses",
+                "c_input_hits",
+                "c_input_builds",
+                "c_local_shared",
+                "batch_queries",
+                "batch_launches",
+                "oracle_samples",
+            )
+        }
     return dict(
+        **counters,
         decision=_digest([d.action, d.passes, d.candidates, d.verification]),
         fits=len(p.fit_cache),
         candidates=len(d.candidates),

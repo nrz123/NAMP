@@ -151,5 +151,17 @@ class FineDynamics:
             s = self.env.predict(self._states[handle], np.asarray(action, float))
         return self.register(s)
 
+    def transition_batch(self, sources, actions):
+        """Cartesian product in action-major order. Only for explicit physical oracles."""
+        if self.b is not None:
+            raise ValueError("batch prediction requires a physical oracle")
+        states = np.asarray([self._states[h] for h in sources])
+        targets = self.env.predict_many(
+            np.tile(states, (len(actions), 1)), np.repeat(actions, len(sources), axis=0)
+        )
+        if targets.shape != (len(actions) * len(sources), states.shape[1]):
+            raise ValueError("invalid batch oracle output")
+        return [self.register(s) for s in targets]
+
     def step(self, action):
         return self.register(self.env.step(np.asarray(action, float)))

@@ -42,12 +42,16 @@ class RegionPlanner(IncrementalPlanner):
     """The full planner with region-based reads, backups and fixed anchors."""
 
     def __init__(self, env, cfg=Config(), *, anchors=(), engine="matrix", root_only=None):
-        if engine not in ("matrix", "reference", "fast"):
+        if engine not in ("matrix", "reference", "fast", "cached", "batch"):
             raise ValueError("unknown regional planning engine")
         if root_only is not None:
             self.fit_root_only = root_only
         self.engine = engine
-        if engine != "reference":
+        if engine in ("cached", "batch"):
+            from .reuse import CachedUpdates
+
+            self.updates_factory = CachedUpdates
+        elif engine != "reference":
             from .matrix import MatrixUpdates
 
             self.updates_factory = MatrixUpdates

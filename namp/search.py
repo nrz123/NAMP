@@ -105,19 +105,32 @@ class Credit:
 
 def choose_direction(planner: Planner, graph, chain) -> Credit | None:
     """根据当前尺度的链选一次粗化方向。没有可扩维度时返回 None。"""
-    directions = candidates(planner, graph.exp)
-    if not len(directions):
-        return None
-    local = SparseChain.from_chain(graph, chain, planner.c.c_window)
-    features = key = local
-    matrix = local.matrix
+    updates = getattr(planner, "increment", None)
+    reuse = planner.c.paired_feedback and hasattr(updates, "inputs")
+    scale = tuple(graph.exp)
+    if reuse and scale in updates.slots:
+        directions, heads = updates.slots[scale]
+    else:
+        directions = candidates(planner, graph.exp)
+        if not len(directions):
+            return None
+        heads = output_heads(directions, graph.exp < planner.c.max_exp)
+        if reuse:
+            updates.slots[scale] = directions, heads
     old = None
+    if reuse:
+        local, features, matrix, key = updates.inputs(planner, graph, chain)
+    else:
+        local = SparseChain.from_chain(graph, chain, planner.c.c_window)
+        features = key = local
+        matrix = local.matrix
     if planner.c.paired_feedback:
-        env = planner.boundary.env
-        features, matrix, bins = adaptive_input(
-            graph, chain, planner.c, env.search_context(env.s)
-        )
-        key = replace(local, context=bins)
+        if not reuse:
+            env = planner.boundary.env
+            features, matrix, bins = adaptive_input(
+                graph, chain, planner.c, env.search_context(env.s)
+            )
+            key = replace(local, context=bins)
         old = planner.legacy.get((tuple(graph.exp), local))
         planner.metrics["local_root_only"] += int(len(local.entries) == 1)
         planner.metrics["full_root_only"] += int(len(features.entries) == 1)
@@ -133,7 +146,6 @@ def choose_direction(planner: Planner, graph, chain) -> Credit | None:
         node.restored = False
 
     # 同一节点再次出现时 C 可能已经学到了新信息，因此只复用历史统计，每次重算先验。
-    heads = output_heads(directions, graph.exp < planner.c.max_exp)
     prior = planner.C.prior(matrix, heads=heads)
     if planner.c.paired_feedback:
         if old:

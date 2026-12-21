@@ -203,7 +203,10 @@ def impacts(planner, k, action, targets):
 
 def estimate(planner, k, action, source, *, fitted, with_validation=False):
     cfg = planner.c
-    samples = raw_row(planner, k, action)
+    prepared = getattr(getattr(planner, "increment", None), "prepared", None)
+    samples = None if not prepared else prepared.get((source, action))
+    if samples is None:
+        samples = raw_row(planner, k, action)
     labels, validation = [], []
     while True:
         if getattr(planner, "engine", "reference") == "reference":

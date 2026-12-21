@@ -5,6 +5,7 @@ from math import atan2, cos, sin, sqrt
 
 import mujoco as mj
 import numpy as np
+from mujoco import rollout
 
 from .navigation import Navigation
 
@@ -88,6 +89,52 @@ class Hover(Navigation):
         n = sqrt(q[4] ** 2 + q[5] ** 2 + q[6] ** 2)
         f = 2 * atan2(n, q[3]) / n if n else 2.0
         return (*q[:3], q[4] * f, q[5] * f, q[6] * f, *v)
+
+    def predict_many(self, states, actions):
+        """One independent physical step per pair. Real wind and steps are untouched."""
+        x, u = np.asarray(states, dtype=float), np.asarray(actions, dtype=float)
+        n = len(x)
+        if x.shape != (n, 12) or u.shape != (n, 4):
+            raise ValueError("expected paired (N,12) states and (N,4) actions")
+        if not n:
+            return x.copy()
+        if not np.isfinite(x).all() or not np.isfinite(u).all():
+            raise ValueError("nonfinite rollout input")
+        self.calls += n
+        # The free body state is time, position, quaternion, linear/angular rates.
+        initial = np.zeros((n, 14))
+        initial[:, 1:4] = x[:, :3]
+        initial[:, 8:] = x[:, 6:]
+        r, p, w = x[:, 3:6].T
+        length = np.sqrt(r * r + p * p + w * w)
+        f = np.divide(
+            np.fromiter(map(sin, length / 2), float, n),
+            length,
+            out=np.full_like(length, 0.5),
+            where=length != 0,
+        )
+        initial[:, 4] = np.fromiter(map(cos, length / 2), float, n)
+        initial[:, 5:8] = x[:, 3:6] * f[:, None]
+        ctrl = np.empty((n, 4))
+        ctrl[:, 0] = 9.81 + 4 * u[:, 0]
+        ctrl[:, 1:3] = 0.018 * (48 * (0.5 * u[:, 1:3] - x[:, 3:5]) - 9 * x[:, 9:11])
+        ctrl[:, 3] = 0.032 * (26 * (0.7 * u[:, 3] - w) - 7 * x[:, 11])
+        y = rollout.rollout(
+            self.model, self.data, initial, control=ctrl[:, None, :], nstep=self.substeps
+        )[0][:, -1]
+        result = np.empty_like(x, dtype=float)
+        result[:, :3] = y[:, 1:4]
+        r, p, w = y[:, 5:8].T
+        length = np.sqrt(r * r + p * p + w * w)
+        f = np.divide(
+            2 * np.fromiter(map(atan2, length, y[:, 4]), float, n),
+            length,
+            out=np.full_like(length, 2.0),
+            where=length != 0,
+        )
+        result[:, 3:6] = y[:, 5:8] * f[:, None]
+        result[:, 6:] = y[:, 8:]
+        return result
 
     def event(self, s):
         x, y, z, r, p, w = s[:6]

@@ -16,8 +16,8 @@ from experiments.hover185 import CASES, ENGINES, LIMITS, MODES, ROOT
 from namp.training import _save
 
 
-def stage(folder, case):
-    return {m: {a: read(folder / f"{case}_{m}_{a}.json.gz") for a in ENGINES} for m in MODES}
+def stage(folder, case, engines=ENGINES):
+    return {m: {a: read(folder / f"{case}_{m}_{a}.json.gz") for a in engines} for m in MODES}
 
 
 def compare(case, mode, a, b, results):
@@ -51,15 +51,15 @@ def compare(case, mode, a, b, results):
     )
 
 
-def verify(out, case, data, meta):
-    ref = data["audit"]["reference"]
+def verify(out, case, data, meta, engines=ENGINES):
+    ref = data["audit"][engines[0]]
     assert set(data) == set(MODES)
     for m in MODES:
-        assert set(data[m]) == set(ENGINES)
+        assert set(data[m]) == set(engines)
         for engine, z in data[m].items():
             check_meta(z, ref, case, "on_all" if m == "full" else "off_root", meta["sources"])
             assert z["engine"] == engine
-    for engine in ENGINES:
+    for engine in engines:
         audit = data["audit"][engine]
         bucket = defaultdict(list)
         diag = inspect(bucket, audit)
@@ -70,7 +70,7 @@ def verify(out, case, data, meta):
             result = replay(out, data[mode][engine], mode, audit, diag)
             result["arm"] = engine
         crosscheck(data["main"][engine], data["long"][engine])
-    for a, b in combinations(ENGINES, 2):
+    for a, b in combinations(engines, 2):
         for mode in LIMITS:
             out["prefixes"].append(compare(case, mode, a, b, data[mode]))
         for mode in ("audit", "full"):
@@ -97,17 +97,17 @@ def verify(out, case, data, meta):
             )
 
 
-def summarize(out, cases):
+def summarize(out, cases, engines=ENGINES):
     index = {(r["mode"], r["case"], r["arm"]): r.copy() for r in out["episodes"]}
-    assert len(index) == len(cases) * len(ENGINES) * len(LIMITS)
+    assert len(index) == len(cases) * len(engines) * len(LIMITS)
     for mode in LIMITS:
-        common = [c for c in cases if all(index[mode, c, e]["delivered"] for e in ENGINES)]
-        for engine in ENGINES:
+        common = [c for c in cases if all(index[mode, c, e]["delivered"] for e in engines)]
+        for engine in engines:
             for panel, seeds in (("all", cases), ("common", common)):
                 if seeds:
                     rows = [index[mode, c, engine] for c in seeds]
                     out["summary"].append(describe(rows, mode, engine, panel))
-        for a, b in combinations(ENGINES, 2):
+        for a, b in combinations(engines, 2):
             for metric in ("ok", "strict", "timeout"):
                 contrast(out, mode, a, b, metric, index, cases, "all")
             if common:

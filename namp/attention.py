@@ -85,7 +85,7 @@ class SparseChain(ProbabilityTensor):
         object.__setattr__(self, "matrix", matrix)
 
 
-def adaptive_input(graph, chain, cfg, task):
+def adaptive_input(graph, chain, cfg, task, *, local=None):
     """扩大观察半径以保留所有首达点。坐标始终相对根点，不分配稠密张量。"""
     origin = graph.points[chain["root"]]
     radius = max(1, cfg.c_window // 2)
@@ -98,12 +98,14 @@ def adaptive_input(graph, chain, cfg, task):
         default=0,
     )
     width = 2 * max(radius, extent) + 1
-    full = SparseChain.from_chain(graph, chain, width)
-    data = full.matrix.copy()
+    reuse = local is not None and width == cfg.c_window
+    full = local if reuse else SparseChain.from_chain(graph, chain, width)
+    data = full.matrix if reuse else full.matrix.copy()
     # 只压缩窗口外的非零坐标，近点及概率列完全不变。
     far = (data.indices < len(origin)) & (np.abs(data.data) > radius)
-    offsets = data.data[far]
-    data.data[far] = np.sign(offsets) * radius * (1 + np.log(np.abs(offsets) / radius))
+    if not reuse:
+        offsets = data.data[far]
+        data.data[far] = np.sign(offsets) * radius * (1 + np.log(np.abs(offsets) / radius))
     # 附加行的末列是负的类型标记，不会写入链的概率表。保留旧网络的输入维数。
     rows = [np.r_[radius * graph.exp / cfg.max_exp, -1.0]]
     context = (1,)  # 分开存放旧窗口回报和新对照收益
