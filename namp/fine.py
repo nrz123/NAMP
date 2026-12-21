@@ -129,9 +129,14 @@ def model(planner, active, fit_groups=None):
     graph = assemble()
     if not planner.c.fit:
         return graph
-    scores = graph.scores()
+    # In root-only comparisons keep all representative rows everywhere.
+    # A growing frontier not containing the physical root needs no fit.
+    root_only = getattr(planner, "fit_root_only", False)
+    if root_only and (fixed_fit or (fit_groups is not None and 0 not in fit_groups)):
+        return graph
+    scores = graph.scores(0)[None, :] if root_only else graph.scores()
     changed = False
-    for i, group in enumerate(groups):
+    for i, group in enumerate(groups[:1] if root_only else groups):
         if len(rows[i]) < 2 or (fit_groups is not None and i not in fit_groups):
             continue
         if i == 0 and fixed_fit:
