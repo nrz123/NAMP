@@ -1,0 +1,5 @@
+family,arm,ref,scope,metric,n,up,down,delta,low,high,p,holm
+clock,B,A,episodes,success,128,12,7,0.0390625,-0.0234375,0.1015625,0.336669921875,1.0
+clock,C,A,episodes,success,128,8,9,-0.0078125,-0.0703125,0.046875,1.0,1.0
+clock,D,A,episodes,success,128,3,5,-0.015625,-0.0625,0.0234375,0.7265625,1.0
+clock,E,A,episodes,success,128,2,0,0.015625,0.0,0.0390625,0.5,1.0
