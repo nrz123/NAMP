@@ -1,0 +1,7 @@
+arm,failures,changed_at_loss,original_viable,same_at_loss,viable_negative,lost_on_negative
+A,56,0,0,56,0,0
+B,48,28,19,20,226,44
+C,50,16,4,34,112,29
+D,50,29,18,21,151,41
+E,51,43,26,8,191,46
+F,53,42,24,11,174,48
