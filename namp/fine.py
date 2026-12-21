@@ -135,7 +135,7 @@ def model(planner, active, fit_groups=None):
         return graph
 
     fast_root = (
-        getattr(planner, "engine", None) in ("fast", "cached", "batch")
+        getattr(planner, "engine", None) in ("fast", "cached", "batch", "mapped")
         and getattr(planner, "fit_root_only", False)
         and planner.c.fit
         and not fixed_fit
@@ -282,7 +282,7 @@ def build(planner: Planner, root):
     # 补齐最后一层和其余格点的拟合动作。动作编号相同也可能对应不同拟合值，
     # 因此直接核对缓存中的 Row 对象。未展开的末层行为不影响前向传播。
     complete = not planner.c.fit or (
-        getattr(planner, "engine", None) in ("fast", "cached", "batch")
+        getattr(planner, "engine", None) in ("fast", "cached", "batch", "mapped")
         and getattr(planner, "fit_root_only", False)
     )
     if (

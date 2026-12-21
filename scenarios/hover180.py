@@ -146,6 +146,24 @@ class Hover(Navigation):
         # The same fixed physical failure region applies on every scale.
         return -1.0 if self.event(feature) else None
 
+    def region_anchor_many(self, features):
+        """One anchor mask per row. Preserve alternate scalar event definitions."""
+        if (
+            type(self).event is not Hover.event
+            or type(self).region_anchor is not Hover.region_anchor
+        ):
+            return [self.region_anchor(x) for x in features]
+        x, y, z, r, p, w = features[:, :6].T
+        failed = (
+            (x * x + y * y >= 2.25)
+            | (np.abs(z) >= 1)
+            | (r * r + p * p >= 0.75**2)
+            | (np.abs(w) >= 1.0)
+        )
+        result = np.full(len(features), None, dtype=object)
+        result[failed] = -1.0
+        return result.tolist()
+
     def score(self, s):
         if self.event(s):
             return -1.0

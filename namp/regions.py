@@ -119,7 +119,8 @@ class RegionField:
     def view(self, exp):
         key = exponent(exp, self.dimension)
         if key not in self._views:
-            self._views[key] = RegionView(self, tuple(1 << j for j in key))
+            factory = getattr(self, "view_type", RegionView)
+            self._views[key] = factory(self, tuple(1 << j for j in key))
         return self._views[key]
 
     def _anchor(self, feature):
@@ -349,6 +350,9 @@ class RegionView:
             raise KeyError(point)
         return record.value
 
+    def _previous(self, point, center):
+        return self.field._latest(center)
+
     def update_region(self, point, incoming, p, variance=0.0):
         """Use the current center estimate, then update just this physical box."""
         if not (isfinite(incoming) and 0 <= p <= 1 and isfinite(variance) and variance >= 0):
@@ -358,7 +362,7 @@ class RegionView:
             return fixed
         f = self.field
         c = self.center(point)
-        old = f._latest(c)
+        old = self._previous(point, c)
         if old is not None:
             variance = mix(variance, old.variance, old.value - incoming, p)
             incoming = p * old.value + (1 - p) * incoming

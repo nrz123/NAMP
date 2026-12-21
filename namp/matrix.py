@@ -172,6 +172,10 @@ class MatrixModel(DynamicModel):
                 coeff.append(weight)
         return tuple(points), rows, col, np.asarray(coeff)
 
+    def _outside_values(self, points):
+        get = self.store.get
+        return np.asarray([get(k, 0.0) for k in points])
+
     def scores(self, i=None, values=None):
         if values is None:
             values = self.values()
@@ -187,8 +191,7 @@ class MatrixModel(DynamicModel):
             batch = self._single[i]
         points, rows, col, coeff = batch
         if rows:
-            get = self.store.get
-            v = np.asarray([get(k, 0.0) for k in points])
+            v = self._outside_values(points)
             # Scatter into q in edge order, including multiple edges per action.
             np.add.at(q.reshape(-1), rows, coeff * v[col])
         return q

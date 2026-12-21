@@ -82,14 +82,13 @@ class CachedModel(MatrixModel):
             if missing:
                 v = self.values()
                 q = self.D[missing] @ v + self.b[missing]
-                get = self.store.get
                 for pos, i in enumerate(missing):
                     if not self._outside[i]:
                         continue
                     if i not in self._single:
                         self._single[i] = self._pack(i)
                     pts, rows, col, coeff = self._single[i]
-                    x = np.asarray([get(k, 0.0) for k in pts])
+                    x = self._outside_values(pts)
                     np.add.at(q[pos], rows, coeff * x[col])
                 self._best.update(zip(missing, np.argmax(q + self.bonus[missing], axis=1)))
             self.stats["selection_reuses"] += self.n - len(missing)
@@ -147,7 +146,7 @@ class CachedUpdates(MatrixUpdates):
         cell = sampling.cell_key(planner, handle)
         sim = planner.boundary
         if (
-            planner.engine == "batch"
+            planner.engine in ("batch", "mapped")
             and sim.b is None
             and callable(getattr(sim.env, "predict_many", None))
         ):

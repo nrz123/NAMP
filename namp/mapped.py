@@ -1,0 +1,206 @@
+"""R188. Packed point/region incidence, with live references to region records."""
+
+from math import isfinite
+
+import numpy as np
+
+from .coordinates import shift
+from .graph import event_of
+from .regions import Estimate, RegionField, RegionView
+from .reuse import CachedModel, CachedUpdates
+
+
+def winners(page, centers):
+    """Row i is the intersection of d packed membership vectors; newest bit wins."""
+    if len(centers) < 8:
+        return [page.lookup(c) for c in centers]
+    # Each entry is an arbitrary-width integer. Never coerce 4096 columns to int64.
+    masks = np.asarray(
+        [
+            [axis.get(x, 0) for x in col]
+            for axis, col in zip(page.axes, zip(*centers), strict=True)
+        ],
+        dtype=object,
+    )
+    matched = np.bitwise_and.reduce(masks, axis=0)
+    records = page.records
+    return [records[m.bit_length() - 1] if m else None for m in matched]
+
+
+class MappedView(RegionView):
+    def __init__(self, field, width):
+        super().__init__(field, width)
+        self.links = {}
+        self.fixed = {}
+
+    def anchor(self, point):
+        point = tuple(point)
+        try:
+            return self.fixed[point]
+        except KeyError:
+            value = super().anchor(point)
+            self.fixed[point] = value
+            return value
+
+    def prepare(self, points):
+        """Populate only new rows. Unassigned and zero-valued records stay distinct."""
+        missing = [p for p in points if p not in self.links]
+        if not missing:
+            return
+        centers = [self.center(p) for p in missing]
+        field = self.field
+        if field.anchor_batch is not None and not field.anchors and len(centers) >= 8:
+            chart = field.frame
+            coords = np.asarray(centers, float)
+            if not np.isfinite(coords).all():
+                raise ValueError("nonfinite lattice center")
+            fixed = field.anchor_batch(np.asarray(chart.origin) + np.asarray(chart.h) * coords)
+            self.fixed.update(zip(missing, fixed, strict=True))
+        else:
+            fixed = [self.anchor(p) for p in missing]
+        ordinary = []
+        keys = []
+        for point, center, value in zip(missing, centers, fixed, strict=True):
+            if value is None:
+                ordinary.append(center)
+                keys.append(point)
+            else:
+                if not isfinite(value):
+                    raise ValueError("nonfinite anchor")
+                self.links[point] = Estimate(float(value), 0.0, 0)
+        if keys:
+            field.bind(self.links, keys, ordinary)
+
+    def lookup(self, point):
+        point = tuple(point)
+        try:
+            return self.links[point]
+        except KeyError:
+            self.prepare((point,))
+            return self.links[point]
+
+    def _previous(self, point, center):
+        return self.lookup(point)
+
+    def moments(self, point, prior):
+        record = self.lookup(point)
+        return (0.0, prior) if record is None else (record.value, record.variance)
+
+    def gather(self, points):
+        try:
+            rows = list(map(self.links.__getitem__, points))
+        except KeyError:
+            self.prepare(dict.fromkeys(points))
+            rows = list(map(self.links.__getitem__, points))
+        return np.asarray([r.value if r is not None else 0.0 for r in rows], float)
+
+
+class MappedField(RegionField):
+    """The forward map contains references only. The reverse map indexes queried centers."""
+
+    view_type = MappedView
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        owner = getattr(self.anchor_at, "__self__", None)
+        self.anchor_batch = (
+            getattr(owner, "region_anchor_many", None)
+            if getattr(owner, "region_anchor", None) == self.anchor_at
+            else None
+        )
+        self.rebound = self.bound = self.batches = self.batched = self.possible = 0
+        self.release_queries()
+
+    def release_queries(self):
+        for view in self._views.values():
+            view.links.clear()
+            view.fixed.clear()
+        self.slots = []
+        self.columns = [{} for _ in range(self.dimension)]
+
+    def bind(self, links, points, centers):
+        if self._index is None or self._pages:
+            rows = [self._latest(c) for c in centers]
+        else:
+            rows = winners(self._index, centers)
+            if len(centers) >= 8:
+                self.batches += 1
+                self.batched += len(centers)
+        self.bound += len(centers)
+        for point, c, r in zip(points, centers, rows, strict=True):
+            links[point] = r
+            bit = 1 << len(self.slots)
+            self.slots.append((links, point))
+            for axis, x in zip(self.columns, c, strict=True):
+                axis[x] = axis.get(x, 0) | bit
+
+    def _store(self, c, w, item):
+        super()._store(c, w, item)
+        # Intersect per-axis ranges of cached centers, including previous misses.
+        # Large widths scan the occupied axis keys, never all coordinates in space.
+        if not self.slots:
+            return
+        self.possible += len(self.slots)
+        mask = -1
+        for axis, x, width in zip(self.columns, c, w, strict=True):
+            if width == 1:
+                mask &= axis.get(x, 0)
+            else:
+                left = x - width // 2
+                right = left + width
+                bits = 0
+                if width <= len(axis):
+                    for k in range(left, right):
+                        bits |= axis.get(k, 0)
+                else:
+                    for k, b in axis.items():
+                        if left <= k < right:
+                            bits |= b
+                mask &= bits
+            if not mask:
+                return
+        self.rebound += mask.bit_count()
+        while mask:
+            i = mask.bit_length() - 1
+            links, point = self.slots[i]
+            links[point] = item
+            mask ^= 1 << i
+
+
+class MappedModel(CachedModel):
+    def __init__(self, *args):
+        self.pending = {}
+        super().__init__(*args)
+
+    def destination(self, i, label):
+        key = self.points[i], label[1]
+        if key not in self.targets:
+            dst = shift(*key)
+            self.targets[key] = dst
+            self.pending[dst] = None
+        return self.targets[key]
+
+    def _index_row(self, i, j, row):
+        super()._index_row(i, j, row)
+        # Cross-validation samples often reach other points than training.
+        if self.source_exp is None:
+            for label, _ in row.validation:
+                if event_of(label) is None:
+                    self.destination(i, label)
+
+    def refresh_bonus(self, beta, visits):
+        if self.refresh or self.pending:
+            self.pending.update(dict.fromkeys(self.points))
+            self.regions.prepare(self.pending)
+            self.pending.clear()
+        super().refresh_bonus(beta, visits)
+
+    def values(self):
+        return self.regions.gather(self.points)
+
+    def _outside_values(self, points):
+        return self.regions.gather(points)
+
+
+class MappedUpdates(CachedUpdates):
+    model_type = MappedModel

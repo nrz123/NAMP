@@ -42,8 +42,12 @@ def variance(graph, i, j, cfg, decay):
             kind, k = graph.resolve(i, lab)
             if kind == "known":
                 k = graph.points[k]
-            value = discount * graph.store.get(k, 0.0) + row.rewards.get((lab, h), 0.0) / p
-            var = graph.variance.get(k, prior)
+            if hasattr(graph.store, "moments"):
+                base, var = graph.store.moments(k, prior)
+            else:
+                base = graph.store.get(k, 0.0)
+                var = graph.variance.get(k, prior)
+            value = discount * base + row.rewards.get((lab, h), 0.0) / p
             if (
                 k in graph.point_ix
                 and graph.dead(graph.point_ix[k])

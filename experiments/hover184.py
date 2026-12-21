@@ -35,7 +35,12 @@ def settings(arm):
 
 def describe(p, d):
     counters = {}
-    if getattr(p, "engine", None) in ("cached", "batch"):
+    if getattr(p, "engine", None) == "mapped":
+        f = p.regions
+        counters["mapping"] = {
+            k: getattr(f, k) for k in ("bound", "batched", "batches", "rebound", "possible")
+        }
+    if getattr(p, "engine", None) in ("cached", "batch", "mapped"):
         counters["reuse"] = {
             k: p.metrics[k]
             for k in (

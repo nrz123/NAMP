@@ -22,7 +22,8 @@ class RegionalMemory:
         if self.field is None or self.field.frame != boundary.frame:
             if self.field is not None and self.field.revision:
                 raise ValueError("the physical chart cannot change after regional writes")
-            self.field = RegionField(
+            field_type = getattr(self, "field_type", RegionField)
+            self.field = field_type(
                 boundary.frame, self.anchors, getattr(boundary.env, "region_anchor", None)
             )
             if getattr(self, "indexed", False):
@@ -42,7 +43,7 @@ class RegionPlanner(IncrementalPlanner):
     """The full planner with region-based reads, backups and fixed anchors."""
 
     def __init__(self, env, cfg=Config(), *, anchors=(), engine="matrix", root_only=None):
-        if engine not in ("matrix", "reference", "fast", "cached", "batch"):
+        if engine not in ("matrix", "reference", "fast", "cached", "batch", "mapped"):
             raise ValueError("unknown regional planning engine")
         if root_only is not None:
             self.fit_root_only = root_only
@@ -58,6 +59,11 @@ class RegionPlanner(IncrementalPlanner):
         super().__init__(env, cfg)
         self.memory = RegionalMemory(anchors)
         self.memory.indexed = engine != "reference"
+        if engine == "mapped":
+            from .mapped import MappedField, MappedUpdates
+
+            self.updates_factory = MappedUpdates
+            self.memory.field_type = MappedField
 
     def plan(self, *, alternative_level=None):
         if self.engine != "reference":
@@ -67,6 +73,8 @@ class RegionPlanner(IncrementalPlanner):
             return super().plan(alternative_level=alternative_level)
         finally:
             self.boundary._event_cache = None
+            if self.engine == "mapped":
+                self.regions.release_queries()
 
     def execute(self, decision):
         event = super().execute(decision)
