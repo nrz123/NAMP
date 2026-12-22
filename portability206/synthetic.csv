@@ -1,0 +1,13 @@
+case,cap,restored,inserted,expanded,predictions,modeled,stop,physical_grid_span
+single,4,0,4,5,5,4,outside,10
+stay,4,0,0,2,1,1,dead,2
+recovered,4,1,3,5,5,4,outside,10
+no_donor,4,0,0,1,0,0,dead,0
+single,8,0,8,9,9,8,outside,18
+stay,8,0,0,2,1,1,dead,2
+recovered,8,1,7,9,9,8,outside,18
+no_donor,8,0,0,1,0,0,dead,0
+single,12,0,12,12,12,12,depth,24
+stay,12,0,0,2,1,1,dead,2
+recovered,12,1,11,12,12,12,depth,24
+no_donor,12,0,0,1,0,0,dead,0

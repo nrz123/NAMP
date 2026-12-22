@@ -1,0 +1,5 @@
+restore,base,action_changed,at_start,at_trigger,contacts_changed,ever_changed,flights,later_changed,loss,opportunities,q_changed,ref_success,restore_success,same_prefix,scales_changed,value_changed,win
+pre_restore4,pre_base4,74,8,175,134,101,448,27,4,150,136,25,24,4329,54,146,3
+restore4,base4,95,13,191,148,126,448,31,4,160,157,20,23,4172,53,157,7
+restore8,base8,96,13,190,149,128,448,32,6,158,154,20,20,4175,58,155,6
+restore12,base12,93,13,195,154,130,448,37,5,164,159,20,24,4141,63,161,9

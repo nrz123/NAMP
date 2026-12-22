@@ -1,0 +1,13 @@
+case,cap,restore,stop,predictions,installed,restored,inserted
+return,4,0,outside,5,4,0,4
+return,4,1,outside,5,4,0,4
+return_stay,4,0,dead,0,0,0,0
+return_stay,4,1,dead,0,0,0,0
+return,8,0,outside,9,8,0,8
+return,8,1,outside,9,8,0,8
+return_stay,8,0,dead,0,0,0,0
+return_stay,8,1,dead,0,0,0,0
+return,12,0,depth,12,12,0,12
+return,12,1,depth,12,12,0,12
+return_stay,12,0,dead,0,0,0,0
+return_stay,12,1,dead,0,0,0,0
