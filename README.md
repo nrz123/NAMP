@@ -15,6 +15,14 @@ python -m scenarios.walkthrough
 
 [RegionPlanner](namp/regional.py) 在增量式规划中使用统一的状态空间区域价值。推理和更新均查询格点中心，普通区域取最近更新值，固定锚点优先吸收。细区域第一次写入也会和覆盖中心的历史值融合。[数学定义、例子与用法](REGIONS.md) 说明新规则。下方 R183 及更早的结果来自各自原始实现。
 
+## R208　正锚点停止规则与独立复验
+
+[实验报告](portability208/README.md) · [方法与复现](portability208/PROTOCOL.md) · [配对差](portability208/paired.csv) · [接管检查](portability208/prefix_summary.csv)
+
+沿用 R207 的两条训练流和飞行器动力学。达到两个不同正锚点坐标就停止本轮继续粗化，在筛选组比原版多成功 17/448 场。固定规则后的 896 个新起点上，原版、两坐标即停和纯细层分别成功 323、321 和 341 场。两坐标相对原版平均每步节省 4.67% CPU，成功率差为 −0.22 个百分点，配对 95% 区间为 −1.67 至 +1.34。核心算法保持不变。
+
+反向起飞的 128 场中，原版前八步均未记录正目标信号。若先由原版执行 2、4、6 步，再交给同一场景专用反馈，在剩余时限内分别能完成 128、45、2 场。这项事后检查没有参与训练或规划。
+
 ## R207 远距离价值引导与细层接管
 
 [实验报告](portability207/README.md) · [方法与复现](portability207/PROTOCOL.md) · [闭环配对](portability207/paired.csv) · [候选动作](portability207/extra_accuracy.csv) · [接管前后](portability207/switch.csv)
