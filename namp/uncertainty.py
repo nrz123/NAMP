@@ -114,6 +114,10 @@ def backup(graph, i, cfg, decay, local=False):
     k = graph.points[i]
     if hasattr(graph, "regions"):
         # Mean, variance and revision must describe the same winning region.
+        signed = getattr(graph.regions.field, "signed", None)
+        if signed is not None:
+            signed.update(graph, i, row, float(q[j]), var[j], cfg.value_fusion_p)
+            return j
         if graph.dead(i):
             graph.regions.update_region(k, 0.0, cfg.value_fusion_p)
         else:

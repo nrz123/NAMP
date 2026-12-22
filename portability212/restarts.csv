@@ -1,0 +1,9 @@
+arm,group,attempt,reason,last_complete,verified_episodes,completed_plans,resume_after
+scalar,a,1,training_budget,212011,6,228,0
+scalar,a,2,training_budget,212009,5,146,0
+local,a,1,training_budget,212011,6,243,0
+evidence,b,1,training_budget,0,0,0,0
+evidence,b,2,training_budget,212024,12,439,7
+evidence,b,3,process_exit_-9,212024,5,142,7
+evidence,b,4,process_exit_-9,0,0,0,7
+retry,b,1,process_exit_-9,212024,12,501,7

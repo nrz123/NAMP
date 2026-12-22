@@ -67,10 +67,17 @@ def schedule(p, graph, passes, attempts):
         actions = [row.action for row in g.rows[g.root]]
         missing = policy.root_missing(g)
         pending = policy.root_pending(g)
-        if not any(pending):
+        conflict = getattr(p, "conflict_priority", None)
+        if conflict is None and not any(pending):
             return None
         candidates = shortlist(p, q)
-        action, reason = select(chosen, candidates, actions, pending, missing)
+        action = conflict(p, g, chosen, candidates, attempts) if conflict else None
+        if action is not None:
+            reason = "conflict"
+        elif not any(pending):
+            return None
+        else:
+            action, reason = select(chosen, candidates, actions, pending, missing)
         entry["preview"] = actions[chosen]
         if action is None and pending[chosen] > 0:
             action, reason = actions[chosen], "unscored_preview"

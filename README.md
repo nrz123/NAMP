@@ -15,6 +15,12 @@ python -m scenarios.walkthrough
 
 [RegionPlanner](namp/regional.py) 默认按区域相交识别正锚点。有界维度合并为单格后，C 与 PUCT 不再扩张该维。粗到细价值回传使用有效交集占有效粗区域体积比例的 $d$ 次方根，飞行器取 $d=12$。继承值参与评分，只有本层推演过的普通后继才视为已覆盖。规划器删除了连续停滞后的动作改选。固定锚点和真实越界继续吸收，马尔可夫转移概率保持原定义。见[区域定义及算例](REGIONS.md)。
 
+## R212　正负锚点独立传播与跨尺度冲突
+
+[结果与失效分析](portability212/README.md) · [算法和复现步骤](portability212/PROTOCOL.md) · [配对区间](portability212/paired.csv)
+
+五组分别从 R211 优先 3 轮存档续训 28 回合。分开传播并保留净值评分时，224 对完整轨迹完全相同。本层优先消除了记录到的粗层负值翻转，高度越界仍有 84 场。证据降权的首测成功数由 57 增至 63，补齐同上限复测后高度越界由 83 降至 73，两项差异的配对区间均跨过零。原始组仅粗层触达的 310 次决策中，有 108 次只有粗层根区域相交，没有向根动作传入本次粗层正贡献。保留默认策略。
+
 ## R211　优先推演最终候选与计算资源分配
 
 [实验报告](portability211/README.md) · [方法与复现](portability211/PROTOCOL.md) · [配对统计](portability211/paired.csv) · [执行动作与计算截止](portability211/outcomes.csv) · [训练核对](portability211/training.csv)
