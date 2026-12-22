@@ -89,23 +89,43 @@ def observed_counts(planner, levels):
     return result
 
 
-def unassigned_mass(graph, index, row):
+def covered(store, point):
+    if hasattr(store, "covered"):
+        return store.covered(point)
+    return point in store
+
+
+def unassigned_mass(graph, index, row, *, require_local=False):
     """普通后继按坐标查持久表。显式零值、锚点和已停止的质量不计入。"""
     total = 0.0
     for (label, _), mass in row.prob.items():
         kind, dst = graph.resolve(index, label)
         # 已在图中的点也可能没写过 V。图外点则可能在上次迭代有值，两种情况都要查。
         if kind == "known":
-            if not graph.dead(dst) and not graph.assigned(dst):
+            if graph.dead(dst):
+                continue
+            if require_local:
+                if not covered(graph.store, graph.points[dst]):
+                    total += mass
+            elif not graph.assigned(dst):
                 total += mass
-        elif kind == "unknown" and dst not in graph.store:
-            total += mass
+        elif kind == "unknown":
+            if not (covered(graph.store, dst) if require_local else dst in graph.store):
+                total += mass
     return total
 
 
 def root_missing(graph):
     """每个根动作仍缺少后继价值的概率质量。已写入的 0 也算覆盖。"""
     return [unassigned_mass(graph, graph.root, row) for row in graph.rows[graph.root]]
+
+
+def root_pending(graph):
+    """Local backups still needed, independently of numerical value availability."""
+    return [
+        unassigned_mass(graph, graph.root, row, require_local=True)
+        for row in graph.rows[graph.root]
+    ]
 
 
 def next_root_action(graph, missing, representatives, attempts):
@@ -127,7 +147,7 @@ def verify_execution(planner, graph, index, scores, chosen):
     不改链、访问计数或价值。第二步只枚举代表动作，无见证不等于无连续解。
     """
     rows = graph.rows[index]
-    unknown = unassigned_mass(graph, index, rows[chosen])
+    unknown = unassigned_mass(graph, index, rows[chosen], require_local=True)
     log = dict(original=rows[chosen].action, unknown=unknown, checks=[], calls=0)
     if not planner.c.verify_unknown:
         return chosen, log

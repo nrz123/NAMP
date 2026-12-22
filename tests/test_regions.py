@@ -107,7 +107,7 @@ class FieldTest(unittest.TestCase):
                 if all(src >= size) and any(src > size):
                     overlap = np.minimum(b, hi) - np.maximum(a, lo)
                     if all(overlap > 0):
-                        old = v * (prod(overlap) / prod(src))
+                        old = v * (prod(overlap) / prod(src)) ** 0.5
                         break
                 elif all(a <= center) and all(center < b):
                     old = v

@@ -36,25 +36,30 @@ def make(seed, task, arm, cls=Training):
         e.state_domain = None
     elif not e.state_domain:
         raise ValueError("bounded flight requires a declared domain")
-    return setup(e, cls, legacy_regions=False)
+    return setup(e, cls, legacy_regions=False, replay_r209=True)
 
 
-def train(job):
+def train(job, *, source_root=SOURCE, schedule=tasks, build=make):
     root, arm, group = job
     gc.set_threshold(30000, 200, 200)
     folder = root / arm / group
     folder.mkdir(exist_ok=True, parents=True)
-    source = SOURCE / group / "learned.json.gz"
+    source = source_root / group / "learned.json.gz"
     dest = folder / "learned.json.gz"
     log = folder / "training.json.gz"
     original = _summary(read(source))
-    history = read(log)["episodes"] if log.exists() else []
-    assert [(z["seed"], z["task"]) for z in history] == tasks(group)[: len(history)]
+    saved = read(log) if log.exists() else None
+    if saved is not None:
+        assert saved["original"] == original and saved["config"] == asdict(CONFIG)
+        assert saved["arm"] == arm and saved["group"] == group
+        assert saved["limit"] == LIMIT and saved["cap"] == CAP
+    history = saved["episodes"] if saved else []
+    assert [(z["seed"], z["task"]) for z in history] == schedule(group)[: len(history)]
     last = history[-1]["after"] if history else original
     assert (dest.exists() == bool(history)) and (not history or _summary(read(dest)) == last)
-    for seed, task in tasks(group)[len(history) :]:
+    for seed, task in schedule(group)[len(history) :]:
         gc.collect()
-        p = make(seed, task, arm)
+        p = build(seed, task, arm)
         e = p.boundary.env
         Training.costs.clear()
         with training_session(p, dest, source=source) as (info, commit):

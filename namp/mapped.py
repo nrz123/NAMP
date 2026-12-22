@@ -184,7 +184,9 @@ class MappedField(RegionField):
             if edge & (1 << i) and not _coarser(w, size):
                 continue
             self.rebound += 1
-            links[point] = item if self.legacy_regions else _transfer(item, center, size)
+            links[point] = (
+                item if self.legacy_regions else _transfer(item, center, size, self.replay_r209)
+            )
 
 
 class MappedModel(CachedModel):

@@ -31,7 +31,7 @@ class Limited(Meter, Flight):
         self.ceiling = self.start_calls + CAP
 
 
-def setup(e, cls=RegionPlanner, fine=False, *, legacy_regions=True):
+def setup(e, cls=RegionPlanner, fine=False, *, legacy_regions=True, replay_r209=False):
     """Reproduce the historical protocol unless the current regional rules are requested."""
     begin = process_time()
     cfg = replace(CONFIG, max_scales=1) if fine else CONFIG
@@ -42,6 +42,7 @@ def setup(e, cls=RegionPlanner, fine=False, *, legacy_regions=True):
         control=BLEND,
         direct_interpolation=True,
         legacy_regions=legacy_regions,
+        replay_r209=replay_r209,
     )
     b = p.boundary
     assert not b._states and not b._points and not b._local

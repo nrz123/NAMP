@@ -58,6 +58,7 @@ class Planner:
         self.memory = MultiscaleMemory() if cfg.dynamic_scales and cfg.paired_feedback else None
         # visits 统计链展开次数，用于探索。下面的 observations 只数去重的真实转移。
         self.visits = defaultdict(Counter)
+        self.replay_escape = False
         self.stalls = 0
         self.observations = Counter()
         self.source_visits = Counter()
@@ -173,10 +174,16 @@ class Planner:
                 raise RuntimeError("grid scales changed within a decision")
             if self.c.root_extra_iterations:
                 missing = policy.root_missing(graph)
+                # Inherited estimates still enter Q. Only local backups or anchors
+                # settle the expansion request. Keep the existing extra-pass cap.
                 passes[-1].update(missing=missing, target=self.root_target)
+                pending = missing
+                if hasattr(graph.store, "covered") and not self.replay_escape:
+                    pending = policy.root_pending(graph)
+                    passes[-1]["pending"] = pending
                 if iteration + 1 >= self.c.value_iterations:
                     self.root_target = policy.next_root_action(
-                        graph, missing, len(self.actions), attempts
+                        graph, pending, len(self.actions), attempts
                     )
                     if self.root_target is None:
                         break
@@ -190,7 +197,7 @@ class Planner:
 
     def _root_scores(self, graph, missing):
         index = graph.root
-        # scores[j] 是第 j 个候选的 Q。argmax 得到下标，停滞保护和复核可能改选。
+        # scores[j] 是第 j 个候选的 Q。可选的执行复核在评分完成之后进行。
         scores = uncertainty.estimates(graph, index, self.c, self.layer_decay)
         if self.c.root_extra_iterations:
             # 细图每条边历时一步。到上限仍缺值的概率按失败价值 −1 保守评分，
@@ -208,7 +215,7 @@ class Planner:
         return scores, risk
 
     def _choose_action(self, graph, step, passes, credits):
-        """最终动作使用最新细层 Q，依次考虑停滞保护和可选复核。"""
+        """最终动作使用最新细层 Q 和可选复核。"""
         index = graph.root
         scores, risk = self._root_scores(graph, passes[-1].get("missing"))
         blend = None
@@ -218,7 +225,8 @@ class Planner:
             graph, scores, risk, chosen, blend = final_control(self, graph, scores, risk)
         else:
             chosen = int(np.argmax(scores))
-        chosen = policy.execution_choice(self, graph, index, scores, chosen)
+        if self.replay_escape:  # Archived controllers only.
+            chosen = policy.execution_choice(self, graph, index, scores, chosen)
         chosen, verification = policy.verify_execution(self, graph, index, scores, chosen)
         if risk is not None:
             verification["risk"] = risk
@@ -242,9 +250,10 @@ class Planner:
         # 真实动作执行一次后，旧决策立即失效。此处只校正动力学证据，C 和树稍后结算。
         target = self.boundary.step(a)
         sampling.record_transition(self, root, a, target)
-        stalled = self.boundary.score(target) <= self.boundary.score(root) + 1e-12
         event = self.boundary.event(target)
-        self.stalls = self.stalls + 1 if stalled and not event else 0
+        if self.replay_escape:
+            stalled = self.boundary.score(target) <= self.boundary.score(root) + 1e-12
+            self.stalls = self.stalls + 1 if stalled and not event else 0
         return event
 
     def attach_values(self, graph):

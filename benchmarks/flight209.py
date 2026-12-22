@@ -26,12 +26,12 @@ def save_table(path, rows):
         w.writerows(rows)
 
 
-def training(root):
+def training(root, *, source=SOURCE, arms=ARMS, schedule=tasks, test=TEST):
     checkpoints = {}
     rows = []
     for group in GROUPS:
-        start = _summary(read(SOURCE / group / "learned.json.gz"))
-        for arm in ARMS:
+        start = _summary(read(source / group / "learned.json.gz"))
+        for arm in arms:
             folder = root / arm / group
             data = read(folder / "training.json.gz")
             end = _summary(read(folder / "learned.json.gz"))
@@ -40,8 +40,8 @@ def training(root):
             assert data["config"] == asdict(CONFIG)
             assert data["limit"] == LIMIT and data["cap"] == CAP
             eps = data["episodes"]
-            assert [(e["seed"], e["task"]) for e in eps] == tasks(group)
-            assert not set(TEST).intersection(e["seed"] for e in eps)
+            assert [(e["seed"], e["task"]) for e in eps] == schedule(group)
+            assert not set(test).intersection(e["seed"] for e in eps)
             before = start
             for record in eps:
                 after, window = record["after"], record["window"]
@@ -91,12 +91,12 @@ def training(root):
     return checkpoints
 
 
-def pack(root, phase, task):
+def pack(root, phase, task, test=TEST):
     path = root / "records" / f"{phase}_{task}.json.gz"
     if path.exists():
         return read(path)
     path.parent.mkdir(exist_ok=True)
-    data = [read(root / phase / f"{c}_{task}.json.gz") for c in TEST]
+    data = [read(root / phase / f"{c}_{task}.json.gz") for c in test]
     _save(path, data)
     assert read(path) == data
     return data

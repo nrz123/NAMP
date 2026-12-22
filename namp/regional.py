@@ -11,7 +11,10 @@ from .regions import RegionField
 class RegionalMemory:
     """Bind graph coordinates to the field, without materializing another value table."""
 
-    def __init__(self, anchors, legacy_regions=False, negative_intersection=False):
+    def __init__(
+        self, anchors, legacy_regions=False, negative_intersection=False, *, replay_r209=False
+    ):
+        self.replay_r209 = replay_r209
         self.anchors = tuple(anchors)
         self.legacy_regions = legacy_regions
         self.negative_intersection = negative_intersection
@@ -36,6 +39,7 @@ class RegionalMemory:
                 getattr(boundary.env, "region_anchor", None),
                 self.legacy_regions,
                 self.negative_intersection,
+                **({"replay_r209": True} if self.replay_r209 else {}),
                 **({"domain": domain} if domain is not None else {}),
             )
             if domain is not None:
@@ -67,6 +71,7 @@ class RegionPlanner(IncrementalPlanner):
     Set direct_interpolation=True to allow same-scale neighbor laws on
     coarse graphs. Direct fine dynamics and the no-backfill rule still apply.
     Set legacy_regions=True only to replay center-based runs through R208.
+    Set replay_r209=True only to reproduce the pre-R210 transfer and action rules.
     Set negative_intersection=True for conservative failure-box intersection.
     Other backends keep their original propagation and caching rules.
     """
@@ -84,6 +89,7 @@ class RegionPlanner(IncrementalPlanner):
         direct_interpolation=False,
         legacy_regions=False,
         negative_intersection=False,
+        replay_r209=False,
     ):
         if engine is None:
             engine = "matrix" if cfg.use_b else getattr(env, "regional_engine", "matrix")
@@ -119,7 +125,10 @@ class RegionPlanner(IncrementalPlanner):
 
             self.updates_factory = MatrixUpdates
         super().__init__(env, cfg)
-        self.memory = RegionalMemory(anchors, legacy_regions, negative_intersection)
+        self.replay_escape = legacy_regions or replay_r209
+        self.memory = RegionalMemory(
+            anchors, legacy_regions, negative_intersection, replay_r209=replay_r209
+        )
         self.memory.indexed = engine != "reference"
         if engine in ("mapped", "direct"):
             from .mapped import MappedField, MappedUpdates

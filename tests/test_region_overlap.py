@@ -95,9 +95,9 @@ class RegionalOverlap(unittest.TestCase):
         coarse = f.view((1, 1))
         coarse.update_region((0, 0), -0.8, 0)
         fine = f.view((0, 0))
-        self.assertEqual(fine[(0, 0)], -0.2)
+        self.assertEqual(fine[(0, 0)], -0.4)
         self.assertEqual(fine[(-1, 0)], 1)
-        self.assertEqual(fine[(1, 1)], -0.05)
+        self.assertEqual(fine[(1, 1)], -0.2)
         self.assertEqual(f.view((0, 2))[(0, 0)], -0.8)
 
     def test_flight_ball_with_batch_size_above_center_fast_path(self):

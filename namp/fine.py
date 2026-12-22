@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING
 import numpy as np
 from scipy.optimize import minimize
 
-from . import sampling
+from . import policy, sampling
 from .diffusion import ForwardChain, diffuse
 from .graph import (
     DEAD,
@@ -247,7 +247,7 @@ def _rank(planner, active, graph, arrivals, witnesses):
     # 补算根动作时，若一层装不下，先收未赋值后继。同类仍按首达概率排序。
     # 上轮已赋值的点即使暂时在图外，评估 Q 时仍可按坐标读回。
     if graph.n == 1 and graph.root_choice is not None and len(ranked) > limit - 1:
-        ranked.sort(key=lambda item: item[0] in graph.store)
+        ranked.sort(key=lambda item: policy.covered(graph.store, item[0]))
     added = {}
     for point, weight in ranked:
         if graph.n + len(added) >= limit or not witnesses[point]:

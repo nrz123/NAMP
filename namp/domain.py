@@ -6,7 +6,7 @@ from math import asin, ceil, floor, isfinite, log2, prod, sqrt
 
 import numpy as np
 
-from .regions import Estimate, _coarser
+from .regions import _coarser, transferred
 
 
 @dataclass(frozen=True)
@@ -88,7 +88,8 @@ def disk_area(x0, x1, y0, y1, r):
 class Grid:
     """Keep the original lattice until a whole finite axis becomes a single bin."""
 
-    def __init__(self, frame, domain):
+    def __init__(self, frame, domain, *, replay_r209=False):
+        self.transfer_dimension = 1 if replay_r209 else len(frame.h)
         self.frame = frame
         self.domain = domain
         if len(domain.intervals) != len(frame.h):
@@ -230,13 +231,7 @@ class Grid:
         ratio = self.fraction(src, dst)
         if not ratio:
             return None
-        return Estimate(
-            record.value * ratio,
-            record.variance * ratio**2,
-            record.revision,
-            record.center,
-            record.width,
-        )
+        return transferred(record, ratio, self.transfer_dimension)
 
 
 @dataclass(frozen=True, slots=True)

@@ -139,8 +139,8 @@ class DomainTests(unittest.TestCase):
         )
         f.view((2, 2)).update_region((0, 0), 1, 0)
         fine = f.view((0, 0))
-        self.assertAlmostEqual(fine[0, 0], 0.25 / math.pi)
-        self.assertAlmostEqual(sum(fine[k] for k in product(range(-2, 2), repeat=2)), 1)
+        self.assertAlmostEqual(fine[0, 0], math.sqrt(0.25 / math.pi))
+        self.assertAlmostEqual(sum(fine[k] ** 2 for k in product(range(-2, 2), repeat=2)), 1)
 
     def test_projection_preserves_absorbing_failures(self):
         g = Grid(FineFrame((0.4,), (0.31,)), StateDomain(((-1, 1),)))

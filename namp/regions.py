@@ -65,14 +65,24 @@ def overlap_fraction(source, width, target, size):
     return numerator / denominator
 
 
-def _transfer(record, center, width):
+def transferred(record, fraction, dimension):
+    """Discount a raw source once. Preserve source geometry for coverage decisions."""
+    rho = fraction if dimension == 1 else fraction ** (1 / dimension)
+    return Estimate(
+        record.value * rho,
+        record.variance * rho**2,
+        record.revision,
+        record.center,
+        record.width,
+    )
+
+
+def _transfer(record, center, width, replay_r209=False):
     """Project one raw estimate. A projected value is never written back on read."""
     if record is None or not _coarser(record.width, width):
         return record
     ratio = overlap_fraction(record.center, record.width, center, width)
-    return Estimate(
-        record.value * ratio, record.variance * ratio**2, record.revision, center, width
-    )
+    return transferred(record, ratio, 1 if replay_r209 else len(width))
 
 
 @lru_cache(maxsize=32768)
@@ -156,13 +166,15 @@ class RegionField:
         *,
         anchor_box=None,
         domain=None,
+        replay_r209=False,
     ):
         self.frame = frame
+        self.replay_r209 = replay_r209 or legacy_regions
         self.grid = None
         if domain is not None and not legacy_regions:
             from .domain import BoxIndex, Grid
 
-            self.grid = Grid(frame, domain)
+            self.grid = Grid(frame, domain, replay_r209=self.replay_r209)
             self.physical_index = BoxIndex(self.grid)
         self.anchors = tuple(anchors)
         self.anchor_at = anchor_at
@@ -248,7 +260,7 @@ class RegionField:
                         if newest is None or r.revision > newest.revision:
                             if overlap_fraction(c, w, center, width):
                                 newest = r
-        return _transfer(newest, center, width)
+        return _transfer(newest, center, width, self.replay_r209)
 
     @property
     def box_count(self):
@@ -506,6 +518,22 @@ class RegionView:
         if fixed is not None:
             return Estimate(fixed, 0.0, 0)
         return self._previous(point, self.center(point))
+
+    def provenance(self, point):
+        """Classify the winning record, even when its value is exactly zero."""
+        row = self.lookup(point)
+        if row is None:
+            return "missing"
+        if row.revision == 0:
+            return "anchor"
+        if row.width == self.width and row.center == self.center(point):
+            return "local"
+        return "inherited"
+
+    def covered(self, point):
+        if self.field.replay_r209:
+            return point in self
+        return self.provenance(point) in ("anchor", "local")
 
     def get(self, point, default=None):
         record = self.lookup(point)
