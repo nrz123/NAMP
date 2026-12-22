@@ -15,6 +15,14 @@ python -m scenarios.walkthrough
 
 [RegionPlanner](namp/regional.py) 在增量式规划中使用统一的状态空间区域价值。推理和更新均查询格点中心，普通区域取最近更新值，固定锚点优先吸收。细区域第一次写入也会和覆盖中心的历史值融合。[数学定义、例子与用法](REGIONS.md) 说明新规则。下方 R183 及更早的结果来自各自原始实现。
 
+## R207 远距离价值引导与细层接管
+
+[实验报告](portability207/README.md) · [方法与复现](portability207/PROTOCOL.md) · [闭环配对](portability207/paired.csv) · [候选动作](portability207/extra_accuracy.csv) · [接管前后](portability207/switch.csv)
+
+沿用 R206 的两条 C 与 PUCT 学习流续训 70 回合，完成 3,584 场闭环仿真。续训后 4,304 次细层探测未触达中，只有粗层经移动触达正锚点的有 73 次。在这些状态保留粗层正值，相比正值置零，单动作替换后多成功 8 次、少成功 2 次。首步细层未触达的 310 场独立闭环中，完整、正值置零、屏蔽粗层写入和纯细层分别成功 40、35、49、48 场，未显示完整策略有稳定的成功率优势。
+
+77 场延迟首次触达的飞行中，粗层新增写入改变指令的比例从触达前一步的 74.0% 降至 51.9%。当步具有不同候选回报的 72 个状态中，完整与纯细层的实际指令命中最佳分别为 12 次和 19 次。保持核心算法和飞行器场景不变。
+
 ## R206 单次跨格规律、递归外推和真实空间跨度
 
 [实验报告](portability206/README.md) · [设计与复现](portability206/PROTOCOL.md) · [配对区间](portability206/paired.csv) · [预测准确度](portability206/accuracy.csv)
