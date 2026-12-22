@@ -1,0 +1,10 @@
+arm,n,through,consecutive,verified,more,verified_more,consecutive_verified,via_goal,strict,value_changes,q_changes,action_changes,through_strict,through_changed,path_changes
+pre_base,448,0,0,0,0,0,0,0,19,14,17,11,0,0,3
+pre_root,448,0,0,0,0,0,0,0,20,14,18,12,0,0,3
+pre_guard,448,392,375,354,379,299,286,60,22,11,19,6,3,1,4
+fine,448,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+base,448,0,0,0,0,0,0,0,19,15,17,11,0,0,4
+root,448,0,0,0,0,0,0,0,20,16,18,12,0,0,4
+guard,448,400,389,378,394,329,316,61,21,12,20,7,2,0,5
+root_mask,448,0,0,0,0,0,0,0,20,15,18,11,0,0,3
+guard_mask,448,400,389,377,394,328,315,62,22,11,20,5,3,1,3
