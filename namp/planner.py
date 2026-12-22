@@ -182,9 +182,13 @@ class Planner:
                     pending = policy.root_pending(graph)
                     passes[-1]["pending"] = pending
                 if iteration + 1 >= self.c.value_iterations:
-                    self.root_target = policy.next_root_action(
-                        graph, pending, len(self.actions), attempts
-                    )
+                    schedule = getattr(self, "root_scheduler", None)
+                    if schedule is None:
+                        self.root_target = policy.next_root_action(
+                            graph, pending, len(self.actions), attempts
+                        )
+                    else:
+                        self.root_target = schedule(self, graph, passes, attempts)
                     if self.root_target is None:
                         break
                     attempts[self.root_target] += 1

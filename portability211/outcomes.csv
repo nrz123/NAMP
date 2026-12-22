@@ -1,0 +1,6 @@
+arm,n,success,cpu_cutoffs,wins_without_cutoffs,wins_without_flagged,steps,first_preview,preview_retained,preview_shifted_gt_0_1,final_inherited,matched_request,once_local,never_requested,no_nearby_request
+control,224,61,0,61,61,2739,0,0,0,988,0,0,988,987
+p1,224,50,0,50,50,2751,1004,344,601,598,6,0,592,589
+p3,224,62,0,62,62,2575,1026,17,960,634,16,14,618,565
+p6,224,57,1,57,57,2438,1017,25,963,588,36,25,552,489
+p12,224,62,17,61,60,2279,888,20,846,454,54,45,400,348

@@ -31,10 +31,12 @@ class Limited(Meter, Flight):
         self.ceiling = self.start_calls + CAP
 
 
-def setup(e, cls=RegionPlanner, fine=False, *, legacy_regions=True, replay_r209=False):
+def setup(
+    e, cls=RegionPlanner, fine=False, *, legacy_regions=True, replay_r209=False, config=CONFIG
+):
     """Reproduce the historical protocol unless the current regional rules are requested."""
     begin = process_time()
-    cfg = replace(CONFIG, max_scales=1) if fine else CONFIG
+    cfg = replace(config, max_scales=1) if fine else config
     p = cls(
         e,
         cfg,

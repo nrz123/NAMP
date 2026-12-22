@@ -15,6 +15,12 @@ python -m scenarios.walkthrough
 
 [RegionPlanner](namp/regional.py) 默认按区域相交识别正锚点。有界维度合并为单格后，C 与 PUCT 不再扩张该维。粗到细价值回传使用有效交集占有效粗区域体积比例的 $d$ 次方根，飞行器取 $d=12$。继承值参与评分，只有本层推演过的普通后继才视为已覆盖。规划器删除了连续停滞后的动作改选。固定锚点和真实越界继续吸收，马尔可夫转移概率保持原定义。见[区域定义及算例](REGIONS.md)。
 
+## R211　优先推演最终候选与计算资源分配
+
+[实验报告](portability211/README.md) · [方法与复现](portability211/PROTOCOL.md) · [配对统计](portability211/paired.csv) · [执行动作与计算截止](portability211/outcomes.csv) · [训练核对](portability211/training.csv)
+
+五组从同一对 R210 存档各续训 28 回合。三轮基础推演后，实验组优先推演仅有继承值的拟执行动作和参与加权的高分候选。每组评测相同的 224 个场景。若首次 CPU 截止记失败，原顺序成功 61 场，优先 1、3、6、12 轮分别成功 50、62、57、61 场。优先 3 轮相对原顺序的成功率差为 +0.45 个百分点，配对 95% 区间为 −4.91 至 +5.80。补齐同上限复测后，优先 12 轮成功 62 场，高度越界 95 场，原顺序高度越界 63 场。R211 调度器只在实验组开启，默认顺序不变。
+
 ## R210　几何平均折扣与补充推演
 
 [实验报告](portability210/README.md) · [方法与复现](portability210/PROTOCOL.md) · [配对统计](portability210/paired.csv) · [训练核对](portability210/training.csv)
