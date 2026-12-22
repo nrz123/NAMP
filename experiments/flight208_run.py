@@ -90,9 +90,9 @@ def frozen(root, group):
     return p, _digest(state)
 
 
-def planner(root, c, t, mode):
+def planner(root, c, t, mode, *, legacy_regions=True):
     base, digest = frozen(root, stream(c))
-    p = setup(Limited(c, t), fine=mode == "fine")
+    p = setup(Limited(c, t), fine=mode == "fine", legacy_regions=legacy_regions)
     assert _identity(p) == _identity(base) and not p.explore
     p.C.restore_weights(base.C.checkpoint_weights())
     p.tree = PrivateNodes(base.tree)

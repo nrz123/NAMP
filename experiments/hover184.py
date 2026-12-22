@@ -88,7 +88,8 @@ def describe(p, d):
 
 def run(c, arm, mode, *, engine="reference", control=None, reuse=False):
     config, planner = settings("off_none" if arm == "off_weighted" else arm)
-    factory = partial(planner, engine=engine, control=control, reuse=reuse)
+    # Historical hover trials use the region semantics of their archived runs.
+    factory = partial(planner, engine=engine, control=control, reuse=reuse, legacy_regions=True)
     with patch.object(trial, "Planner", factory), patch.object(trial, "CFG", config):
         if mode == "audit":
             from experiments.hover184_trace import trace

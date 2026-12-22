@@ -1,7 +1,9 @@
-"""State-space values, center-based fusion, absorbing boxes and full NAMP integration."""
+"""State-space values, overlap fusion, absorbing boxes and full NAMP integration."""
 
 import unittest
 from collections import Counter, defaultdict
+from functools import partial
+from math import prod
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
@@ -31,15 +33,15 @@ class FieldTest(unittest.TestCase):
     def test_first_write_uses_visible_value_not_own_history(self):
         # [-2,2) then [.5,1.5). The fine box has no earlier record of its own.
         self.coarse.update_region((0,), 0.8, 0.75, 0.1)
-        self.assertAlmostEqual(self.fine.update_region((1,), 0.4, 0.75, 0.2), 0.7)
-        self.assertAlmostEqual(self.fine.variances[1,], mix(0.2, 0.1, 0.4, 0.75))
+        self.assertAlmostEqual(self.fine.update_region((1,), 0.4, 0.75, 0.2), 0.25)
+        self.assertAlmostEqual(self.fine.variances[1,], mix(0.2, 0.1 / 16, -0.2, 0.75))
         self.assertEqual(self.f.read((0.0,)), 0.8)
-        self.assertAlmostEqual(self.f.read((0.5,)), 0.7)
+        self.assertAlmostEqual(self.f.read((0.5,)), 0.25)
         self.assertEqual(self.f.read((1.5,)), 0.8)
         self.assertIsNone(self.f.read((2.0,)))
         self.coarse.update_region((0,), 0.2, 0.5)
-        self.assertEqual(self.fine[1,], 0.5)
-        self.assertAlmostEqual(self.fine.update_region((1,), 0.1, 0.5), 0.3)
+        self.assertEqual(self.fine[1,], 0.125)
+        self.assertAlmostEqual(self.fine.update_region((1,), 0.1, 0.5), 0.1125)
         self.assertEqual(self.f.revision, 4)
 
     def test_zero_and_same_center_across_widths(self):
@@ -48,7 +50,7 @@ class FieldTest(unittest.TestCase):
         self.assertEqual(self.fine.update_region((0,), 1.0, 0.75), 0.25)
         self.assertEqual(self.coarse[0,], 0.25)
         self.assertEqual(self.coarse.update_region((0,), 0.75, 0.5), 0.5)
-        self.assertEqual(self.fine[0,], 0.5)
+        self.assertEqual(self.fine[0,], 0.125)
         self.assertEqual(self.fine.update_region((7,), 0.8, 1.0), 0.8)
         self.assertEqual(self.coarse.update_region((0,), 0.8, 1.0), 0.5)
 
@@ -75,8 +77,8 @@ class FieldTest(unittest.TestCase):
             self.assertEqual(f.read(hi), k + 1)
             self.assertEqual(f.read(np.nextafter(lo, -np.inf)), k - 1)
             self.assertEqual(f.read(np.nextafter(hi, -np.inf)), k)
-            self.assertEqual(f.view((0,))[2 * k - 1,], k)
-            self.assertEqual(f.view((0,))[2 * k + 1,], k + 1)
+            self.assertEqual(f.view((0,))[2 * k - 1,], k / 4)
+            self.assertEqual(f.view((0,))[2 * k + 1,], (k + 1) / 4)
 
     def test_random_history_against_literal_boxes(self):
         f = RegionField(FineFrame((0.5, 0.25), (1.0, -2.0)))
@@ -98,7 +100,18 @@ class FieldTest(unittest.TestCase):
             k = tuple(rng.integers(-3, 4, 2))
             lo, hi = view.bounds(k)
             center = f.frame.physical(view.center(k))
-            old = literal(center)
+            old = None
+            for a, b, v in reversed(history):
+                size = np.subtract(hi, lo)
+                src = np.subtract(b, a)
+                if all(src >= size) and any(src > size):
+                    overlap = np.minimum(b, hi) - np.maximum(a, lo)
+                    if all(overlap > 0):
+                        old = v * (prod(overlap) / prod(src))
+                        break
+                elif all(a <= center) and all(center < b):
+                    old = v
+                    break
             incoming = rng.uniform(-1, 1)
             expected = incoming if old is None else 0.6 * old + 0.4 * incoming
             self.assertEqual(view.update_region(k, incoming, 0.6), expected)
@@ -109,11 +122,11 @@ class FieldTest(unittest.TestCase):
     def test_anchor_priority_even_inside_newer_region(self):
         f = RegionField(self.f.frame, [AnchorRegion((0.5,), (1.5,), 0.65)])
         coarse = f.view((2,))
-        coarse.update_region((0,), -0.8, 0.9)
+        self.assertEqual(coarse.update_region((0,), -0.8, 0.9), 0.65)
         self.assertEqual(f.read((0.5,)), 0.65)
-        self.assertEqual(f.read((1.5,)), -0.8)
+        self.assertIsNone(f.read((1.5,)))
         self.assertEqual(f.view((0,)).update_region((1,), -0.9, 0.2), 0.65)
-        self.assertEqual(f.revision, 1)
+        self.assertEqual(f.revision, 0)
         self.assertEqual(f.view((0,)).variances[1,], 0.0)
         with self.assertRaises(ValueError):
             AnchorRegion((1.0,), (1.0,), 1.0)
@@ -154,7 +167,7 @@ def graph(p, labels, level=0):
 
 
 class ChainTest(unittest.TestCase):
-    def test_center_read_replaces_explicit_parent_injection(self):
+    def test_discounted_read_replaces_explicit_parent_injection(self):
         for cfg in [Config(), RiskConfig()]:
             p = context(cfg)
             child = graph(p, [GOAL])
@@ -163,7 +176,7 @@ class ChainTest(unittest.TestCase):
             with patch("namp.regression._inherit", side_effect=AssertionError):
                 coarse_to_fine(p, [child, parent])
             self.assertEqual(p.regions.revision, 2)
-            self.assertAlmostEqual(child.read(0), 0.9 * (1 - 2 * cfg.value_fusion_p))
+            self.assertAlmostEqual(child.read(0), 0.9 * (1 - 1.5 * cfg.value_fusion_p))
             self.assertEqual(parent.read(0), child.read(0))
             self.assertEqual(p.regions.read((0.75,)), -0.9)
             if isinstance(cfg, RiskConfig):
@@ -192,16 +205,16 @@ class ChainTest(unittest.TestCase):
         g = graph(p, [("delta", (1,))])
         self.assertEqual(policy.root_missing(g), [1.0])
         p.regions.view((2,)).update_region((0,), 0.8, 0.9)
-        self.assertAlmostEqual(g.scores()[0, 0], 0.72)
+        self.assertAlmostEqual(g.scores()[0, 0], 0.18)
         self.assertEqual(policy.root_missing(g), [0.0])
         p.regions.view((0,)).update_region((1,), -0.8, 0.5)
-        self.assertEqual(g.scores()[0, 0], 0.0)
+        self.assertAlmostEqual(g.scores()[0, 0], -0.27)
         self.assertEqual(policy.root_missing(g), [0.0])
 
     def test_hover_reuses_checkpoints_and_isolates_feedback(self):
         for c in (183101, 183102):
             e = Meter(c)
-            with patch.object(hover181, "Planner", RegionPlanner):
+            with patch.object(hover181, "Planner", partial(RegionPlanner, legacy_regions=True)):
                 p, _ = hover181.setup(e, "auto")
             with (
                 TemporaryDirectory() as tmp,

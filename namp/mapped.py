@@ -6,7 +6,7 @@ import numpy as np
 
 from .coordinates import shift
 from .graph import event_of
-from .regions import Estimate, RegionField, RegionView
+from .regions import Estimate, RegionField, RegionView, _coarser, _transfer
 from .reuse import CachedModel, CachedUpdates
 
 
@@ -31,16 +31,6 @@ class MappedView(RegionView):
     def __init__(self, field, width):
         super().__init__(field, width)
         self.links = {}
-        self.fixed = {}
-
-    def anchor(self, point):
-        point = tuple(point)
-        try:
-            return self.fixed[point]
-        except KeyError:
-            value = super().anchor(point)
-            self.fixed[point] = value
-            return value
 
     def prepare(self, points):
         """Populate only new rows. Unassigned and zero-valued records stay distinct."""
@@ -69,7 +59,7 @@ class MappedView(RegionView):
                     raise ValueError("nonfinite anchor")
                 self.links[point] = Estimate(float(value), 0.0, 0)
         if keys:
-            field.bind(self.links, keys, ordinary)
+            field.bind(self.links, keys, ordinary, self.width)
 
     def lookup(self, point):
         point = tuple(point)
@@ -105,7 +95,8 @@ class MappedField(RegionField):
         owner = getattr(self.anchor_at, "__self__", None)
         self.anchor_batch = (
             getattr(owner, "region_anchor_many", None)
-            if getattr(owner, "region_anchor", None) == self.anchor_at
+            if self.anchor_box is None
+            and getattr(owner, "region_anchor", None) == self.anchor_at
             else None
         )
         self.rebound = self.bound = self.batches = self.batched = self.possible = 0
@@ -118,7 +109,7 @@ class MappedField(RegionField):
         self.slots = []
         self.columns = [{} for _ in range(self.dimension)]
 
-    def bind(self, links, points, centers):
+    def bind(self, links, points, centers, width):
         if self._index is None or self._pages:
             rows = [self._latest(c) for c in centers]
         else:
@@ -128,9 +119,9 @@ class MappedField(RegionField):
                 self.batched += len(centers)
         self.bound += len(centers)
         for point, c, r in zip(points, centers, rows, strict=True):
-            links[point] = r
+            links[point] = self.project(c, width, r)
             bit = 1 << len(self.slots)
-            self.slots.append((links, point))
+            self.slots.append((links, point, c, width))
             for axis, x in zip(self.columns, c, strict=True):
                 axis[x] = axis.get(x, 0) | bit
 
@@ -142,6 +133,7 @@ class MappedField(RegionField):
             return
         self.possible += len(self.slots)
         mask = -1
+        edge = 0
         for axis, x, width in zip(self.columns, c, w, strict=True):
             if width == 1:
                 mask &= axis.get(x, 0)
@@ -156,15 +148,22 @@ class MappedField(RegionField):
                     for k, b in axis.items():
                         if left <= k < right:
                             bits |= b
+                # A finer cell centered exactly on the upper face also overlaps.
+                if not self.legacy_regions:
+                    face = axis.get(right, 0)
+                    edge |= face
+                    bits |= face
                 mask &= bits
             if not mask:
                 return
-        self.rebound += mask.bit_count()
         while mask:
             i = mask.bit_length() - 1
-            links, point = self.slots[i]
-            links[point] = item
             mask ^= 1 << i
+            links, point, center, size = self.slots[i]
+            if edge & (1 << i) and not _coarser(w, size):
+                continue
+            self.rebound += 1
+            links[point] = item if self.legacy_regions else _transfer(item, center, size)
 
 
 class MappedModel(CachedModel):

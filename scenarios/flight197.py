@@ -55,6 +55,28 @@ class Flight(Hover):
     def region_anchor(self, feature):
         return self.event(feature) or None
 
+    def region_anchor_box(self, lower, upper):
+        """Test the position ball and safety limits without sampling the cell."""
+        if (
+            type(self).event is not Flight.event
+            or type(self).region_anchor is not Flight.region_anchor
+        ):
+            return self.region_anchor((np.asarray(lower) + upper) / 2)
+        if self._intersects_failure(lower, upper, self.boundary_radius):
+            return -1.0
+        return self.region_goal_box(lower, upper)
+
+    def region_goal_box(self, lower, upper):
+        if (
+            type(self).event is not Flight.event
+            or type(self).region_anchor is not Flight.region_anchor
+        ):
+            return None
+        distance2 = sum(
+            max(lower[i] - g, g - upper[i], 0.0) ** 2 for i, g in enumerate(self.goal)
+        )
+        return 1.0 if distance2 < self.radius**2 else None
+
     def score(self, s):
         return float(self.event(s))
 

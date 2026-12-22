@@ -31,10 +31,18 @@ class Limited(Meter, Flight):
         self.ceiling = self.start_calls + CAP
 
 
-def setup(e, cls=RegionPlanner, fine=False):
+def setup(e, cls=RegionPlanner, fine=False, *, legacy_regions=True):
+    """Reproduce the historical protocol unless the current regional rules are requested."""
     begin = process_time()
     cfg = replace(CONFIG, max_scales=1) if fine else CONFIG
-    p = cls(e, cfg, engine="direct", control=BLEND, direct_interpolation=True)
+    p = cls(
+        e,
+        cfg,
+        engine="direct",
+        control=BLEND,
+        direct_interpolation=True,
+        legacy_regions=legacy_regions,
+    )
     b = p.boundary
     assert not b._states and not b._points and not b._local
     b.frame = FineFrame([v["width"] for v in b.precision], b.frame.origin)

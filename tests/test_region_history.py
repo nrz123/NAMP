@@ -46,7 +46,11 @@ class HistoryTests(unittest.TestCase):
 
     def test_center_hit_does_not_prove_containment(self):
         for indexed in (True, False):
-            f = new_field(indexed=indexed, anchors=[AnchorRegion((0.1,), (0.2,), -1)])
+            f = RegionField(
+                FineFrame((1,), (0,)), [AnchorRegion((0.1,), (0.2,), -1)], legacy_regions=True
+            )
+            if indexed:
+                f.start_queries()
             fine, coarse = f.view((0,)), f.view((1,))
             fine.update_region((-1,), 0.9, 0.5)
             fine.update_region((0,), 0.5, 0.5)
@@ -144,7 +148,7 @@ class HistoryTests(unittest.TestCase):
         self.assertEqual(f.box_count, 1101)
         self.assertEqual(f.compact(), 1)
         self.assertEqual(f.box_count, 1100)
-        self.assertAlmostEqual(fine.update_region((0,), 0.3, 0.5), 0.375)
+        self.assertAlmostEqual(fine.update_region((0,), 0.3, 0.5), 0.2625)
         self.assertIsNone(new_field().read((0.0,)))
         with self.assertRaises(ValueError):
             Partition(0)

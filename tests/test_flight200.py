@@ -20,7 +20,9 @@ from namp.training import _summary
 
 class Controls(unittest.TestCase):
     def test_only_new_coarse_writes(self):
-        field = MappedField(FineFrame([1], [0]), (), lambda x: 1 if x[0] == 8 else None)
+        field = MappedField(
+            FineFrame([1], [0]), (), lambda x: 1 if x[0] == 8 else None, legacy_regions=True
+        )
         field.start_queries()
         a = field.view((0,))
         b = field.view((1,))
@@ -36,7 +38,9 @@ class Controls(unittest.TestCase):
         self.assertEqual(a.lookup((0,)).value, 0.5)
 
     def test_symmetric_guard_preserves_anchor_and_coarse_write(self):
-        field = MappedField(FineFrame([1], [0]), (), lambda x: 1 if x[0] == 8 else None)
+        field = MappedField(
+            FineFrame([1], [0]), (), lambda x: 1 if x[0] == 8 else None, legacy_regions=True
+        )
         field.start_queries()
         a, b = field.view((0,)), field.view((1,))
         with no_writes(SimpleNamespace(regions=field), fine=True) as blocked:

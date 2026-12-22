@@ -31,12 +31,48 @@ class AnchorRegion:
     def contains(self, feature):
         return all(a <= x < b for a, x, b in zip(self.lower, feature, self.upper, strict=True))
 
+    def intersects(self, lower, upper):
+        return all(
+            a < hi and lo < b
+            for a, b, lo, hi in zip(self.lower, self.upper, lower, upper, strict=True)
+        )
+
 
 @dataclass(frozen=True, slots=True)
 class Estimate:
     value: float
     variance: float
     revision: int
+    center: tuple = ()
+    width: tuple = ()
+
+
+@lru_cache(maxsize=4096)
+def _coarser(source, target):
+    return source != target and all(a >= b for a, b in zip(source, target, strict=True))
+
+
+def overlap_fraction(source, width, target, size):
+    """Volume of the intersection divided by source volume, in finest units."""
+    numerator = denominator = 1
+    for c, w, x, s in zip(source, width, target, size, strict=True):
+        # Work with doubled integer endpoints, even for half cells and huge offsets.
+        length = min(2 * c + w, 2 * x + s) - max(2 * c - w, 2 * x - s)
+        if length <= 0:
+            return 0.0
+        numerator *= length
+        denominator *= 2 * w
+    return numerator / denominator
+
+
+def _transfer(record, center, width):
+    """Project one raw estimate. A projected value is never written back on read."""
+    if record is None or not _coarser(record.width, width):
+        return record
+    ratio = overlap_fraction(record.center, record.width, center, width)
+    return Estimate(
+        record.value * ratio, record.variance * ratio**2, record.revision, center, width
+    )
 
 
 @lru_cache(maxsize=32768)
@@ -84,26 +120,58 @@ class _CenterIndex:
         mask = self.matches(center)
         return self.records[mask.bit_length() - 1] if mask else None
 
+    def overlapping(self, center, width, newest):
+        # A finer dyadic cell can straddle a coarse face only at its center.
+        # Include the unit just to its left on each axis, then check the boxes.
+        mask = -1
+        for axis, x in zip(self.axes, center, strict=True):
+            mask &= axis.get(x, 0) | axis.get(x - 1, 0)
+            if not mask:
+                return newest
+        while mask:
+            bit = mask.bit_length() - 1
+            r = self.records[bit]
+            if newest is not None and r.revision <= newest.revision:
+                break
+            if _coarser(r.width, width) and overlap_fraction(r.center, r.width, center, width):
+                return r
+            mask ^= 1 << bit
+        return newest
+
 
 class RegionField:
     """Index dyadic boxes by width and center in units of the finest grid.
 
-    For each occupied width a query hits at most one box. Neither the order
-    of scale creation nor the path used to reach a scale determines its value.
+    Continuous points use center membership. A finer grid query also sees
+    coarse boxes straddled by its cell. Only the most recent record wins.
     """
 
-    def __init__(self, frame, anchors=(), anchor_at=None):
+    def __init__(
+        self,
+        frame,
+        anchors=(),
+        anchor_at=None,
+        legacy_regions=False,
+        negative_intersection=False,
+        *,
+        anchor_box=None,
+    ):
         self.frame = frame
         self.anchors = tuple(anchors)
         self.anchor_at = anchor_at
+        self.legacy_regions = legacy_regions
+        self.negative_intersection = negative_intersection
+        owner = getattr(anchor_at, "__self__", None)
+        if anchor_box is None and getattr(owner, "region_anchor", None) == anchor_at:
+            method = "region_anchor_box" if negative_intersection else "region_goal_box"
+            anchor_box = getattr(owner, method, None)
+        self.anchor_box = None if legacy_regions else anchor_box
         self.dimension = len(frame.h)
         if any(len(a.lower) != self.dimension for a in self.anchors):
             raise ValueError("anchor dimension mismatch")
         self.revision = 0
         self._boxes = {}
         self._views = {}
-        self._ordinary = set()
-        self._fixed = {}
         self._index = None
         self._pages = []
         self._indexed_records = 0
@@ -152,6 +220,26 @@ class RegionField:
             if item is not None and (newest is None or item.revision > newest.revision):
                 newest = item
         return newest
+
+    def project(self, center, width, newest):
+        """Keep the latest ordinary write, including coarse overlaps across a face."""
+        if self.legacy_regions or not self._boxes:
+            return newest
+        if newest is None or newest.revision < self.revision:
+            if self._index is not None:
+                for page in (self._index, *reversed(self._pages)):
+                    newest = page.overlapping(center, width, newest)
+                    if newest is not None and newest.revision >= page.records[0].revision:
+                        break
+            else:
+                for w, table in self._boxes.items():
+                    if not _coarser(w, width):
+                        continue
+                    for c, r in table.items():
+                        if newest is None or r.revision > newest.revision:
+                            if overlap_fraction(c, w, center, width):
+                                newest = r
+        return _transfer(newest, center, width)
 
     @property
     def box_count(self):
@@ -271,6 +359,7 @@ class RegionView:
         self.field = field
         self.width = width
         self._centers = {}
+        self.fixed = {}
         self.variances = VarianceView(self)
 
     def center(self, point):
@@ -288,19 +377,39 @@ class RegionView:
 
     def anchor(self, point):
         f = self.field
-        if not f.anchors and f.anchor_at is None:
+        if not f.anchors and f.anchor_at is None and f.anchor_box is None:
             return None
-        center = self.center(point)
-        if center in f._ordinary:
-            return None
-        if center in f._fixed:
-            return f._fixed[center]
-        value = f._anchor(f.frame.physical(center))
-        if value is None:
-            f._ordinary.add(center)
-        elif f._index is not None:
-            f._fixed[center] = value
-        return value
+        point = tuple(point)
+        if point in self.fixed:
+            return self.fixed[point]
+        if f.legacy_regions or (not f.anchors and f.anchor_box is None):
+            value = f._anchor(f.frame.physical(self.center(point)))
+        else:
+            lo, hi = self.bounds(point)
+            center = None
+            value = None
+            if f.anchor_at is not None and (
+                not f.negative_intersection or f.anchor_box is None
+            ):
+                center = f.frame.physical(self.center(point))
+                value = f.anchor_at(center)
+            if value is None and f.anchor_box is not None:
+                value = f.anchor_box(lo, hi)
+            if value is None:
+                for a in reversed(f.anchors):
+                    if a.value < 0 and not f.negative_intersection:
+                        if center is None:
+                            center = f.frame.physical(self.center(point))
+                        hit = a.contains(center)
+                    else:
+                        hit = a.intersects(lo, hi)
+                    if hit:
+                        value = a.value
+                        break
+        if value is not None and not isfinite(value):
+            raise ValueError("nonfinite anchor")
+        self.fixed[point] = None if value is None else float(value)
+        return self.fixed[point]
 
     def _stop(self, point, value, chain, contribution):
         if value > 0 and contribution > 0:
@@ -335,7 +444,7 @@ class RegionView:
         fixed = self.anchor(point)
         if fixed is not None:
             return Estimate(fixed, 0.0, 0)
-        return self.field._latest(self.center(point))
+        return self._previous(point, self.center(point))
 
     def get(self, point, default=None):
         record = self.lookup(point)
@@ -351,10 +460,10 @@ class RegionView:
         return record.value
 
     def _previous(self, point, center):
-        return self.field._latest(center)
+        return self.field.project(center, self.width, self.field._latest(center))
 
     def update_region(self, point, incoming, p, variance=0.0):
-        """Use the current center estimate, then update just this physical box."""
+        """Fuse with the same estimate used by the chain, then write this box."""
         if not (isfinite(incoming) and 0 <= p <= 1 and isfinite(variance) and variance >= 0):
             raise ValueError("invalid region update")
         fixed = self.anchor(point)
@@ -366,7 +475,7 @@ class RegionView:
         if old is not None:
             variance = mix(variance, old.variance, old.value - incoming, p)
             incoming = p * old.value + (1 - p) * incoming
-        item = Estimate(float(incoming), float(variance), f.revision + 1)
+        item = Estimate(float(incoming), float(variance), f.revision + 1, c, self.width)
         f._store(c, self.width, item)
         return item.value
 

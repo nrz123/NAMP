@@ -22,7 +22,7 @@ class AuditTests(unittest.TestCase):
             (CenterField, 0.8, None),
             (SplitField, None, None),
         ]:
-            f = cls(FineFrame((1,), (0,)))
+            f = cls(FineFrame((1,), (0,)), (), None, True)
             f.start_queries()
             a, b = f.view((0,)), f.view((1,))
             a.prepare([(0,), (-1,)])

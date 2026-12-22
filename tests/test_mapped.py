@@ -22,7 +22,7 @@ def indexed(d, **kwargs):
 
 class MappedTests(unittest.TestCase):
     def test_partial_overlap_half_open_edges_and_zero(self):
-        f = indexed(1, anchors=(AnchorRegion((-1,), (0,), -1.0),))
+        f = indexed(1, anchors=(AnchorRegion((-1,), (0,), -1.0),), legacy_regions=True)
         fine, coarse = f.view((0,)), f.view((2,))
         points = [(i,) for i in range(-8, 8)]
         fine.prepare(dict.fromkeys(points))
@@ -68,13 +68,20 @@ class MappedTests(unittest.TestCase):
                 p = tuple(rng.randint(-3, 3) for _ in range(d))
                 v.lookup(p)
                 n = f.rebound
-                # Compute the expected touched set by scanning all active centers.
+                # Compute the expected touched set by scanning all active boxes.
                 c = v.center(p)
-                count = sum(
-                    all(-w <= 2 * (x - y) < w for x, y, w in zip(u.center(k), c, v.width))
-                    for u in f._views.values()
-                    for k in u.links
-                )
+
+                def touched(u, k):
+                    if all(a >= b for a, b in zip(v.width, u.width)):
+                        return all(
+                            2 * abs(x - y) < a + b
+                            for x, y, a, b in zip(u.center(k), c, v.width, u.width)
+                        )
+                    return all(
+                        -w <= 2 * (x - y) < w for x, y, w in zip(u.center(k), c, v.width)
+                    )
+
+                count = sum(touched(u, k) for u in f._views.values() for k in u.links)
                 args = p, rng.uniform(-1, 1), rng.random(), rng.random()
                 self.assertEqual(v.update_region(*args), ref.view(e).update_region(*args))
                 self.assertEqual(f.rebound - n, count)
@@ -108,11 +115,12 @@ class MappedTests(unittest.TestCase):
         clone = deepcopy(f)
         clone.view((6,)).update_region((x // 64,), -1, 0)
         self.assertIsNone(clone._index)
-        self.assertEqual(clone.view((0,))[(x + 31,)], -1)
-        self.assertEqual(clone.view((0,))[(x + 32,)], 32)
+        self.assertEqual(clone.view((0,))[(x + 31,)], -1 / 64)
+        self.assertEqual(clone.view((0,))[(x + 32,)], -1 / 128)
+        self.assertEqual(clone.view((0,))[(x + 33,)], 33)
         self.assertEqual(v[(x,)], 3999)
         clone.release_queries()
-        self.assertEqual(clone.view((0,))[(x,)], -1)
+        self.assertEqual(clone.view((0,))[(x,)], -1 / 64)
         f.compact()
         self.assertFalse(f._pages)
         self.assertEqual(v[(x,)], 3999)

@@ -147,6 +147,20 @@ class Hover(Navigation):
         # The same fixed physical failure region applies on every scale.
         return -1.0 if self.event(feature) else None
 
+    @staticmethod
+    def _intersects_failure(lower, upper, radius):
+        # Supremum on a box. Equality alone is a zero-volume contact.
+        x, y, z, r, p, w = (max(-lower[i], upper[i]) for i in range(6))
+        return x * x + y * y > radius**2 or z > 1 or r * r + p * p > 0.75**2 or w > 1
+
+    def region_anchor_box(self, lower, upper):
+        if (
+            type(self).event is not Hover.event
+            or type(self).region_anchor is not Hover.region_anchor
+        ):
+            return self.region_anchor((np.asarray(lower) + upper) / 2)
+        return -1.0 if self._intersects_failure(lower, upper, 1.5) else None
+
     def region_anchor_many(self, features):
         """One anchor mask per row. Preserve alternate scalar event definitions."""
         if (
