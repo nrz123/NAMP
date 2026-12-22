@@ -11,9 +11,15 @@ python -m scenarios.walkthrough
 - [scenarios](scenarios/) 定义储罐动力学、锚点、任务评分、成功条件与存档位置。
 - [experiments](experiments/) 组织多条训练流和对照实验。[benchmarks](benchmarks/) 核对历史结果。[tests](tests/) 包含独立于储罐的一维任务。
 
-## 当前算法更新　跨尺度区域价值
+## 当前算法更新　有界状态空间与跨尺度区域价值
 
-[RegionPlanner](namp/regional.py) 默认按区域相交识别正锚点。普通粗层价值传到细层时，乘以粗细区域交集体积占粗区域体积的比例。负锚点默认沿用中心判定，可开启相交判定。马尔可夫转移概率保持原定义。见[数学定义与复现](REGIONS.md)和[飞行器配对检查](experiments/flight_overlap.py)。下方 R208 及更早的结果来自对应历史版本。
+[RegionPlanner](namp/regional.py) 默认按区域相交识别正锚点。场景可通过 [StateDomain](namp/domain.py) 声明有效范围。有界维度合并为单格后，C 与 PUCT 不再扩张该维。粗层价值传到细层时，乘以粗细有效交集体积占有效粗区域体积的比例。负锚点默认按位置中心判定，真实越界独立吸收。马尔可夫转移概率保持原定义。见[区域定义及算例](REGIONS.md)。
+
+## R209　有界维度单格停止与有效区域折扣
+
+[实验报告](portability209/README.md) · [方法与复现](portability209/PROTOCOL.md) · [配对统计](portability209/paired.csv) · [训练存档核对](portability209/training.csv)
+
+两组从 R208 各自续训 28 回合。224 对闭环评测中，对照成功 53 场，新版 55 场，成功率差为 +0.89 个百分点，配对 95% 区间为 −3.57 至 +4.91。超过单格所需指数的决策从 1,038 次降到 0 次。仅粗层命中的决策占比从 4.89% 提高到 10.90%，越界失败从 53 场增加到 73 场，尚未显示稳定的成功率收益。
 
 ## R208　正锚点停止规则与独立复验
 

@@ -155,8 +155,15 @@ class RegionField:
         negative_intersection=False,
         *,
         anchor_box=None,
+        domain=None,
     ):
         self.frame = frame
+        self.grid = None
+        if domain is not None and not legacy_regions:
+            from .domain import BoxIndex, Grid
+
+            self.grid = Grid(frame, domain)
+            self.physical_index = BoxIndex(self.grid)
         self.anchors = tuple(anchors)
         self.anchor_at = anchor_at
         self.legacy_regions = legacy_regions
@@ -181,11 +188,13 @@ class RegionField:
     def start_queries(self):
         # Wide regions keep the exact hash-by-width path. Long histories
         # get bounded pages so that a single bitset never grows indefinitely.
-        if self._index is None and self.revision == 0:
+        if self.grid is None and self._index is None and self.revision == 0:
             self._index = _CenterIndex(self.dimension)
 
     def view(self, exp):
         key = exponent(exp, self.dimension)
+        if self.grid is not None:
+            key = tuple(min(e, self.grid.axes.get(i, e)) for i, e in enumerate(key))
         if key not in self._views:
             factory = getattr(self, "view_type", RegionView)
             self._views[key] = factory(self, tuple(1 << j for j in key))
@@ -262,6 +271,10 @@ class RegionField:
     def _store(self, c, w, item):
         self.revision = item.revision
         self._boxes.setdefault(w, {})[c] = item
+        if self.grid is not None:
+            self.physical_index.add(self.grid.box(c, w), item)
+            self._indexed_records += 1
+            return
         self._index_record(c, w, item)
 
     def _covering(self, c):
@@ -281,6 +294,16 @@ class RegionField:
     def compact(self):
         """Remove only boxes proven invisible everywhere, then repack by write order."""
         live = {v.revision: (c, w, v) for w, t in self._boxes.items() for c, v in t.items()}
+        if self.grid is not None:
+            # Nominal dyadic containment is not a proof for clipped boxes.
+            from .domain import BoxIndex
+
+            self.physical_index = BoxIndex(self.grid)
+            for c, w, v in sorted(live.values(), key=lambda row: row[2].revision):
+                self.physical_index.add(self.grid.box(c, w), v)
+            self._indexed_records = len(live)
+            self._next_compaction = self.revision + max(1024, len(live))
+            return 0
         removed = 0
         for c, w, v in tuple(live.values()):
             for later in self._covering(c):
@@ -332,6 +355,22 @@ class RegionField:
 
     def read(self, feature, default=None):
         """Read a continuous point, including points away from lattice centers."""
+        if self.grid is not None:
+            feature = self.grid.domain.wrap(feature)
+            self.frame.local(feature)
+            anchor = self._anchor(feature)
+            if anchor is not None:
+                return anchor
+            if self.grid.domain.contains(feature):
+                for box, record in reversed(self.physical_index.rows):
+                    if all(
+                        a <= x < b or x == b and interval is not None and b == interval[1]
+                        for x, a, b, interval in zip(
+                            feature, box.lo, box.hi, self.grid.domain.intervals
+                        )
+                    ):
+                        return record.value
+            return default
         local = self.frame.local(feature)
         anchor = self._anchor(feature)
         if anchor is not None:
@@ -366,32 +405,54 @@ class RegionView:
         point = tuple(point)
         if point not in self._centers:
             point = integer_vector(point, len(self.width))
-            self._centers[point] = tuple(k * w for k, w in zip(point, self.width))
+            c = tuple(k * w for k, w in zip(point, self.width))
+            grid = self.field.grid
+            if grid is not None:
+                c = list(c)
+                for i, n in grid.axes.items():
+                    if self.width[i] >= 1 << n:
+                        c[i] = 0
+                    elif i in grid.periodic:
+                        c[i] %= grid.periodic[i]
+                c = tuple(c)
+            self._centers[point] = c
         return self._centers[point]
 
     def bounds(self, point):
         c = self.center(point)
+        if self.field.grid is not None:
+            box = self.field.grid.box(c, self.width)
+            return box.lo, box.hi
         return tuple(
             self.field.frame.physical([x - w / 2 for x, w in zip(c, self.width)])
         ), tuple(self.field.frame.physical([x + w / 2 for x, w in zip(c, self.width)]))
 
     def anchor(self, point):
         f = self.field
-        if not f.anchors and f.anchor_at is None and f.anchor_box is None:
+        if f.grid is None and not f.anchors and f.anchor_at is None and f.anchor_box is None:
             return None
         point = tuple(point)
         if point in self.fixed:
             return self.fixed[point]
+        center = None
+        if f.grid is not None:
+            box = f.grid.box(self.center(point), self.width)
+            if not box.volume:
+                self.fixed[point] = -1.0
+                return -1.0
+            center = box.mid
         if f.legacy_regions or (not f.anchors and f.anchor_box is None):
-            value = f._anchor(f.frame.physical(self.center(point)))
+            value = f._anchor(
+                center if center is not None else f.frame.physical(self.center(point))
+            )
         else:
             lo, hi = self.bounds(point)
-            center = None
             value = None
             if f.anchor_at is not None and (
                 not f.negative_intersection or f.anchor_box is None
             ):
-                center = f.frame.physical(self.center(point))
+                if center is None:
+                    center = f.frame.physical(self.center(point))
                 value = f.anchor_at(center)
             if value is None and f.anchor_box is not None:
                 value = f.anchor_box(lo, hi)
@@ -460,6 +521,8 @@ class RegionView:
         return record.value
 
     def _previous(self, point, center):
+        if self.field.grid is not None:
+            return self.field.physical_index.latest(self.field.grid.box(center, self.width))
         return self.field.project(center, self.width, self.field._latest(center))
 
     def update_region(self, point, incoming, p, variance=0.0):

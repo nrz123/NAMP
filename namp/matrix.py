@@ -26,7 +26,7 @@ def _integer_array(points):
 class MatrixProjection(Projection):
     """Project both endpoints in one array and coalesce each law by column ID."""
 
-    def __init__(self, lower, scale, cache):
+    def __init__(self, lower, scale, cache, grid=None):
         self.lower, self.scale = lower, scale
         self.known = set(lower.points)
         self.buckets = defaultdict(list)
@@ -35,6 +35,8 @@ class MatrixProjection(Projection):
         )
         points = _integer_array(lower.points)
         mapped = (points + widths // 2) // widths
+        if grid is not None:
+            grid.project(points, mapped, lower.exp, scale)
         self.mapped = list(map(tuple, mapped.tolist()))
         missing = {}
         self.edges = {}
@@ -52,6 +54,8 @@ class MatrixProjection(Projection):
             src = [i for i, lab in missing]
             dst = points[src] + _integer_array(list(missing.values()))
             ends = (dst + widths // 2) // widths
+            if grid is not None:
+                grid.project(dst, ends, lower.exp, scale)
             delta = ends - mapped[src]
             for (i, lab), x, y, d in zip(
                 missing, dst.tolist(), ends.tolist(), delta.tolist(), strict=True
@@ -217,7 +221,12 @@ class MatrixUpdates(Updates):
         self.root_fit = None
 
     def projection(self, lower, scale):
-        return MatrixProjection(lower, scale, self.labels[tuple(lower.exp), tuple(scale)])
+        return MatrixProjection(
+            lower,
+            scale,
+            self.labels[tuple(lower.exp), tuple(scale)],
+            getattr(self, "grid", None),
+        )
 
 
 def label_batch(sim, source, handles):

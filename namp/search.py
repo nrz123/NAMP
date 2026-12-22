@@ -20,7 +20,8 @@ if TYPE_CHECKING:
 
 def candidates(planner: Planner, exp) -> np.ndarray:
     """每行是一个格长指数增量。例如 (0, 1) 只把第二维格长翻倍。"""
-    available = np.flatnonzero(exp < planner.c.max_exp)
+    limits = getattr(planner, "scale_limits", planner.c.max_exp)
+    available = np.flatnonzero(exp < limits)
     if not len(available):
         return np.empty((0, planner.d), dtype=int)
 
@@ -28,7 +29,7 @@ def candidates(planner: Planner, exp) -> np.ndarray:
     axes = np.eye(planner.d, dtype=int)[available]
     unit = np.vstack((axes.sum(axis=0), axes[1:].sum(axis=0), axes))
     unit = unit[unit.any(axis=1)]
-    larger = np.minimum(2 * unit, planner.c.max_exp - exp)
+    larger = np.minimum(2 * unit, np.maximum(0, limits - exp))
     rows = np.vstack((unit, larger))
     # 多个方向触及指数上限后可能相同。保留首次出现顺序，旧树的下标才能对上。
     _, first = np.unique(rows, axis=0, return_index=True)
@@ -114,7 +115,9 @@ def choose_direction(planner: Planner, graph, chain) -> Credit | None:
         directions = candidates(planner, graph.exp)
         if not len(directions):
             return None
-        heads = output_heads(directions, graph.exp < planner.c.max_exp)
+        heads = output_heads(
+            directions, graph.exp < getattr(planner, "scale_limits", planner.c.max_exp)
+        )
         if reuse:
             updates.slots[scale] = directions, heads
     old = None

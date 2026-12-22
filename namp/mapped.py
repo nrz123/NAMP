@@ -95,7 +95,8 @@ class MappedField(RegionField):
         owner = getattr(self.anchor_at, "__self__", None)
         self.anchor_batch = (
             getattr(owner, "region_anchor_many", None)
-            if self.anchor_box is None
+            if self.grid is None
+            and self.anchor_box is None
             and getattr(owner, "region_anchor", None) == self.anchor_at
             else None
         )
@@ -108,8 +109,19 @@ class MappedField(RegionField):
             view.fixed.clear()
         self.slots = []
         self.columns = [{} for _ in range(self.dimension)]
+        if self.grid is not None:
+            from .domain import BoxIndex
+
+            self.queries = BoxIndex(self.grid)
 
     def bind(self, links, points, centers, width):
+        if self.grid is not None:
+            for point, c in zip(points, centers, strict=True):
+                box = self.grid.box(c, width)
+                links[point] = self.physical_index.latest(box)
+                self.queries.add(box, (links, point))
+            self.bound += len(points)
+            return
         if self._index is None or self._pages:
             rows = [self._latest(c) for c in centers]
         else:
@@ -127,6 +139,15 @@ class MappedField(RegionField):
 
     def _store(self, c, w, item):
         super()._store(c, w, item)
+        if self.grid is not None:
+            src = self.grid.box(c, w)
+            self.possible += len(self.queries.rows)
+            for dst, (links, point) in self.queries.matches(src):
+                v = self.grid.inherit(src, dst, item)
+                if v is not None:
+                    links[point] = v
+                    self.rebound += 1
+            return
         # Intersect per-axis ranges of cached centers, including previous misses.
         # Large widths scan the occupied axis keys, never all coordinates in space.
         if not self.slots:

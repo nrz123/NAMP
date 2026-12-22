@@ -1,6 +1,7 @@
 """NAMP 公共接口。"""
 
 from .config import Config, CrossConfig, FixedConfig, RankingConfig, ReliableConfig, RiskConfig
+from .domain import StateDomain
 from .environment import Environment
 from .episode import run_episode
 from .regional import RegionPlanner
@@ -20,4 +21,5 @@ __all__ = [
     "RegionPlanner",
     "RegionField",
     "AnchorRegion",
+    "StateDomain",
 ]

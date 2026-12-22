@@ -26,8 +26,8 @@ class IncrementalPlanner(Planner):
 class CachedProjection(Projection):
     """The end point of a delta depends on the source phase and both scales."""
 
-    def __init__(self, lower, scale, labels):
-        super().__init__(lower, scale)
+    def __init__(self, lower, scale, labels, grid=None):
+        super().__init__(lower, scale, grid)
         self.labels = labels
 
     def label(self, index, label):
@@ -48,7 +48,12 @@ class Updates:
         self.graphs.clear()
 
     def projection(self, lower, scale):
-        return CachedProjection(lower, scale, self.labels[tuple(lower.exp), tuple(scale)])
+        return CachedProjection(
+            lower,
+            scale,
+            self.labels[tuple(lower.exp), tuple(scale)],
+            getattr(self, "grid", None),
+        )
 
     def bucket(self, planner, projection, children, build):
         # Include ordered laws and evidence. Support couples all rows in a bucket.

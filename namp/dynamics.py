@@ -14,6 +14,7 @@ from .models import FrozenB, action_widths, adaptive_precision
 class FineDynamics:
     def __init__(self, env, cfg, rng):
         self.env = env
+        self.grid = None
         # 同一连续状态只登记一次，用整数 handle 引用。多个 handle 可能量化到同一格点。
         self._states = {}
         self._points = {}
@@ -88,7 +89,9 @@ class FineDynamics:
     def point(self, handle):
         if handle not in self._points:
             # 取最近格点后才变成整数坐标。例如 (1.2, 3.7) 对应 (1, 4)。
-            self._points[handle] = nearest_vertex(self.local(handle))
+            local = self.local(handle)
+            p = nearest_vertex(local)
+            self._points[handle] = p if self.grid is None else self.grid.fine(p, local)
         return self._points[handle]
 
     def event(self, handle):
@@ -116,6 +119,8 @@ class FineDynamics:
             points = map(tuple, rounded.astype(np.int64).tolist())
         else:
             points = (tuple(map(int, x)) for x in rounded)
+        if self.grid is not None:
+            points = (self.grid.fine(p, x) for p, x in zip(points, local, strict=True))
         self._points.update(zip(ids, points, strict=True))
         self._local.update(zip(ids, local, strict=True))
 

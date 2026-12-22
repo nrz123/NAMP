@@ -27,13 +27,23 @@ class RegionalMemory:
             if self.field is not None and self.field.revision:
                 raise ValueError("the physical chart cannot change after regional writes")
             field_type = getattr(self, "field_type", RegionField)
+            domain = (
+                None if self.legacy_regions else getattr(boundary.env, "state_domain", None)
+            )
             self.field = field_type(
                 boundary.frame,
                 self.anchors,
                 getattr(boundary.env, "region_anchor", None),
                 self.legacy_regions,
                 self.negative_intersection,
+                **({"domain": domain} if domain is not None else {}),
             )
+            if domain is not None:
+                boundary.grid = self.field.grid
+                # The frame can be overridden after initialization. Re-quantize
+                # any handles inspected before the first graph was built.
+                boundary._points.clear()
+                boundary._local.clear()
             if getattr(self, "indexed", False):
                 self.field.start_queries()
         return self.field
@@ -43,6 +53,8 @@ class RegionalMemory:
         # geometry used to read/write value is independent of projection path.
         graph.cache_key = geometry(graph)
         graph.regions = graph.store = planner.regions.view(graph.exp)
+        if hasattr(planner, "increment"):
+            planner.increment.grid = self.field.grid
         if hasattr(planner.c, "risk_weight"):
             graph.variance = graph.regions.variances
 
@@ -130,6 +142,9 @@ class RegionPlanner(IncrementalPlanner):
             self.root_predictions = {}
 
     def plan(self, *, alternative_level=None):
+        grid = self.regions.grid
+        if grid is not None:
+            self.scale_limits = grid.caps(self.c.max_exp)
         if self.engine == "direct":
             self.root_predictions.clear()
         if self.engine != "reference":

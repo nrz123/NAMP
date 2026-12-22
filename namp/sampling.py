@@ -136,10 +136,20 @@ def bank(planner, k, count=None):
                 batch = center + rng.uniform(-0.5, 0.5, size)
             else:
                 batch = center + _historical_offsets(planner, point, rng, size)
+            grid = getattr(sim, "grid", None)
+            if grid is not None:
+                # Draw within the effective fine box, including non-aligned
+                # edge cells and axes already saturated at the finest scale.
+                box = grid.box(point, (1,) * planner.d)
+                low, high = sim.frame.local(box.lo), sim.frame.local(box.hi)
+                batch = low + (batch - center + 0.5) * (high - low)
             for axis in sim.env.fixed_axes:
                 batch[:, axis] = sim.local(k)[axis]  # 离散相位等维度保持原值
             # 映射回状态空间后仍须属于原格。无效位置只补抽缺口，不把它压到格子边缘。
             for local in batch:
+                if grid is not None and not grid.domain.contains(sim.frame.physical(local)):
+                    planner.metrics[f"{mode}_chart_rejections"] += 1
+                    continue
                 handle = sim.realize(local)
                 if handle is None or sim.point(handle) != point:
                     planner.metrics[f"{mode}_chart_rejections"] += 1

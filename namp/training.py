@@ -110,7 +110,9 @@ def _restore(p, state, identity):
                 a, b = pooled.get(direction, (0.0, 0.0))
                 pooled[direction] = (a + count, b + value)
         # 仍检查旧方向是否会映到重复的输出槽。先验由当前 C 在选方向时重新计算。
-        output_heads(np.asarray(directions), np.array(exp) < p.c.max_exp)
+        # A saved bounded chart may have saturated axes below max_exp. Its
+        # ordered direction table records the available axes of that episode.
+        output_heads(np.asarray(directions), np.any(np.asarray(directions) > 0, axis=0))
         p.tree[tuple(exp), summary, directions] = PUCT(
             torch.from_numpy(visits), torch.from_numpy(returns), restored=True
         )

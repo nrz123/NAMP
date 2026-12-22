@@ -10,6 +10,7 @@ class Environment(ABC):
     limit: int
     gamma = 0.97
     fixed_axes: tuple[int, ...] = ()  # 格内重采样时保留原始值的维度
+    state_domain = None  # Optional StateDomain in the coordinates returned by feat().
 
     def __init__(self, seed: int):
         self.seed = seed

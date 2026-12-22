@@ -28,7 +28,12 @@ class DirectUpdates(MappedUpdates):
         self.targets = {}
 
     def projection(self, lower, scale):
-        return DirectProjection(lower, scale, self.labels[tuple(lower.exp), tuple(scale)])
+        return DirectProjection(
+            lower,
+            scale,
+            self.labels[tuple(lower.exp), tuple(scale)],
+            getattr(self, "grid", None),
+        )
 
     def predict(self, planner, source, actions):
         sim = planner.boundary

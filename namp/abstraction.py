@@ -81,15 +81,26 @@ def drop_self_loops(projected):
 class Projection:
     """只持有离散数据；每个点使用自己的起点相位计算粗增量。"""
 
-    def __init__(self, lower: LawView, scale):
+    def __init__(self, lower: LawView, scale, grid=None):
         self.lower = lower
         self.scale = scale
+        self.grid = grid
         self.known = set(lower.points)
-        self.mapped = [project(point, lower.exp, scale) for point in lower.points]
+        self.mapped = [self.map_point(point) for point in lower.points]
         # buckets[粗坐标] 收集映射到这里的所有下层点编号，每个来源都可贡献一条抽象行为。
         self.buckets = defaultdict(list)
         for index, point in enumerate(self.mapped):
             self.buckets[point].append(index)
+
+    def map_point(self, point):
+        out = project(point, self.lower.exp, self.scale)
+        if self.grid is None:
+            return out
+        return tuple(
+            self.grid.project(
+                np.array([point], object), np.array([out], object), self.lower.exp, self.scale
+            )[0].tolist()
+        )
 
     def label(self, index, label):
         if label[0] != "delta":
@@ -97,7 +108,7 @@ class Projection:
         # 先求下层终点，再投影两端并相减。只把位移除以格长倍数会丢掉起点的位置。
         # 例如格长翻倍时，0→1 映成 0→1，1→2 却映成 1→1，后者成为自循环。
         target = shift(self.lower.points[index], label[1])
-        mapped_target = project(target, self.lower.exp, self.scale)
+        mapped_target = self.map_point(target)
         return move(self.mapped[index], mapped_target, event_of(label))
 
     def law(self, index, distribution):
@@ -166,13 +177,21 @@ def _direct_group(planner, projection, children):
 
 def _interpolate(planner, graph, target, selected):
     # 缺少直接来源的点才用同尺度邻居插值。每个邻居只借出当前选中的那一行。
-    donors, weights = neighbor_weights(graph.points, target, planner.c.nearest_g)
+    grid = getattr(getattr(planner, "increment", None), "grid", None)
+    cyclic = grid is not None and grid.periodic
+    points = grid.neighbors(graph.points, target, graph.exp) if cyclic else graph.points
+    donors, weights = neighbor_weights(points, target, planner.c.nearest_g)
     chosen = tuple(int(selected[i]) for i in donors)
     rows = [graph.rows[i][j] for i, j in zip(donors, chosen)]
+    law = _mix([r.law for r in rows], weights)
+    holdout = _mix([r.holdout for r in rows], weights)
+    if cyclic:
+        law = grid.wrap_law(law, target, graph.exp)
+        holdout = grid.wrap_law(holdout, target, graph.exp)
     row = _abstract_row(
         planner,
-        _mix([r.law for r in rows], weights),
-        _mix([r.holdout for r in rows], weights),
+        law,
+        holdout,
         ("interpolated", graph.n),
         inferred=True,
     )

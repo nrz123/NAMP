@@ -92,7 +92,9 @@ def frozen(root, group):
 
 def planner(root, c, t, mode, *, legacy_regions=True):
     base, digest = frozen(root, stream(c))
-    p = setup(Limited(c, t), fine=mode == "fine", legacy_regions=legacy_regions)
+    env = Limited(c, t)
+    env.state_domain = None  # Preserve both R208 and the pre-R209 overlap check.
+    p = setup(env, fine=mode == "fine", legacy_regions=legacy_regions)
     assert _identity(p) == _identity(base) and not p.explore
     p.C.restore_weights(base.C.checkpoint_weights())
     p.tree = PrivateNodes(base.tree)

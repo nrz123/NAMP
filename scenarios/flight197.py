@@ -2,6 +2,8 @@
 
 import numpy as np
 
+from namp.domain import StateDomain
+
 from .hover180 import Hover
 
 DISTANCES = (1.2, 2.4, 3.6)
@@ -11,6 +13,12 @@ HEADINGS = np.array(((1, 0), (0, 1), (-1, 0), (0, -1)))
 class Flight(Hover):
     radius = 0.45
     boundary_radius = 5.0
+    # Nonterminal volume only. Physical transition labels still use event().
+    state_domain = StateDomain(
+        ((-5.0, 5.0), (-5.0, 5.0), (-1.0, 1.0), (-0.75, 0.75), (-0.75, 0.75), (-1.0, 1.0))
+        + (None,) * 6,
+        disks=((0, 1, 5.0), (3, 4, 0.75)),
+    )
 
     def __init__(self, seed, distance):
         if distance not in DISTANCES:
