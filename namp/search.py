@@ -18,9 +18,40 @@ if TYPE_CHECKING:
     from .planner import Planner
 
 
-def candidates(planner: Planner, exp) -> np.ndarray:
+def chain_span(graph, chain):
+    """每轴从根到本轮有正首达质量的格点的最大位移，单位为本层格长。"""
+    origin = graph.points[chain["root"]]
+    reach = [0] * len(origin)
+    grid = graph.regions.field.grid
+    periods = (
+        {}
+        if grid is None
+        else {i: max(1, count >> int(graph.exp[i])) for i, count in grid.periodic.items()}
+    )
+    for j, mass in chain["arrivals"].items():
+        if mass <= 0 or j == chain["root"]:
+            continue
+        for i, (x, y) in enumerate(zip(origin, graph.points[j], strict=True)):
+            distance = abs(int(x) - int(y))
+            if i in periods:
+                period = periods[i]
+                distance %= period
+                distance = min(distance, period - distance)
+            reach[i] = max(reach[i], distance)
+    return tuple(reach)
+
+
+def span_limits(graph, chain, limits):
+    """2**增量必须严格小于跨度。当前方向表每次最多增加两级。"""
+    span = chain_span(graph, chain)
+    extra = np.array([int(n > 2) + int(n > 4) for n in span], dtype=int)
+    return np.minimum(limits, graph.exp + extra)
+
+
+def candidates(planner: Planner, exp, *, limits=None) -> np.ndarray:
     """每行是一个格长指数增量。例如 (0, 1) 只把第二维格长翻倍。"""
-    limits = getattr(planner, "scale_limits", planner.c.max_exp)
+    if limits is None:
+        limits = getattr(planner, "scale_limits", planner.c.max_exp)
     available = np.flatnonzero(exp < limits)
     if not len(available):
         return np.empty((0, planner.d), dtype=int)
@@ -109,17 +140,28 @@ def choose_direction(planner: Planner, graph, chain) -> Credit | None:
     updates = getattr(planner, "increment", None)
     reuse = planner.c.paired_feedback and hasattr(updates, "inputs")
     scale = tuple(graph.exp)
-    if reuse and scale in updates.slots:
-        directions, heads = updates.slots[scale]
+    limits = getattr(planner, "scale_limits", planner.c.max_exp)
+    slot_key = scale
+    if getattr(planner, "limit_by_span", False):
+        # 同一精度在下一轮可能采用不同的首动作，不能沿用上一轮的可扩轴。
+        bounded = span_limits(graph, chain, limits)
+        planner.metrics["span_limited_axes"] += int(
+            np.count_nonzero(bounded < np.minimum(limits, graph.exp + 2))
+        )
+        if not np.any(graph.exp < bounded):
+            planner.metrics["span_stops"] += int(np.any(graph.exp < limits))
+            return None
+        limits = bounded
+        slot_key = (scale, tuple(limits))
+    if reuse and slot_key in updates.slots:
+        directions, heads = updates.slots[slot_key]
     else:
-        directions = candidates(planner, graph.exp)
+        directions = candidates(planner, graph.exp, limits=limits)
         if not len(directions):
             return None
-        heads = output_heads(
-            directions, graph.exp < getattr(planner, "scale_limits", planner.c.max_exp)
-        )
+        heads = output_heads(directions, graph.exp < limits)
         if reuse:
-            updates.slots[scale] = directions, heads
+            updates.slots[slot_key] = directions, heads
     old = None
     if reuse:
         local, features, matrix, key = updates.inputs(planner, graph, chain)

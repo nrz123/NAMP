@@ -1,0 +1,3 @@
+before,decisions,root_only,nonroot,fine,no_contact,no_expansion,calls,changed,executed,expansions,limited_before,old_calls,old_executed,old_expansions,old_scored,old_tagged,old_violations,retained,scored,tagged,violations
+root_only,108,10,3,2,81,12,76534,100,2,946,108,78667,0,1926,0,0,9365,0,2,2,0
+nonroot,202,3,74,22,101,2,164620,193,65,2197,202,164615,71,3618,97,172,15077,38,69,83,0

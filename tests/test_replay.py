@@ -17,9 +17,9 @@ from namp.regions import AnchorRegion
 from namp.replay import ReusingModel, ReusingUpdates
 
 
-def record(case, reuse, cfg=CFG, anchors=(), count=2):
+def record(case, reuse, cfg=CFG, anchors=(), count=2, *, limit_by_span=True):
     env = Hover(case)
-    p = RegionPlanner(env, cfg, anchors=anchors, reuse=reuse)
+    p = RegionPlanner(env, cfg, anchors=anchors, reuse=reuse, limit_by_span=limit_by_span)
     p.boundary.frame = FineFrame(
         [x["width"] for x in p.boundary.precision], p.boundary.frame.origin
     )
@@ -52,8 +52,12 @@ def record(case, reuse, cfg=CFG, anchors=(), count=2):
 
 class ReuseTests(unittest.TestCase):
     def test_all_layers_and_region_writes(self):
-        old, a = record(192201, False)
-        new, b = record(192201, True)
+        self.check_reuse(192201, False)
+        self.check_reuse(192211, True)
+
+    def check_reuse(self, seed, limited):
+        old, a = record(seed, False, limit_by_span=limited)
+        new, b = record(seed, True, limit_by_span=limited)
         self.assertEqual(len(old), len(new))
         for i, (x, y) in enumerate(zip(old, new, strict=True)):
             self.assertEqual(x, y, i)

@@ -17,9 +17,9 @@ from namp.sampling import label
 from namp.training import _digest
 
 
-def setup(c):
+def setup(c, *, limit_by_span=True):
     env = Hover(c)
-    p = RegionPlanner(env, CFG)
+    p = RegionPlanner(env, CFG, limit_by_span=limit_by_span)
     bd = p.boundary
     bd.frame = FineFrame(tuple(r["width"] for r in bd.precision), bd.frame.origin)
     return env, p
@@ -27,7 +27,20 @@ def setup(c):
 
 class DirectTests(unittest.TestCase):
     def test_multi_scale_without_sampling_or_backfill(self):
+        # Exercise the historical and span-limited multiscale paths separately.
+        self.check_multi_scale(*setup(189001, limit_by_span=False))
+        self.check_multi_scale(*setup(189003))
+
+    def test_short_chain_never_forces_an_expansion(self):
         env, p = setup(189001)
+        d = p.plan()
+        self.assertTrue(all(not r["path"] for r in d.passes))
+        self.assertGreater(p.metrics["span_stops"], 0)
+        self.assertEqual(p.metrics["prior_calls"], 0)
+        self.assertFalse(d.credits)
+        self.assertEqual(env.steps, 0)
+
+    def check_multi_scale(self, env, p):
         self.assertEqual(p.engine, "direct")
         visited = []
 

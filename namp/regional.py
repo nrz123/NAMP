@@ -73,7 +73,9 @@ class RegionPlanner(IncrementalPlanner):
     Set legacy_regions=True only to replay center-based runs through R208.
     Set replay_r209=True only to reproduce the pre-R210 transfer and action rules.
     Set negative_intersection=True for conservative failure-box intersection.
-    Other backends keep their original propagation and caching rules.
+    Each expanded axis must have reached farther than the proposed cell width.
+    Set limit_by_span=False to reproduce R210–R212 direction selection.
+    Older regional replay modes retain their original direction tables.
     """
 
     def __init__(
@@ -90,7 +92,9 @@ class RegionPlanner(IncrementalPlanner):
         legacy_regions=False,
         negative_intersection=False,
         replay_r209=False,
+        limit_by_span=True,
     ):
+        self.limit_by_span = limit_by_span and not (legacy_regions or replay_r209)
         if engine is None:
             engine = "matrix" if cfg.use_b else getattr(env, "regional_engine", "matrix")
         if direct_interpolation and engine != "direct":
