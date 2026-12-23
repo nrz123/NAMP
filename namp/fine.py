@@ -278,7 +278,7 @@ def build(planner: Planner, root):
         graph = model(planner, active, fit_groups=chain.mass)
         selected = graph.plan_select()
         for i in chain.mass:
-            expanded_rows[i] = graph.rows[i][selected[i]]
+            expanded_rows[i] = graph.forward_row(i, selected[i])
         if hasattr(graph, "capture"):
             graph.capture(chain)
         chain.advance(graph, selected, admit)
@@ -298,7 +298,9 @@ def build(planner: Planner, root):
     ):
         graph = model(planner, active)
     selected = graph.plan_select()
-    changed = any(graph.rows[i][selected[i]] is not row for i, row in expanded_rows.items())
+    changed = any(
+        graph.forward_row(i, selected[i]) is not row for i, row in expanded_rows.items()
+    )
     # 若先前预算外的点后来入图，它的首次到达深度可能提前，必须按最终图再算。
     if changed or not chain.seen_unknown.isdisjoint(graph.point_ix):
         planner.metrics["fine_chain_rebuilds"] += 1

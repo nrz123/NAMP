@@ -1,0 +1,17 @@
+arm,seed,task,attempt,step
+greedy,216201,reverse,1,14
+greedy,216206,cross,1,7
+greedy,216206,reverse,1,0
+greedy,216208,cross,1,9
+top3,216201,cross,1,4
+top3,216201,cross,2,9
+top3,216202,cross,1,8
+top3,216203,forward,1,1
+top3,216203,reverse,1,4
+top3,216203,reverse,2,8
+top3,216204,reverse,1,14
+top3,216205,still,1,11
+top3,216206,farther,1,8
+top3,216206,farther,2,8
+top3,216206,reverse,1,6
+top3,216207,farther,1,11

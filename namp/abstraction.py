@@ -176,13 +176,14 @@ def _direct_group(planner, projection, children):
 
 
 def _interpolate(planner, graph, target, selected):
-    # 缺少直接来源的点才用同尺度邻居插值。每个邻居只借出当前选中的那一行。
+    # 普通图和历史邻居子集借出所选行，混合策略图借出加权转移行。
     grid = getattr(getattr(planner, "increment", None), "grid", None)
     cyclic = grid is not None and grid.periodic
     points = grid.neighbors(graph.points, target, graph.exp) if cyclic else graph.points
     donors, weights = neighbor_weights(points, target, planner.c.nearest_g)
     chosen = tuple(int(selected[i]) for i in donors)
-    rows = [graph.rows[i][j] for i, j in zip(donors, chosen)]
+    forward = getattr(graph, "forward_row", lambda i, j: graph.rows[i][j])
+    rows = [forward(i, j) for i, j in zip(donors, chosen)]
     law = _mix([r.law for r in rows], weights)
     holdout = _mix([r.holdout for r in rows], weights)
     if cyclic:

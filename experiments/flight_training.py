@@ -90,6 +90,7 @@ class FlightStudy:
     checkpoints: tuple = (7,)
     flags: Callable = lambda arm: {}
     banks: dict = field(default_factory=dict, init=False)
+    episode: Callable | None = None
 
     def tasks(self, group):
         offset = GROUPS.index(group)
@@ -164,7 +165,10 @@ class FlightStudy:
             gc.collect()
             p = self.make(seed, task, arm)
             assert _identity(p) == identity
-            rec = _episode(base, p, updates)
+            if self.episode is None:
+                rec = _episode(base, p, updates)
+            else:
+                p, rec = self.episode(base, p, updates)
             history.append(dict(seed=seed, task=task, **rec))
             assert p.branch == start["branches"] + len(history)
             window, costs = rec["window"], rec["costs"]

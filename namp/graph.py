@@ -281,13 +281,17 @@ class Model:
         pt = shift(self.points[i], lab[1])
         return ("known", self.point_ix[pt]) if pt in self.point_ix else ("unknown", pt)
 
+    def forward_row(self, i, j):
+        """Transition law for propagation. Backups still compare individual actions."""
+        return self.rows[i][j]
+
     def law_view(self, chosen=None):
         """每个格点只导出一条选中的运动规律。"""
         if chosen is None:
             chosen = self.plan_select()
         out = []
         for i, j in enumerate(chosen):
-            r = self.rows[i][int(j)]
+            r = self.forward_row(i, int(j))
             out.append(
                 LawRow(
                     int(j),

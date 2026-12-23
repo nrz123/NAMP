@@ -1,0 +1,9 @@
+arm,group,episodes,prior_calls,pairs,updates,cpu_restarts,clock_restarts
+greedy,a,14,1184,16,8,3,0
+greedy,b,14,1197,15,6,3,0
+fixed,a,14,1,0,0,0,0
+fixed,b,14,3,0,0,0,0
+cool,a,14,2,0,0,0,0
+cool,b,14,0,0,0,0,0
+top3,a,14,581,6,3,1,0
+top3,b,14,478,7,2,0,0

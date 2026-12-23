@@ -26,10 +26,9 @@ class Frontier:
         self.handles = []
         shares = []
         self.nodes = list(chain.mass)
-        rows = g.rows
         for r, i in enumerate(self.nodes):
             j = int(selected[i])
-            row = rows[i][j]
+            row = g.forward_row(i, j)
             for target, p, front, anchor in g.transitions(i, j):
                 if p > 0 and chain.mass[i] > 0:
                     if anchor is not None:

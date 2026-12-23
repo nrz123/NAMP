@@ -24,7 +24,7 @@ def snapshot_summary(path):
             gc.enable()
 
 
-def _replay(history, start, end, extra_passes):
+def _replay(history, start, end, extra_passes, *, allow_idle=False):
     """Check each logged state against the simulator and account for all branches."""
     costs = []
     updates = start["c_updates"]
@@ -53,11 +53,18 @@ def _replay(history, start, end, extra_passes):
     assert end["branches"] == start["branches"] + len(history)
     assert end["c_updates"] == updates and end["contexts"] == contexts
     assert abs(end["visits"] - visits) < 1e-8
-    assert all(start[key] != end[key] for key in ("c_sha256", "tree_sha256"))
+    if allow_idle:
+        # Some policies can spend the entire grid budget before a direction
+        # choice becomes available. Check both changed and unchanged digests.
+        assert (start["c_sha256"] != end["c_sha256"]) == (updates > start["c_updates"])
+        changed = contexts > start["contexts"] or visits > start["visits"]
+        assert (start["tree_sha256"] != end["tree_sha256"]) == changed
+    else:
+        assert all(start[key] != end[key] for key in ("c_sha256", "tree_sha256"))
     return costs, updates, visits
 
 
-def training(root, study, *, probes=False, digests=False):
+def training(root, study, *, probes=False, digests=False, allow_idle=False):
     rows = []
     banks = {}
     for group in GROUPS:
@@ -73,7 +80,11 @@ def training(root, study, *, probes=False, digests=False):
             assert [(e["seed"], e["task"]) for e in history] == study.tasks(group)
             assert not set(study.test).intersection(e["seed"] for e in history)
             costs, updates, visits = _replay(
-                history, start, end, study.config(arm).root_extra_iterations
+                history,
+                start,
+                end,
+                study.config(arm).root_extra_iterations,
+                allow_idle=allow_idle,
             )
             banks["trials", arm, group] = end["state_sha256"]
             if probes:

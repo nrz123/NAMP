@@ -129,7 +129,7 @@ class MatrixModel(DynamicModel):
     def transitions(self, i, j):
         key = i, j
         if key not in self._transitions:
-            row = self.rows[i][j]
+            row = self.forward_row(i, j)
             entries = []
             for edge, p in row.prob.items():
                 target, token = propagation.transition(self, i, edge)

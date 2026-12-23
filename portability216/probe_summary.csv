@@ -1,0 +1,5 @@
+arm,n,changed,success1,success3,fail1,fail3,plans,calls,gained,lost
+greedy,56,38,17,14,18,17,1128,693405,2,5
+fixed,56,54,20,17,6,4,747,196209,3,6
+cool,56,54,22,14,3,8,804,217706,1,9
+top3,56,42,15,14,15,21,1043,805594,2,3
