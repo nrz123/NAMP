@@ -46,7 +46,8 @@ class Signed:
 
     def read(self, view, k, old):
         if old is None:
-            return ZERO
+            pos, neg = view.initial_parts(k)
+            return pos, -neg, 0.0, 0.0
         if not old.revision:
             assert abs(old.value) == 1
             if old.value < 0:

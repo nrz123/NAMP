@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from functools import lru_cache
 from math import floor, isfinite
 
+from .anchor_decay import AnchorDecay
 from .coordinates import exponent, integer_vector
 from .graph import FAIL, GOAL
 from .uncertainty import mix
@@ -167,6 +168,8 @@ class RegionField:
         negative_intersection=False,
         *,
         anchor_box=None,
+        anchor_decay=AnchorDecay(),
+        anchor_distances=None,
         domain=None,
         replay_r209=False,
         moving=False,
@@ -193,6 +196,14 @@ class RegionField:
             method = "region_anchor_box" if negative_intersection else "region_goal_box"
             anchor_box = getattr(owner, method, None)
         self.anchor_box = None if legacy_regions else anchor_box
+        if anchor_distances is None and getattr(owner, "region_anchor", None) == anchor_at:
+            anchor_distances = getattr(owner, "anchor_distances", None)
+        self.anchor_distances = anchor_distances
+        self.anchor_decay = (
+            anchor_decay
+            if not self.replay_r209 and (self.anchors or anchor_distances is not None)
+            else None
+        )
         self.dimension = len(frame.h)
         if any(len(a.lower) != self.dimension for a in self.anchors):
             raise ValueError("anchor dimension mismatch")
@@ -220,6 +231,7 @@ class RegionField:
             self.release_queries()
         for view in self._views.values():
             view.fixed.clear()
+            view.initials.clear()
         self._views.clear()
 
     def start_queries(self):
@@ -444,6 +456,7 @@ class RegionView:
         self.width = width
         self._centers = {}
         self.fixed = {}
+        self.initials = {}
         self.variances = VarianceView(self)
 
     def center(self, point):
@@ -483,6 +496,33 @@ class RegionView:
                 raise ValueError("nonfinite anchor")
             self.fixed[point] = None if value is None else float(value)
         return self.fixed[point]
+
+    def physical_center(self, point):
+        f = self.field
+        c = self.center(point)
+        if f.grid is None:
+            return f.frame.physical(c)
+        box = f.grid.box(c, self.width)
+        return f.grid.domain.wrap(box.mid) if f.grid.periodic else box.mid
+
+    def initial_parts(self, point):
+        """Read-only estimates for missing cells. Keep the two signs for audits."""
+        f = self.field
+        if f.anchor_decay is None:
+            return 0.0, 0.0
+        key = tuple(point)
+        if key not in self.initials:
+            domain = f.grid.domain if f.grid is not None else None
+            self.initials[key] = f.anchor_decay.parts(
+                self.physical_center(key), f.anchors, f.anchor_distances, domain
+            )
+        return self.initials[key]
+
+    def initial(self, point, default=0.0):
+        if self.field.anchor_decay is None:
+            return default
+        positive, negative = self.initial_parts(point)
+        return positive + negative
 
     def _anchor_value(self, point):
         """Check the physical cell once, splitting it only at a periodic seam."""
@@ -576,7 +616,7 @@ class RegionView:
 
     def get(self, point, default=None):
         record = self.lookup(point)
-        return default if record is None else record.value
+        return self.initial(point, default) if record is None else record.value
 
     def __contains__(self, point):
         return self.lookup(point) is not None

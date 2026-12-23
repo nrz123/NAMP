@@ -76,7 +76,7 @@ def variance(graph, i, j, cfg, decay):
 
 
 def estimates(graph, i, cfg, decay):
-    """只在细层用独立样本重估同一行为。两组都读同一张后继表，缺值保持零。"""
+    """只在细层用独立样本重估同一行为。两组都读同一张后继表，缺值使用同一初始估计。"""
     rows = graph.rows[i]
     q = graph.scores(i)[: len(rows)]
     weight = getattr(cfg, "cross_weight", 0.0)

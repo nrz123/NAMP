@@ -125,8 +125,8 @@ class AnchorView(MappedView):
 class AnchorField(MappedField):
     view_type = AnchorView
 
-    def __init__(self, *args):
-        super().__init__(*args)
+    def __init__(self, *args, anchor_decay=None, **kwargs):
+        super().__init__(*args, anchor_decay=anchor_decay, **kwargs)
         self.anchor_batch = None  # The batch endpoint is for centers only.
 
 

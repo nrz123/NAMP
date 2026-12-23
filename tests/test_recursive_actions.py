@@ -150,6 +150,28 @@ class GeometryTests(unittest.TestCase):
         coarse_to_fine(p, levels)
         self.assertEqual(p.metrics["complete_iterations"], 1)
 
+    def test_missing_successors_use_signed_distances_before_recursive_softmax(self):
+        class Ends(Line):
+            def region_anchor(self, feature):
+                x = feature[0]
+                return 1 if x >= 2 else -1 if x <= -2 else None
+
+            def anchor_distances(self, feature):
+                x = feature[0]
+                return ((max(0, 2 - x), 1), (max(0, 2 + x), -1))
+
+        p, g = start(Ends(123))
+        gain = np.exp(-1) - np.exp(-3)
+        self.assertAlmostEqual(g.scores(0)[2], 0.9 * gain)
+        self.assertAlmostEqual(g.scores(0)[0], -0.9 * gain)
+        upper = lift(p, g, 1)
+        expected = 1 / (1 + np.exp(-2 * 0.9 * gain))
+        self.assertAlmostEqual(g.weights[0, 2], expected)
+        self.assertAlmostEqual(upper.rows[0][1].prob[(("delta", (1,)), 1)], expected)
+        self.assertEqual(p.regions.revision, 0)
+        self.assertIsNone(g.regions.lookup((1,)))
+        self.assertFalse(g.regions.covered((1,)))
+
     def test_values_change_softmax_but_not_the_physics(self):
         p, g = start()
         p.regions.view((0,)).update_region((1,), 0.8, 0.0)

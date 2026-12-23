@@ -112,7 +112,15 @@ class RegionalOverlap(unittest.TestCase):
         f.start_queries()
         v = f.view((1,) + (0,) * 11)
         pts = [(k,) + (0,) * 11 for k in range(10)]
-        self.assertEqual(v.gather(pts).tolist(), [1] + [0] * 9)
+        # Only the first box intersects the ball. All other points are missing.
+        # The nearest failure surface here is the tilt limit, 0.75 away.
+        expected = [1] + [np.exp(-(0.06 + 0.2 * k)) - np.exp(-0.75) for k in range(1, 10)]
+        np.testing.assert_allclose(v.gather(pts), expected, atol=1e-14)
+        self.assertTrue(all(k not in v for k in pts[1:]))
+        old = MappedField(frame, anchor_at=e.region_anchor, anchor_decay=None)
+        old.start_queries()
+        view = old.view((1,) + (0,) * 11)
+        self.assertEqual(view.gather(pts).tolist(), [1] + [0] * 9)
         self.assertEqual(v.anchor(pts[0]), 1)
         self.assertIsNone(f.view((0,) * 12).anchor(pts[0]))
         self.assertIsNone(f.read(center))

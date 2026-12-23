@@ -74,15 +74,26 @@ class MappedView(RegionView):
 
     def moments(self, point, prior):
         record = self.lookup(point)
-        return (0.0, prior) if record is None else (record.value, record.variance)
+        return (
+            (self.initial(point), prior) if record is None else (record.value, record.variance)
+        )
 
     def gather(self, points):
+        points = tuple(points) if not isinstance(points, (tuple, list)) else points
         try:
             rows = list(map(self.links.__getitem__, points))
         except KeyError:
             self.prepare(dict.fromkeys(points))
             rows = list(map(self.links.__getitem__, points))
-        return np.asarray([r.value if r is not None else 0.0 for r in rows], float)
+        if self.field.anchor_decay is None:
+            return np.asarray([r.value if r is not None else 0.0 for r in rows], float)
+        return np.asarray(
+            [
+                r.value if r is not None else self.initial(p)
+                for p, r in zip(points, rows, strict=True)
+            ],
+            float,
+        )
 
 
 class MappedField(RegionField):
@@ -107,6 +118,7 @@ class MappedField(RegionField):
         for view in self._views.values():
             view.links.clear()
             view.fixed.clear()
+            view.initials.clear()
         self.slots = []
         self.columns = [{} for _ in range(self.dimension)]
         if self.grid is not None:

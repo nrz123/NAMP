@@ -98,7 +98,7 @@ $$
 Q(i,a)=\sum_{j\in G}D_{iaj}V(j)+b_{ia}+\sum_{z\notin G}D_{iaz}V_{\mathrm{store}}(z).
 $$
 
-$G$ 是当前图。转移持续 $t$ 步、概率为 $p$ 时，折扣权重为 $p\gamma_{\rm layer}^t$。$b$ 包括正负锚点的折扣贡献并扣除成本。图外普通格点仍可查历史价值。查不到时数值暂按 0 计算，复核时用 `assigned` 区分未赋值和明确赋值为 0。
+$G$ 是当前图。转移持续 $t$ 步、概率为 $p$ 时，折扣权重为 $p\gamma_{\rm layer}^t$。$b$ 包括正负锚点的折扣贡献并扣除成本。图外普通格点仍可查历史价值。此双罐示例查不到时暂按 0 计算。当前区域规划器在已提供锚点几何的场景中使用[最近正负锚点的衰减初值](namp/anchor_decay.py)。复核时用 `assigned` 区分未赋值与明确赋值为 0。
 
 扩散通过 `plan_select` 使用 Q 加探索奖励。回传用 `best_action` 取最大 Q。首次写入直接保存，已有值按 `value_fusion_p` 融合。跨尺度的 `_inherit` 另用 `scale_decay` 衰减父点价值，并根据规律相似度和真实证据调节融合权重。
 

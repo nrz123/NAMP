@@ -1,5 +1,7 @@
 """Directed fly-through with terminal feedback only, using the R180 free body."""
 
+from math import hypot
+
 import numpy as np
 
 from namp.domain import StateDomain
@@ -59,6 +61,20 @@ class Flight(Hover):
             return -1
         dx, dy = x - self.goal[0], y - self.goal[1]
         return int(dx * dx + dy * dy + z * z <= self.radius**2)
+
+    def anchor_distances(self, feature):
+        """Distances to the goal ball and nearest failure surface in physical units."""
+        if (
+            type(self).event is not Flight.event
+            or type(self).region_anchor is not Flight.region_anchor
+        ):
+            return ()
+        x, y, z, r, p, w = feature[:6]
+        goal = hypot(x - self.goal[0], y - self.goal[1], z) - self.radius
+        failure = min(
+            self.boundary_radius - hypot(x, y), 1 - abs(z), 0.75 - hypot(r, p), 1 - abs(w)
+        )
+        return ((max(0.0, goal), 1.0), (max(0.0, failure), -1.0))
 
     def region_anchor(self, feature):
         return self.event(feature) or None

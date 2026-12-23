@@ -24,6 +24,35 @@ python -m scenarios.walkthrough
 
 复现 R211 至 R214 时，先读对应轮次的配置，如 [flight214.py](experiments/flight214.py)。四轮共用[续训和断点恢复](experiments/flight_training.py)、[冻结评测](experiments/flight_evaluation.py)与[存档核验](benchmarks/flight_archive.py)。各轮的命令、训练流和输出目录保持独立。
 
+## 当前规则　按最近正负锚点初始化未赋值区域
+
+[当前飞行入口](experiments/flight_anchor.py) 沿用完整联合状态、区域回传和统一行为 Softmax，默认使用 split，也支持 exact 与 limited。历史 R222 及以前的飞行入口继续按零值复现。通用 `RegionPlanner` 和 `RegionField` 默认开启 [AnchorDecay](namp/anchor_decay.py)。
+
+设 $x$ 为当前尺度格子在物理空间的中心。分别找距离最近的正、负锚点区域，取它们的带符号固定值 $v_+>0$、$v_-<0$ 和距离 $d_+,d_-$。未赋值时读取
+
+$$
+V_0(x) = v_+ \exp(-d_+/L_+) + v_- \exp(-d_-/L_-).
+$$
+
+两类分别按最近距离选择。某类无可用几何信息时该项为零。例如 $v_+=1$、$v_-=-1$、$d_+=0.5$、$d_-=2$、$L_+=L_-=1$ 时，初值约为 $0.4712$。衰减长度越大，远处的影响越强。两项默认长度均为 1，尚未针对任务调参。
+
+- 显式 `AnchorRegion` 取中心到盒子的最短欧氏距离，周期维考虑跨缝距离。特殊区域可在环境中实现 `anchor_distances(feature)`，返回若干组 `(非负距离, 带符号锚点值)`。只有命中判定且没有几何信息的场景仍按原缺省值读取。
+- [飞行器](scenarios/flight197.py) 的正距离取到目标球的最短距离。负距离取水平活动范围、高度、倾斜和偏航四项剩余裕度的最小值。按当前特征坐标，位置 1 米和角度 1 弧度各计 1 个距离单位。速度不改变这些固定锚点。平移复用的动力学仍按目标实际位置查询初值。
+- 固定锚点和已停止格点保持原有规则。局部或继承的区域记录优先于初值，包括显式零值。初值仅进入价值读取和后继评分，不作为奖励累加，不触发吸收，不登记触达。首次正式写入不和初值融合，后续按原公式融合。
+- `view.get(point, 0.0)`、批量读取和风险估计使用相同初值。`lookup`、`covered`、`provenance` 和 `field.read` 仍只反映真实记录或固定锚点。移动坐标原点时会清除旧的初值缓存。
+
+```python
+from experiments.flight_anchor import make
+from namp import AnchorDecay
+
+planner = make(222201, "cross", anchor_decay=AnchorDecay(positive=1.0, negative=1.0))
+planner.boundary.env.begin()
+decision = planner.plan()
+print(decision.passes[0]["before"])
+```
+
+传入 `anchor_decay=None` 可恢复零初值。若已有 R222 数据包，可在仓库根目录运行 `python -m benchmarks.flight_anchor ../r222 --arm split` 对照两条冻结训练流。每种任务只做首次决策，输出种子、任务、组别、首轮根初值、17 个代表行为概率最大绝对差、最终动作是否改变。预算中断单列。此检查不执行控制、不更新学习参数。
+
 ## 当前规则　全自循环格点的负价值回传
 
 区域规划器保留进入全自循环格点的概率。普通格点的所有行为都完全自循环时，取固定价值 −1、方差 0。只能到达此类格点的前驱继续正常回传，在单步确定转移且无其他收益或成本时得到 −γ。单个完全自循环行为仍排除在选择和加权平均之外。详见[价值定义和算例](REGIONS.md#全自循环格点的负价值回传)。

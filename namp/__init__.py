@@ -1,5 +1,6 @@
 """NAMP 公共接口。"""
 
+from .anchor_decay import AnchorDecay
 from .config import Config, CrossConfig, FixedConfig, RankingConfig, ReliableConfig, RiskConfig
 from .domain import StateDomain
 from .environment import Environment
@@ -21,5 +22,6 @@ __all__ = [
     "RegionPlanner",
     "RegionField",
     "AnchorRegion",
+    "AnchorDecay",
     "StateDomain",
 ]

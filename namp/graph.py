@@ -339,7 +339,7 @@ class Model:
         return float(self.store.get(self.points[i], 0.0))
 
     def assigned(self, i):
-        # read 对未赋值点也返回 0。要判断这个 0 是否真的被写入过，需要检查键是否存在。
+        # 距离初值不代表已赋值，已写入的零值仍算已赋值。
         return self.stopped_boundary(i) is not None or self.points[i] in self.store
 
     def values(self):

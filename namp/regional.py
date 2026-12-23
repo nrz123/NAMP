@@ -2,6 +2,7 @@
 
 from dataclasses import replace
 
+from .anchor_decay import AnchorDecay
 from .config import Config
 from .coordinates import FineFrame
 from .direct import DirectUpdates
@@ -30,10 +31,17 @@ class RegionalMemory:
     """Bind graph coordinates to the field, without materializing another value table."""
 
     def __init__(
-        self, anchors, legacy_regions=False, negative_intersection=False, *, replay_r209=False
+        self,
+        anchors,
+        legacy_regions=False,
+        negative_intersection=False,
+        *,
+        replay_r209=False,
+        anchor_decay=AnchorDecay(),
     ):
         self.replay_r209 = replay_r209
         self.anchors = tuple(anchors)
+        self.anchor_decay = anchor_decay
         self.legacy_regions = legacy_regions
         self.negative_intersection = negative_intersection
         self.field = None
@@ -57,6 +65,7 @@ class RegionalMemory:
                 getattr(boundary.env, "region_anchor", None),
                 self.legacy_regions,
                 self.negative_intersection,
+                anchor_decay=self.anchor_decay,
                 **({"moving": True} if moving else {}),
                 **({"replay_r209": True} if self.replay_r209 else {}),
                 **({"domain": domain} if domain is not None else {}),
@@ -91,6 +100,7 @@ class RegionPlanner(IncrementalPlanner):
     each decision by default. Set reuse=False for the R191/R192 reference.
     Set direct_interpolation=True to allow same-scale neighbor laws on
     coarse graphs. Direct fine dynamics and the no-backfill rule still apply.
+    Use anchor_decay=None to replay zero initialization of missing cells.
     Set legacy_regions=True only to replay center-based runs through R208.
     Set replay_r209=True only to reproduce the pre-R210 transfer and action rules.
     Set replay_r213=True to restore the pre-R214 direct action rule.
@@ -109,6 +119,7 @@ class RegionPlanner(IncrementalPlanner):
         cfg=Config(),
         *,
         anchors=(),
+        anchor_decay=AnchorDecay(),
         engine=None,
         root_only=None,
         control=None,
@@ -156,7 +167,11 @@ class RegionPlanner(IncrementalPlanner):
 
         super().__init__(env, cfg)
         self.memory = RegionalMemory(
-            anchors, legacy_regions, negative_intersection, replay_r209=replay_r209
+            anchors,
+            legacy_regions,
+            negative_intersection,
+            replay_r209=replay_r209,
+            anchor_decay=anchor_decay,
         )
         self.memory.indexed = engine != "reference"
         if engine in ("mapped", "direct"):

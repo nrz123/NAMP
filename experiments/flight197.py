@@ -44,6 +44,7 @@ def setup(
         control=BLEND,
         direct_interpolation=True,
         legacy_regions=legacy_regions,
+        anchor_decay=None,  # Historical flight experiments through R222.
         replay_r209=replay_r209,
         replay_r213=True,
         center_on_state=False,
