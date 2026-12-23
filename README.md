@@ -28,6 +28,12 @@ python -m scenarios.walkthrough
 
 区域规划器保留进入全自循环格点的概率。普通格点的所有行为都完全自循环时，取固定价值 −1、方差 0。只能到达此类格点的前驱继续正常回传，在单步确定转移且无其他收益或成本时得到 −γ。单个完全自循环行为仍排除在选择和加权平均之外。详见[价值定义和算例](REGIONS.md#全自循环格点的负价值回传)。
 
+## R217　固定温度 Softmax 的格点上限
+
+[闭环结果与复现](portability217/README.md) · [逐场结果](portability217/flights.csv) · [配对差值](portability217/paired.csv) · [续训记录](portability217/training.csv)
+
+六档各 112 场。10 格提高到 40 格后，进入粗层的场次由 10 增至 46，粗层触达正锚点由 9 增至 17。40 格有 45 场因 CPU 超限中断，按所有场次统计的成功数由 34 降至 28。保留现有默认参数。
+
 ## R216　多行为 Softmax 概率加权扩散
 
 [实验结果与复现](portability216/README.md) · [主评测](portability216/summary.csv) · [逐轮概率](portability216/concentration.csv) · [首行为干预](portability216/probe_summary.csv)

@@ -1,0 +1,3 @@
+trials/
+**/learned.json.gz
+**/train.lock

@@ -182,7 +182,7 @@ class FlightStudy:
                 len(window["pairs"]),
                 len(window["updates"]),
                 len(costs),
-                max(t[1] for t in costs),
+                max((t[1] for t in costs), default=None),
                 flush=True,
             )
             base = p
