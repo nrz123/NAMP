@@ -10,6 +10,10 @@ class Environment(ABC):
     limit: int
     gamma = 0.97
     fixed_axes: tuple[int, ...] = ()  # 格内重采样时保留原始值的维度
+    # Raw physical state axes on which translating a start translates every
+    # successor by exactly the same amount for fixed control and other state.
+    # Event, reward and value functions do not need to share this symmetry.
+    translation_axes: tuple[int, ...] = ()
     state_domain = None  # Optional StateDomain in the coordinates returned by feat().
 
     def __init__(self, seed: int):
@@ -80,6 +84,18 @@ class Environment(ABC):
         # predict 用来试算，不写回 s。真实执行也会经过这里，因此 calls 包含真实步。
         self.calls += 1
         return np.asarray(self.transition(state, action), float)
+
+    def predict_translations(self, states, actions, axes):
+        """Return physical outcomes and ordered additive steps on declared axes.
+
+        The default is a single displacement. Integrators with multiple additions
+        can report the actual steps to preserve their original rounding order.
+        """
+        if len(actions) > 1 and callable(getattr(self, "predict_many", None)):
+            out = self.predict_many(states, actions)
+        else:
+            out = np.array([self.predict(x, a) for x, a in zip(states, actions, strict=True)])
+        return out, (out[:, axes] - states[:, axes])[None, :, :]
 
     def step(self, action):
         # 只有 step 把预测结果写回环境。调试时不要在监视表达式里反复调用 step。

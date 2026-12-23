@@ -7,7 +7,7 @@ A witness's continuous feature and all B inputs/outputs use finest grid units.
 
 import numpy as np
 
-from .coordinates import FineFrame, nearest_vertex
+from .coordinates import FineFrame, integer_vector, nearest_vertex
 from .models import FrozenB, action_widths, adaptive_precision
 
 
@@ -66,6 +66,21 @@ class FineDynamics:
                 model="deterministic_delta_regressor",
             )
             env.reset(cfg.seed + 999)
+
+    def validate_translation(self, axes):
+        """Check against the scene's declared symmetry, never infer it from a grid."""
+        axes = tuple(axes)
+        if not axes:
+            return ()
+        selected = integer_vector(axes)
+        n = len(self.env.s)
+        if len(set(selected)) != len(selected) or any(i < 0 or i >= n for i in selected):
+            raise ValueError("translation axes must be distinct physical state indices")
+        if selected and self.b is not None:
+            raise ValueError("translation reuse requires a deterministic physical oracle")
+        if not set(selected).issubset(self.env.translation_axes):
+            raise ValueError("environment does not declare these translation axes")
+        return tuple(sorted(selected))
 
     def register(self, state):
         state = np.array(state, float, copy=True)
@@ -180,3 +195,58 @@ class FineDynamics:
 
     def step(self, action):
         return self.register(self.env.step(np.asarray(action, float)))
+
+
+class TranslationCache:
+    """Decision-local physical predictions. Never transfer labels or scores."""
+
+    def __init__(self, sim, axes):
+        self.sim = sim
+        self.axes = sim.validate_translation(axes)
+        if not self.axes:
+            raise ValueError("at least one translation axis required")
+        self.fixed = [i for i in range(len(sim.env.s)) if i not in self.axes]
+        self.index = list(self.axes)
+        self.entries = {}
+
+    def predict(self, source, actions, stats):
+        sim, env = self.sim, self.sim.env
+        x = sim._states[source]
+        # Do not round velocities, angles or any other retained component.
+        key = x[self.fixed].tobytes()
+        bank = self.entries.setdefault(key, {})
+        hits, missing = [], []
+        for i, action in enumerate(actions):
+            (hits if action in bank else missing).append(i)
+        result = np.empty((len(actions), len(x)))
+        if hits:
+            # Accumulate each substep separately, with no intermediate snapping.
+            records = [bank[actions[i]] for i in hits]
+            values = np.asarray([r[0] for r in records])
+            pos = np.broadcast_to(x[self.index], (len(hits), len(self.axes))).copy()
+            for change in np.asarray([r[1] for r in records]).swapaxes(0, 1):
+                pos += change
+            values[:, self.index] = pos
+            result[hits] = values
+            stats["translated_predictions"] += len(hits)
+        if missing:
+            controls = np.asarray([actions[i] for i in missing], dtype=float)
+            states = np.broadcast_to(x, (len(missing), len(x)))
+            targets, steps = env.predict_translations(states, controls, self.axes)
+            if (
+                targets.shape != states.shape
+                or steps.ndim != 3
+                or steps.shape[1:] != (len(missing), len(self.axes))
+                or not len(steps)
+                or not np.isfinite(steps).all()
+                or not np.isfinite(targets).all()
+            ):
+                raise ValueError("invalid translation oracle response")
+            result[missing] = targets
+            for i, target, changes in zip(missing, targets, steps.swapaxes(0, 1), strict=True):
+                bank[actions[i]] = target, changes
+            stats["oracle_samples"] += len(missing)
+            if len(missing) > 1 and callable(getattr(env, "predict_many", None)):
+                stats["batch_launches"] += 1
+                stats["batch_queries"] += len(missing)
+        return [sim.register(y) for y in result]

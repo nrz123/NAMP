@@ -196,6 +196,8 @@ class RecursiveUpdates(SoftUpdates):
         return self.groups[key]
 
     def partition_model(self, planner, lower, exp):
+        # Deferred caching lasts until this decision is executed or interrupted.
+        self.coarse_started = True
         old = tuple(map(int, lower.exp))
         self.finer_exp[exp] = old
         # Only the original allowance for *extra coarse nodes* depends on
@@ -255,10 +257,16 @@ class RecursiveUpdates(SoftUpdates):
         return graph
 
 
-def use_recursive_actions(planner, temperature=0.06):
+def use_recursive_actions(
+    planner, temperature=0.06, *, translation_axes=(), translation_scope="all"
+):
     """Enable the full geometric action set on an existing direct regional planner."""
     if planner.engine != "direct" or planner.action_blend is None:
         raise ValueError("recursive actions require the direct regional blend controller")
+    if translation_scope not in ("all", "coarse"):
+        raise ValueError("translation scope must be 'all' or 'coarse'")
+    planner.translation_axes = planner.boundary.validate_translation(translation_axes)
+    planner.translation_scope = translation_scope
     planner.direct_interpolation = False
     planner.filter_self_loops = True
     planner.soft_policy = SoftPolicy(temperature=temperature)

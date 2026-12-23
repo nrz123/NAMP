@@ -21,6 +21,7 @@ def representatives():
 
 class Hover(Navigation):
     regional_engine = "direct"
+    translation_axes = (0, 1, 2)  # Free body, uniform gravity and no contact.
     actions = representatives()
     limit = 16
     substeps = 6
@@ -91,7 +92,16 @@ class Hover(Navigation):
         f = 2 * atan2(n, q[3]) / n if n else 2.0
         return (*q[:3], q[4] * f, q[5] * f, q[6] * f, *v)
 
-    def predict_many(self, states, actions):
+    def predict_translations(self, states, actions, axes):
+        # Use the regular metered oracle. Replay six additions in order because
+        # a single net displacement can change the side of a quantization face.
+        steps = np.empty((self.substeps, len(actions), 3))
+        out = self.predict_many(states, actions, position_steps=steps)
+        if axes != (0, 1, 2):
+            steps = steps[:, :, axes]
+        return out, steps
+
+    def predict_many(self, states, actions, *, position_steps=None):
         """One independent physical step per pair. Real wind and steps are untouched."""
         x, u = np.asarray(states, dtype=float), np.asarray(actions, dtype=float)
         n = len(x)
@@ -120,9 +130,16 @@ class Hover(Navigation):
         ctrl[:, 0] = 9.81 + 4 * u[:, 0]
         ctrl[:, 1:3] = 0.018 * (48 * (0.5 * u[:, 1:3] - x[:, 3:5]) - 9 * x[:, 9:11])
         ctrl[:, 3] = 0.032 * (26 * (0.7 * u[:, 3] - w) - 7 * x[:, 11])
-        y = rollout.rollout(
+        trajectory = rollout.rollout(
             self.model, self.data, initial, control=ctrl[:, None, :], nstep=self.substeps
-        )[0][:, -1]
+        )[0]
+        if position_steps is not None:
+            np.multiply(
+                trajectory[:, :, 8:11].swapaxes(0, 1),
+                self.model.opt.timestep,
+                out=position_steps,
+            )
+        y = trajectory[:, -1]
         result = np.empty_like(x, dtype=float)
         result[:, :3] = y[:, 1:4]
         r, p, w = y[:, 5:8].T

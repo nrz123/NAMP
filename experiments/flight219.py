@@ -25,11 +25,24 @@ def flags(arm):
     )
 
 
-def make(seed, task, arm="recursive", cls=flight216.TimedTrain):
+def make(
+    seed,
+    task,
+    arm="recursive",
+    cls=flight216.TimedTrain,
+    *,
+    translation_axes=(),
+    translation_scope="all",
+):
     config(arm)
     p = flight218.make(seed, task, "A", cls)
     p.arm = arm
-    return use_recursive_actions(p, p.soft_policy.temperature)
+    return use_recursive_actions(
+        p,
+        p.soft_policy.temperature,
+        translation_axes=translation_axes,
+        translation_scope=translation_scope,
+    )
 
 
 study = FlightStudy(

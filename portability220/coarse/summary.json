@@ -1,0 +1,78 @@
+{
+  "cases": 14,
+  "control_axes": [],
+  "reuse_axes": [
+    0,
+    1,
+    2
+  ],
+  "call_budget": 4000,
+  "cpu_budget": 1.5,
+  "including_interrupted": {
+    "off": {
+      "attempts": 198,
+      "outcomes": {
+        "success": 1,
+        "timeout": 9,
+        "calls": 1,
+        "boundary": 3
+      },
+      "calls": 94082,
+      "cpu": 21.698987273999993
+    },
+    "coarse": {
+      "attempts": 198,
+      "outcomes": {
+        "success": 1,
+        "timeout": 9,
+        "cpu": 1,
+        "boundary": 3
+      },
+      "calls": 89148,
+      "cpu": 22.089647996000018
+    }
+  },
+  "paired": {
+    "n": 197,
+    "off": {
+      "calls": 90082,
+      "cpu": 20.327924967999994
+    },
+    "coarse": {
+      "calls": 86700,
+      "cpu": 20.477850801000017
+    },
+    "saved_calls_fraction": 0.037543571412712806,
+    "saved_cpu_fraction": -0.007375363360305309,
+    "median_ms_change": -0.013610999999968953
+  },
+  "with_coarse": {
+    "n": 9,
+    "off": {
+      "calls": 12138,
+      "cpu": 2.8817911909999907
+    },
+    "coarse": {
+      "calls": 8756,
+      "cpu": 2.891376900000015
+    },
+    "saved_calls_fraction": 0.2786290986983029,
+    "saved_cpu_fraction": -0.0033263024156506837,
+    "median_ms_change": 11.568763999996179
+  },
+  "fine_only": {
+    "n": 188,
+    "off": {
+      "calls": 77944,
+      "cpu": 17.446133777000004
+    },
+    "coarse": {
+      "calls": 77944,
+      "cpu": 17.586473901
+    },
+    "saved_calls_fraction": 0.0,
+    "saved_cpu_fraction": -0.008044196255391212,
+    "median_ms_change": -0.02968400000114002
+  },
+  "with_hits": 9
+}

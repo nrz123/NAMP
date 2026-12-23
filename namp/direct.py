@@ -2,6 +2,7 @@
 
 import numpy as np
 
+from .dynamics import TranslationCache
 from .graph import DEAD, GOAL, Row, discounted_coefficients, effective_law, event_of
 from .mapped import MappedModel, MappedUpdates
 from .matrix import MatrixProjection
@@ -26,6 +27,8 @@ class DirectUpdates(MappedUpdates):
     def __init__(self):
         super().__init__()
         self.targets = {}
+        self.motion = None
+        self.coarse_started = False
 
     def projection(self, lower, scale):
         return DirectProjection(
@@ -40,13 +43,21 @@ class DirectUpdates(MappedUpdates):
         missing = [a for a in dict.fromkeys(actions) if (source, a) not in self.targets]
         if not missing:
             return
-        if len(missing) > 1 and callable(getattr(sim.env, "predict_many", None)):
+        axes = getattr(planner, "translation_axes", ())
+        if axes and planner.translation_scope == "coarse" and not self.coarse_started:
+            axes = ()
+        if axes:
+            if self.motion is None:
+                self.motion = TranslationCache(sim, axes)
+            out = self.motion.predict(source, missing, planner.metrics)
+        elif len(missing) > 1 and callable(getattr(sim.env, "predict_many", None)):
             out = sim.transition_batch([source], missing)
             planner.metrics["batch_launches"] += 1
             planner.metrics["batch_queries"] += len(out)
         else:
             out = [sim.transition(source, a) for a in missing]
-        planner.metrics["oracle_samples"] += len(out)
+        if not axes:
+            planner.metrics["oracle_samples"] += len(out)
         sim.prepare_points(out)
         for action, target in zip(missing, out, strict=True):
             self.targets[source, action] = target

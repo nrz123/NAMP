@@ -60,9 +60,15 @@ def audit_projection(updates):
     )
 
 
-def check():
+def check(*, translation_axes=(), translation_scope="all"):
     # Isolate the transition operator. This is not an online direction choice.
-    p = make(218208, "forward", cls=Frozen)
+    p = make(
+        218208,
+        "forward",
+        cls=Frozen,
+        translation_axes=translation_axes,
+        translation_scope=translation_scope,
+    )
     p._center_chart()
     p.regions.start_queries()
     p.plan_root = p.boundary.root()
@@ -138,6 +144,7 @@ def check():
         partial=p.metrics["partial_self_loops"],
         all_stopped=p.metrics["stopped_groups"],
         projection=audit_projection(p.increment),
+        **({"translated": p.metrics["translated_predictions"]} if translation_axes else {}),
     )
 
 
