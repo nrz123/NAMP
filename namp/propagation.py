@@ -143,6 +143,11 @@ def advance(g, chain, selected, admit):
             chain.mass = {}
             return
     layer = Frontier(g, chain, selected)
+    threshold = getattr(getattr(g, "policy", None), "arrival", 0.0)
+    if threshold:
+        from .filtered import prune_arrivals
+
+        prune_arrivals(layer, chain, threshold)
     added = admit(g, layer) if admit is not None else {}
     layer.propagate(chain, added)
 
