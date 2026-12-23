@@ -6,124 +6,29 @@ from concurrent.futures import ProcessPoolExecutor
 from multiprocessing import get_context
 from pathlib import Path
 
-import numpy as np
-
-from experiments.flight197_run import measure
-from experiments.flight207_shadow import PrivateNodes
 from experiments.flight211 import (
     ARMS,
     BANKS,
-    CAP,
-    EXTRA,
     GROUPS,
-    LIMIT,
     SOURCE,
     TEST,
-    config,
     load,
     make,
+    study,
 )
+from experiments.flight_evaluation import evaluate_flight
+from experiments.flight_evaluation import trace as trace
 from experiments.hover180 import read
 from experiments.hover181 import stream
 from experiments.hover181_warm import preload
 from namp import RegionPlanner
-from namp.candidate import source
-from namp.domain import Grid
-from namp.training import _digest, _identity, _save
-from scenarios.flight203 import TASKS, Flight
-
-
-def trace(p, d, arm):
-    n = len(p.actions)
-    first = d.passes[p.c.value_iterations - 1]
-    chunks = d.passes[p.c.value_iterations - 1 :]
-    assert len(chunks) <= EXTRA[arm] + 1
-    assert [a for a, _ in d.candidates[:n]] == p.actions
-    requests = []
-    for before, after in zip(chunks, chunks[1:]):
-        kind, action, prior = before["request"]
-        assert after["target"] == action
-        requests.append([kind, action, prior, after["outcome"]])
-    sim = p.boundary
-    view = p.regions.view(p.fine_exp)
-    try:
-        # Match final_control's eligibility without predicting any new outcome.
-        mask = []
-        for a in p.actions:
-            t = p.root_predictions[a]
-            mask.append(int(sim.event(t) >= 0 and view.anchor(sim.point(t)) != -1.0))
-        selected = source(p, d.action)
-    finally:
-        p.regions.release_queries()
-    return dict(
-        pre=first["initial_q"],
-        post=[q for _, q in d.candidates[:n]],
-        inherited=first["initial_inherited"],
-        mask=mask,
-        requests=requests,
-        preview=first.get("preview"),
-        selected_source=selected,
-        left=sum(x > 0 for x in d.passes[-1]["pending"]),
-    )
+from namp.training import _digest, _save
+from scenarios.flight203 import TASKS
 
 
 def flight(seed, task, arm, phase):
-    base, info = BANKS[arm]
     p = make(seed, task, arm, RegionPlanner)
-    assert _identity(p) == _identity(base) and p.c == config(arm) and not p.explore
-    p.C.restore_weights(base.C.checkpoint_weights())
-    p.tree = PrivateNodes(base.tree)
-    p.legacy = base.legacy
-    p.successful_directions = [x.copy() for x in base.successful_directions]
-    p.branch = base.branch + 1
-    e = p.boundary.env
-    fingerprint = _digest([e.s, e.wind, e.goal, p.boundary.frame.origin, p.boundary.frame.h])
-    caps = Grid(p.boundary.frame, Flight.state_domain).axes
-    log = []
-    while e.steps < e.limit and not e.event(e.s):
-        d, r = measure(p, "post")
-        assert 0 < r["calls"] <= CAP and 0 < r["cpu"] <= LIMIT
-        for path in r["paths"]:
-            assert not any(exp[i] > n for exp in path for i, n in caps.items())
-        extra = trace(p, d, arm)
-        assert np.isfinite(extra["pre"]).all() and np.isfinite(extra["post"]).all()
-        fine = any(levels[0][0] > 0 for levels in r["contacts"])
-        coarse = any(z[0] > 0 for levels in r["contacts"] for z in levels[1:])
-        moved = any(z[0] > 0 and not z[1] for levels in r["contacts"] for z in levels[1:])
-        p.execute(d)
-        log.append(
-            dict(
-                cpu=r["cpu"],
-                calls=r["calls"],
-                fine=fine,
-                coarse=coarse,
-                moved=moved,
-                over=0,
-                merged=sum(
-                    exp[i] == n for path in r["paths"] for exp in path for i, n in caps.items()
-                ),
-                paths=r["paths"],
-                contacts=r["contacts"],
-                action=d.action,
-                state=e.s.copy(),
-                **extra,
-            )
-        )
-        if phase == "probe":
-            break
-    assert sum(r["calls"] for r in log) == e.calls - e.steps
-    return dict(
-        seed=seed,
-        group=stream(seed),
-        task=task,
-        arm=arm,
-        checkpoint=info["state_sha256"],
-        env=fingerprint,
-        event=e.event(e.s),
-        hits=p.metrics["restored_puct_context_hits"],
-        limits=list(caps.values()),
-        log=log,
-    )
+    return evaluate_flight(p, seed, task, arm, study, probe=phase == "probe", signed=False)
 
 
 def case(job):

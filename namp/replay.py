@@ -5,9 +5,10 @@ import numpy as np
 from .abstraction import apply_support
 from .diffusion import ForwardChain
 from .direct import DirectModel
-from .graph import DEAD, FAIL, GOAL, REPEAT, Row, event_of
+from .graph import DEAD, GOAL, REPEAT, Row, event_of
 from .mapped import MappedModel
 from .matrix import label_batch
+from .uncertainty import edge_moments
 from .weighted import WeightedUpdates
 
 
@@ -103,18 +104,8 @@ class ReusingModel(DirectModel):
         # The validation law is the physical law. Keep the rounding residue
         # of the generic second moment, even for one deterministic successor.
         ((lab, h),) = row.prob
-        flag = event_of(lab)
         discount = decay**h
-        if flag is None:
-            k = self.destination(i, lab)
-            boundary = self.stopped_boundary(self.point_ix.get(k))
-            base, var = (
-                (boundary, 0.0) if boundary is not None else self.regions.moments(k, prior)
-            )
-            value = discount * base + row.rewards.get((lab, h), 0.0)
-        else:
-            var = 0.0 if flag in (GOAL, FAIL, DEAD) else prior
-            value = discount * (int(flag == GOAL) - int(flag == FAIL))
+        value, var = edge_moments(self, i, row, lab, h, 1.0, prior, discount)
         spread = max(0.0, value**2 - value * value)
         return discount**2 * var + spread + prior * (1 - row.support) ** 2
 

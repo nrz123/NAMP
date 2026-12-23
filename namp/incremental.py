@@ -10,7 +10,7 @@ import numpy as np
 from .abstraction import Projection
 from .coordinates import integer_vector, shift
 from .diffusion import ForwardChain
-from .graph import DEAD, Model, event_of
+from .graph import Model, event_of, stopped_cells
 from .planner import Planner
 
 
@@ -168,9 +168,7 @@ class DynamicModel(Model):
         new_ix = {p: i for i, p in enumerate(pts)}
         if len(new_ix) != n:
             raise ValueError("duplicate lattice point")
-        dead = [
-            all(label == DEAD for row in choices for label, _ in row.prob) for choices in rows
-        ]
+        dead = stopped_cells(rows)
         dead_changes = {i for i in range(keep) if dead[i] != self._dead[i]}
         # Keep identical logical shapes/strides for the original NumPy reduction.
         a = min(self.maxa, width)

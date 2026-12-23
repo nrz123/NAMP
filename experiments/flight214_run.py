@@ -6,115 +6,30 @@ from concurrent.futures import ProcessPoolExecutor
 from multiprocessing import get_context
 from pathlib import Path
 
-import numpy as np
-
-from experiments.flight197_run import measure
-from experiments.flight207_shadow import PrivateNodes
-from experiments.flight212_run import trace
-from experiments.flight213_run import Geometry
 from experiments.flight214 import (
     ARMS,
     BANKS,
-    CAP,
     GROUPS,
-    LIMIT,
     ROOT,
     TEST,
     Frozen,
-    config,
     load,
     make,
+    study,
 )
+from experiments.flight_evaluation import Geometry as Geometry
+from experiments.flight_evaluation import evaluate_flight
+from experiments.flight_evaluation import trace as trace
 from experiments.hover180 import read
 from experiments.hover181 import stream
 from experiments.hover181_warm import preload
-from namp.domain import Grid
-from namp.training import _digest, _identity, _save
-from scenarios.flight203 import TASKS, Flight
+from namp.training import _save
+from scenarios.flight203 import TASKS
 
 
 def flight(seed, task, arm):
-    base, info = BANKS[arm]
     p = make(seed, task, arm, Frozen)
-    assert _identity(p) == _identity(base) and p.c == config(arm) and not p.explore
-    p.C.restore_weights(base.C.checkpoint_weights())
-    p.tree = PrivateNodes(base.tree)
-    p.legacy = base.legacy
-    p.successful_directions = [x.copy() for x in base.successful_directions]
-    p.branch = base.branch + 1
-    e = p.boundary.env
-    fingerprint = _digest([e.s, e.wind, e.goal, p.boundary.frame.origin, p.boundary.frame.h])
-    caps = Grid(p.boundary.frame, Flight.state_domain).axes
-    log = []
-    while e.steps < e.limit and not e.event(e.s):
-        p.observe_backup = audit = Geometry(p)
-        d, r = measure(p, "post")
-        assert len(audit.rows) == len(d.passes)
-        del p.observe_backup
-        assert 0 < r["calls"] <= CAP and 0 < r["cpu"] <= LIMIT
-        for path in r["paths"]:
-            assert not any(exp[i] > n for exp in path for i, n in caps.items())
-        extra = trace(p, d, arm)
-        assert np.isfinite(extra["pre"]).all() and np.isfinite(extra["post"]).all()
-        fine = any(levels[0][0] > 0 for levels in r["contacts"])
-        coarse = any(z[0] > 0 for levels in r["contacts"] for z in levels[1:])
-        moved = any(z[0] > 0 and not z[1] for levels in r["contacts"] for z in levels[1:])
-        loops = [p.row_cache[p.plan_root, a].stopped for a in p.actions]
-        stopped = p.row_cache[p.plan_root, d.action].stopped
-        blend = d.verification["blend"]
-        safe = extra["mask"]
-        live = [ok and not stop for ok, stop in zip(safe, loops, strict=True)]
-        if p.filter_self_loops:
-            extra["mask"] = list(map(int, live))
-            assert stopped == all(loops) == bool(blend.get("all_stopped"))
-            assert not any(
-                p.row_cache[p.plan_root, tuple(row[1])].stopped for row in extra["requests"]
-            )
-            if any(live):
-                assert (
-                    p.final_score >= max(q for q, ok in zip(extra["post"], live) if ok) - 1e-10
-                )
-                assert p.boundary.event(p.root_predictions[d.action]) >= 0
-        p.execute(d)
-        log.append(
-            dict(
-                geometry=audit.rows,
-                loops=loops,
-                stopped=stopped,
-                blend=blend,
-                safe=safe,
-                parts=p.root_parts,
-                executed_score=p.final_score,
-                audit=dict(p.regions.signed.counts),
-                cpu=r["cpu"],
-                calls=r["calls"],
-                fine=fine,
-                coarse=coarse,
-                moved=moved,
-                over=0,
-                merged=sum(
-                    exp[i] == n for path in r["paths"] for exp in path for i, n in caps.items()
-                ),
-                paths=r["paths"],
-                contacts=r["contacts"],
-                action=d.action,
-                state=e.s.copy(),
-                **extra,
-            )
-        )
-    assert sum(r["calls"] for r in log) == e.calls - e.steps
-    return dict(
-        seed=seed,
-        group=stream(seed),
-        task=task,
-        arm=arm,
-        checkpoint=info["state_sha256"],
-        env=fingerprint,
-        event=e.event(e.s),
-        hits=p.metrics["restored_puct_context_hits"],
-        limits=list(caps.values()),
-        log=log,
-    )
+    return evaluate_flight(p, seed, task, arm, study, geometry=True, actions=True)
 
 
 def trial(job):

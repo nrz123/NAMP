@@ -23,6 +23,28 @@ def gain(local, parent, delta, similarity, count, cfg):
     return similarity * trust / (1 + cfg.evidence_rate * count)
 
 
+def edge_moments(graph, i, row, lab, h, probability, prior, discount):
+    """单条转移的折扣收益与后继方差。已知的全自循环点也可位于推演末层。"""
+    event = event_of(lab)
+    if event is not None:
+        value = discount * (int(event == GOAL) - int(event == FAIL))
+        return value, 0.0 if event in (GOAL, FAIL, DEAD) else prior
+
+    kind, dst = graph.resolve(i, lab)
+    known = kind == "known"
+    k = graph.points[dst] if known else dst
+    boundary = graph.stopped_boundary(dst) if known else None
+    if boundary is not None:
+        base, var = boundary, 0.0
+    elif known and graph.dead(dst) and not hasattr(graph, "regions"):
+        base, var = 0.0, 0.0
+    elif hasattr(graph.store, "moments"):
+        base, var = graph.store.moments(k, prior)
+    else:
+        base, var = graph.store.get(k, 0.0), graph.variance.get(k, prior)
+    return discount * base + row.rewards.get((lab, h), 0.0) / probability, var
+
+
 def variance(graph, i, j, cfg, decay):
     """总方差近似。加权后继方差、格内离散程度及验证组分歧分别计入。"""
     row = graph.rows[i][j]
@@ -36,30 +58,7 @@ def variance(graph, i, j, cfg, decay):
         if not p:
             continue
         discount = decay**h
-        event = event_of(lab)
-        if event is not None:
-            value = discount * (int(event == GOAL) - int(event == FAIL))
-            var = 0.0 if event in (GOAL, FAIL, DEAD) else prior
-        else:
-            kind, k = graph.resolve(i, lab)
-            boundary = graph.stopped_boundary(k) if kind == "known" else None
-            if kind == "known":
-                k = graph.points[k]
-            if boundary is not None:
-                base, var = boundary, 0.0
-            elif hasattr(graph.store, "moments"):
-                base, var = graph.store.moments(k, prior)
-            else:
-                base = graph.store.get(k, 0.0)
-                var = graph.variance.get(k, prior)
-            value = discount * base + row.rewards.get((lab, h), 0.0) / p
-            if (
-                k in graph.point_ix
-                and graph.dead(graph.point_ix[k])
-                and not hasattr(graph, "regions")
-            ):
-                value = row.rewards.get((lab, h), 0.0) / p
-                var = 0.0
+        value, var = edge_moments(graph, i, row, lab, h, p, prior, discount)
         mean += p * value
         second += p * value**2
         propagated += p * discount**2 * var
@@ -123,11 +122,8 @@ def backup(graph, i, cfg, decay, local=False):
         signed = getattr(graph.regions.field, "signed", None)
         if signed is not None:
             signed.update(graph, i, row, float(q[j]), var[j], cfg.value_fusion_p)
-            return j
-        if graph.dead(i):
-            graph.assign(i, 0.0, cfg.value_fusion_p)
         else:
-            graph.regions.update_region(k, float(q[j]), cfg.value_fusion_p, var[j])
+            graph.assign(i, float(q[j]), cfg.value_fusion_p, var[j])
         return j
     p = cfg.value_fusion_p if graph.assigned(i) else 0.0
     old = graph.read(i)

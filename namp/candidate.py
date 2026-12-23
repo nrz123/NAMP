@@ -3,7 +3,7 @@
 import numpy as np
 
 from . import policy
-from .weighted import final_control
+from .weighted import eligible_scores, final_control
 
 
 def source(p, action):
@@ -17,18 +17,11 @@ def source(p, action):
 
 def shortlist(p, q):
     """The same safety mask, stable ordering, top-k and gap as ActionBlend."""
-    sim = p.boundary
-    view = p.regions.view(p.fine_exp)
+    q = eligible_scores(p, p.regions.view(p.fine_exp), q)
     order = []
-    for j in np.argsort(-np.asarray(q), kind="stable").tolist():
-        if (
-            getattr(p, "filter_self_loops", False)
-            and p.row_cache[p.plan_root, p.actions[j]].stopped
-        ):
-            continue
-        target = p.root_predictions[p.actions[j]]
-        if sim.event(target) < 0 or view.anchor(sim.point(target)) == -1.0:
-            continue
+    for j in np.argsort(-q, kind="stable").tolist():
+        if not np.isfinite(q[j]):
+            break
         if order and q[order[0]] - q[j] > p.action_blend.gap:
             break
         order.append(j)

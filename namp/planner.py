@@ -79,125 +79,111 @@ class Planner:
         self.successful_directions = []
 
     def plan(self, *, alternative_level=None) -> Decision:
-        """每轮从最新细链逐级搜索。alternative_level 为本次决策中的扁平搜索序号。"""
-        self._decision_ticket = None
+        """每轮重建链、回传价值。全部迭代结束后才选择实际动作。"""
+        self._decision_ticket = self.root_target = None
         self.row_cache.clear()
         self.fit_cache.clear()
         self.branch_anchors.clear()
-        # root 标识精确的出发状态。下面的 graph.root 是它在当前图中的行号。
         root = self.plan_root = self.boundary.root()
         step = self.boundary.env.steps
-        passes = []
-        # path 存从细到粗的尺度指数，不记录运动经过的格点。每轮从空路径开始。
-        path = []
-        credits = []
-        self.root_target = None
-        attempts = Counter()
-        for iteration in range(self.c.value_iterations + self.c.root_extra_iterations):
-            # 第 1 步  根据最新价值重新建细图。清空上一轮链缓存，保留 value_cache。
-            # active 是连续状态编号列表，finest 将落在同一格点的状态合并为一个节点。
-            rescan = self.memory is not None or iteration == 0
-            if rescan:
-                path = []
-                self.metrics["direction_searches"] += 1
-            if self.memory is not None:
-                self.memory.begin()
-            self.chain_cache.clear()
-            active, finest, fine_chain = fine.build(self, root)
+        passes, credits, attempts = [], [], Counter()
 
-            if self.memory is not None:
-                self.memory.mass = {
-                    finest.points[i]: m for i, m in fine_chain["arrivals"].items()
-                }
-
-            # 第 2 步  C 和 PUCT 每次只选一级。下一次必须读取刚建好的粗链。
-            levels = [finest]
-            chain = fine_chain
-            expansions = self.c.max_scales - 1 if rescan else len(path)
-            for level in range(expansions):
-                graph = levels[-1]
-                if rescan:
-                    credit = search.choose_direction(self, graph, chain)
-                    if credit is None:  # 所有维度都已达到格长上限
-                        break
-                    if len(credits) == alternative_level:
-                        # 对照分支只干预这一级。下一层照常读取新建的粗链。
-                        credit = credit.alternative()
-                    credits.append(credit)
-                    # direction 是本级增量，path[level] 是下一张图的累计格长指数。
-                    path.append((graph.exp + credit.direction).tolist())
-
-                # 用当前链实际选中的行为建粗图。下一次选方向要读这张粗图的链。
-                view = graph.law_view(chain["selected"])
-                coarse = abstract_model(self, view, path[level])
-                levels.append(coarse)
-                if hasattr(coarse, "project_chain"):
-                    chain = coarse.project_chain(self, chain)
-                else:
-                    chain = diffuse(self, coarse)
-
-            # 第 3 步  仅在粗层请求到新细格点时，按原尺度重新投影补点后的图。
-            additions = (
-                []
-                if getattr(self, "engine", None) == "direct"
-                else frontier.find_additions(self, levels)
+        for _ in range(self.c.value_iterations + self.c.root_extra_iterations):
+            previous = passes[-1]["path"] if passes else None
+            levels, path, rescan = self._build_levels(previous, credits, alternative_level)
+            graph = levels[0]
+            before = graph.read(graph.root)
+            depths = regression.coarse_to_fine(self, levels)
+            if path != [g.exp.tolist() for g in levels[1:]]:
+                raise RuntimeError("grid scales changed within a decision")
+            passes.append(
+                dict(
+                    search=rescan,
+                    priors=len(path) if rescan else 0,
+                    path=path,
+                    nodes=[g.n for g in levels],
+                    depths=depths,
+                    before=before,
+                    after=graph.read(graph.root),
+                )
             )
+            if self.memory is not None:
+                self.metrics["prior_calls"] += len(path)
+                self.metrics["path_changes"] += int(previous is not None and path != previous)
+            if self.c.root_extra_iterations and not self._schedule_pass(
+                graph, passes, attempts
+            ):
+                break
+
+        self.root_target = None
+        if self.boundary.root() != root or self.boundary.env.steps != step:
+            raise RuntimeError("the real environment moved during planning")
+        self._decision_ticket = self._choose_action(graph, step, passes, credits)
+        return self._decision_ticket
+
+    def _build_levels(self, previous, credits, alternative_level):
+        """从细链出发逐级粗化。历史固定尺度模式复用首轮路径。"""
+        rescan = self.memory is not None or previous is None
+        path = [] if rescan else previous.copy()
+        if rescan:
+            self.metrics["direction_searches"] += 1
+        if self.memory is not None:
+            self.memory.begin()
+        self.chain_cache.clear()
+        active, graph, chain = fine.build(self, self.plan_root)
+        if self.memory is not None:
+            self.memory.mass = {graph.points[i]: m for i, m in chain["arrivals"].items()}
+
+        levels = [graph]
+        for level in range(self.c.max_scales - 1 if rescan else len(path)):
+            if rescan:
+                credit = search.choose_direction(self, graph, chain)
+                if credit is None:
+                    break
+                # 整次决策中的第 alternative_level 次选择才切换对照方向。
+                if len(credits) == alternative_level:
+                    credit = credit.alternative()
+                credits.append(credit)
+                path.append((graph.exp + credit.direction).tolist())
+
+            view = graph.law_view(chain["selected"])
+            graph = abstract_model(self, view, path[level])
+            levels.append(graph)
+            chain = (
+                graph.project_chain(self, chain)
+                if hasattr(graph, "project_chain")
+                else diffuse(self, graph)
+            )
+
+        if getattr(self, "engine", None) != "direct":
+            additions = frontier.find_additions(self, levels)
             if additions:
                 active.extend(additions)
                 levels = [fine.model(self, active)]
                 for scale in path:
                     levels.append(abstract_model(self, levels[-1].law_view(), scale))
+        return levels, path, rescan
 
-            graph = levels[0]
-            index = graph.root
-            before = graph.read(index)
-            # 第 4 步  在此按 F8，比较 before 和 graph.read(index)，看根点的 V 如何更新。
-            depths = regression.coarse_to_fine(self, levels)
-            passes.append(
-                dict(
-                    search=rescan,
-                    priors=len(path) if rescan else 0,
-                    path=[g.exp.tolist() for g in levels[1:]],
-                    nodes=[g.n for g in levels],
-                    depths=depths,
-                    before=before,
-                    after=graph.read(index),
-                )
-            )
-            if self.memory is not None:
-                self.metrics["prior_calls"] += len(path)
-                self.metrics["path_changes"] += int(
-                    iteration > 0 and path != passes[-2]["path"]
-                )
-            # 仅检查本轮补点重建没有错用尺度。轮间允许路径相同或不同。
-            if passes[-1]["path"] != path:
-                raise RuntimeError("grid scales changed within a decision")
-            if self.c.root_extra_iterations:
-                missing = policy.root_missing(graph)
-                # Inherited estimates still enter Q. Only local backups or anchors
-                # settle the expansion request. Keep the existing extra-pass cap.
-                passes[-1].update(missing=missing, target=self.root_target)
-                pending = missing
-                if hasattr(graph.store, "covered") and not self.replay_escape:
-                    pending = policy.root_pending(graph)
-                    passes[-1]["pending"] = pending
-                if iteration + 1 >= self.c.value_iterations:
-                    schedule = getattr(self, "root_scheduler", None)
-                    if schedule is None:
-                        self.root_target = policy.next_root_action(
-                            graph, pending, len(self.actions), attempts
-                        )
-                    else:
-                        self.root_target = schedule(self, graph, passes, attempts)
-                    if self.root_target is None:
-                        break
-                    attempts[self.root_target] += 1
-        self.root_target = None
-        if self.boundary.root() != root or self.boundary.env.steps != step:
-            raise RuntimeError("the real environment moved during planning")
-        # 所有迭代结束后才选一次真实动作。下一站是 _choose_action，再回到 _run_window。
-        self._decision_ticket = self._choose_action(graph, step, passes, credits)
-        return self._decision_ticket
+    def _schedule_pass(self, graph, passes, attempts):
+        """基础轮次先记录覆盖率。继承值参与评分，仍可请求本层推演。"""
+        record = passes[-1]
+        pending = policy.root_missing(graph)
+        record.update(missing=pending, target=self.root_target)
+        if hasattr(graph.store, "covered") and not self.replay_escape:
+            pending = record["pending"] = policy.root_pending(graph)
+        if len(passes) < self.c.value_iterations:
+            return True
+
+        schedule = getattr(self, "root_scheduler", None)
+        self.root_target = (
+            policy.next_root_action(graph, pending, len(self.actions), attempts)
+            if schedule is None
+            else schedule(self, graph, passes, attempts)
+        )
+        if self.root_target is None:
+            return False
+        attempts[self.root_target] += 1
+        return True
 
     def _root_scores(self, graph, missing):
         index = graph.root

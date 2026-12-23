@@ -178,6 +178,11 @@ class LawView:
                     raise ValueError("law mass including stopped events must be one")
 
 
+def stopped_cells(rows):
+    """Only cells whose every transition is a self-loop have a fixed ordinary value."""
+    return [all(label == DEAD for row in choices for label, _ in row.prob) for choices in rows]
+
+
 class Model:
     """在建图时索引转移，评分时读取最新价值。变更概率行时应重建图。
 
@@ -231,9 +236,7 @@ class Model:
         self.b = np.full((self.n, self.maxa), -np.inf)
         # 图拓扑在一次构造后固定；跨轮改动的是 store 中的价值。
         self._outside = [[] for _ in rows]
-        self._dead = [
-            all(label == DEAD for row in choices for label, _ in row.prob) for choices in rows
-        ]
+        self._dead = stopped_cells(rows)
         for i, choices in enumerate(rows):
             for a, row in enumerate(choices):
                 self._index_row(i, a, row)
@@ -375,14 +378,19 @@ class Model:
         action = int(np.argmax(self.mask_stopped(index, scores)))
         return action, float(scores[action])
 
-    def assign(self, i, new, p):
+    def stopped_update(self, p):
+        """Return the boundary value and historical weight for a stopped cell."""
+        if self.stopped_value is not None:
+            return self.stopped_value, 0.0
+        return 0.0, 0.0 if self.filter_self_loops else p
+
+    def assign(self, i, new, p, variance=0.0):
         """只在已有值时融合。已赋值的 0 也算已有值。"""
         if hasattr(self, "regions"):
             if self.dead(i):
-                new = self.stopped_value if self.stopped_value is not None else 0.0
-                if self.stopped_value is not None or self.filter_self_loops:
-                    p = 0.0
-            return self.regions.update_region(self.points[i], new, p)
+                new, p = self.stopped_update(p)
+                variance = 0.0
+            return self.regions.update_region(self.points[i], new, p, variance)
         if self.dead(i):
             new = 0.0
         elif self.assigned(i):

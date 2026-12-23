@@ -3,9 +3,27 @@
 from dataclasses import replace
 
 from .config import Config
-from .incremental import IncrementalPlanner
+from .coordinates import FineFrame
+from .direct import DirectUpdates
+from .incremental import IncrementalPlanner, Updates
 from .inheritance import geometry
+from .mapped import MappedField, MappedUpdates
+from .matrix import MatrixUpdates
 from .regions import RegionField
+from .replay import InterpolatingUpdates, ReusingUpdates
+from .reuse import CachedUpdates
+from .weighted import ActionBlend, WeightedUpdates
+
+# Each engine selects its update implementation once, before the first decision.
+_ENGINES = {
+    "reference": Updates,
+    "matrix": MatrixUpdates,
+    "fast": MatrixUpdates,
+    "cached": CachedUpdates,
+    "batch": CachedUpdates,
+    "mapped": MappedUpdates,
+    "direct": DirectUpdates,
+}
 
 
 class RegionalMemory:
@@ -104,79 +122,55 @@ class RegionPlanner(IncrementalPlanner):
         replay_r213=False,
         replay_r214=False,
     ):
-        self.center_on_state = center_on_state and not (legacy_regions or replay_r209)
-        self.limit_by_span = limit_by_span and not (legacy_regions or replay_r209)
         if engine is None:
             engine = "matrix" if cfg.use_b else getattr(env, "regional_engine", "matrix")
-        if direct_interpolation and engine != "direct":
+        direct = engine == "direct"
+        if direct_interpolation and not direct:
             raise ValueError("direct_interpolation requires direct dynamics")
+        if control is not None and not direct:
+            raise ValueError("control selection requires direct dynamics")
+        if direct and cfg.use_b:
+            raise ValueError("direct planning requires a physical dynamics oracle")
+        if engine not in _ENGINES:
+            raise ValueError("unknown regional planning engine")
+        self.engine = engine
         self.direct_interpolation = direct_interpolation
+        self.updates_factory = _ENGINES[engine]
         self.action_blend = None
-        if engine == "direct":
-            from .weighted import ActionBlend
-
+        if root_only is not None:
+            self.fit_root_only = root_only
+        if direct:
+            self.root_predictions = {}
             if control is None and cfg.fit:
                 control = ActionBlend()
             if isinstance(control, ActionBlend):
-                self.action_blend = control
                 cfg = replace(cfg, fit=False)
+                self.action_blend = control
+                self.updates_factory = WeightedUpdates
+                if reuse:
+                    self.updates_factory = (
+                        InterpolatingUpdates if direct_interpolation else ReusingUpdates
+                    )
             elif control not in (None, "legacy_fit"):
                 raise ValueError("invalid direct control rule")
-        elif control is not None:
-            raise ValueError("control selection requires direct dynamics")
-        if engine == "direct" and cfg.use_b:
-            raise ValueError("direct planning requires a physical dynamics oracle")
-        if engine not in ("matrix", "reference", "fast", "cached", "batch", "mapped", "direct"):
-            raise ValueError("unknown regional planning engine")
-        if root_only is not None:
-            self.fit_root_only = root_only
-        # Archive switches keep the original R197–R213 ranking reproducible.
-        self.filter_self_loops = engine == "direct" and not (
-            legacy_regions or replay_r209 or replay_r213
-        )
-        self.rerank_blend = self.filter_self_loops
-        # A stopped cell is a boundary only for the graph that proved it.
-        # Archived flight runners explicitly request the older value rule.
-        archived = legacy_regions or replay_r209 or replay_r213 or replay_r214
-        self.stopped_value = None if archived else -1.0
-        self.engine = engine
-        if engine in ("cached", "batch"):
-            from .reuse import CachedUpdates
 
-            self.updates_factory = CachedUpdates
-        elif engine != "reference":
-            from .matrix import MatrixUpdates
-
-            self.updates_factory = MatrixUpdates
         super().__init__(env, cfg)
-        self.replay_escape = legacy_regions or replay_r209
         self.memory = RegionalMemory(
             anchors, legacy_regions, negative_intersection, replay_r209=replay_r209
         )
         self.memory.indexed = engine != "reference"
         if engine in ("mapped", "direct"):
-            from .mapped import MappedField, MappedUpdates
-
-            self.updates_factory = MappedUpdates
             self.memory.field_type = MappedField
-        if engine == "direct":
-            from .direct import DirectUpdates
-            from .weighted import WeightedUpdates
 
-            self.updates_factory = (
-                DirectUpdates if self.action_blend is None else WeightedUpdates
-            )
-            if self.action_blend is not None and reuse:
-                from .replay import InterpolatingUpdates, ReusingUpdates
-
-                self.updates_factory = (
-                    InterpolatingUpdates if direct_interpolation else ReusingUpdates
-                )
-            self.root_predictions = {}
+        # Older replays keep the chart, action selection and boundary of their round.
+        self.replay_escape = legacy_regions or replay_r209
+        self.center_on_state = center_on_state and not self.replay_escape
+        self.limit_by_span = limit_by_span and not self.replay_escape
+        old_ranking = self.replay_escape or replay_r213
+        self.filter_self_loops = self.rerank_blend = direct and not old_ranking
+        self.stopped_value = None if old_ranking or replay_r214 else -1.0
 
     def _center_chart(self):
-        from .coordinates import FineFrame
-
         b = self.boundary
         frame = FineFrame(b.frame.h, b.env.feat(b.env.s))
         if b.frame == frame:

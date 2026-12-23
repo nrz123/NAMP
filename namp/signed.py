@@ -100,7 +100,7 @@ class Signed:
             return
         old = v.lookup(k)
         if g.dead(i):
-            incoming = g.stopped_value if g.stopped_value is not None else 0.0
+            incoming, p = g.stopped_update(p)
             var = 0.0
             new = (0.0, -incoming, 0.0, 0.0)
         else:
@@ -108,7 +108,7 @@ class Signed:
         check(new, incoming)
         prev = self.read(v, k, old)
         coarse = old is not None and _coarser(old.width, v.width)
-        if old is None or (g.dead(i) and (g.filter_self_loops or g.stopped_value is not None)):
+        if old is None:
             p = 0.0
         region = (v.width, k)
         if self.mode == "evidence" and v.field.moving:

@@ -477,54 +477,48 @@ class RegionView:
         if f.grid is None and not f.anchors and f.anchor_at is None and f.anchor_box is None:
             return None
         point = tuple(point)
-        if point in self.fixed:
-            return self.fixed[point]
-        center = None
-        if f.grid is not None:
+        if point not in self.fixed:
+            value = self._anchor_value(point)
+            if value is not None and not isfinite(value):
+                raise ValueError("nonfinite anchor")
+            self.fixed[point] = None if value is None else float(value)
+        return self.fixed[point]
+
+    def _anchor_value(self, point):
+        """Check the physical cell once, splitting it only at a periodic seam."""
+        f = self.field
+        if f.grid is None:
+            center = f.frame.physical(self.center(point))
+        else:
             box = f.grid.box(self.center(point), self.width)
             if not box.volume:
-                self.fixed[point] = -1.0
                 return -1.0
             center = f.grid.domain.wrap(box.mid) if f.moving and f.grid.periodic else box.mid
+
         if f.legacy_regions or (not f.anchors and f.anchor_box is None):
-            value = f._anchor(
-                center if center is not None else f.frame.physical(self.center(point))
-            )
-        else:
-            lo, hi = self.bounds(point)
-            pieces = f.grid.pieces(box) if f.moving and f.grid.periodic else None
-            value = None
-            if f.anchor_at is not None and (
-                not f.negative_intersection or f.anchor_box is None
-            ):
-                if center is None:
-                    center = f.frame.physical(self.center(point))
-                value = f.anchor_at(center)
-            if value is None and f.anchor_box is not None:
-                if pieces is None:
-                    value = f.anchor_box(lo, hi)
-                else:
-                    hits = [f.anchor_box(a, b) for a, b in pieces]
-                    value = min((v for v in hits if v is not None), default=None)
-            if value is None:
-                for a in reversed(f.anchors):
-                    if a.value < 0 and not f.negative_intersection:
-                        if center is None:
-                            center = f.frame.physical(self.center(point))
-                        hit = a.contains(center)
-                    else:
-                        hit = (
-                            a.intersects(lo, hi)
-                            if pieces is None
-                            else any(a.intersects(left, right) for left, right in pieces)
-                        )
-                    if hit:
-                        value = a.value
-                        break
-        if value is not None and not isfinite(value):
-            raise ValueError("nonfinite anchor")
-        self.fixed[point] = None if value is None else float(value)
-        return self.fixed[point]
+            return f._anchor(center)
+
+        # The simulator's exact failure check has priority over a goal overlap.
+        if f.anchor_at is not None and (not f.negative_intersection or f.anchor_box is None):
+            value = f.anchor_at(center)
+            if value is not None:
+                return value
+
+        pieces = f.grid.pieces(box) if f.grid is not None else [self.bounds(point)]
+        if f.anchor_box is not None:
+            hits = (f.anchor_box(lo, hi) for lo, hi in pieces)
+            value = min((v for v in hits if v is not None), default=None)
+            if value is not None:
+                return value
+
+        for anchor in reversed(f.anchors):
+            if anchor.value < 0 and not f.negative_intersection:
+                hit = anchor.contains(center)
+            else:
+                hit = any(anchor.intersects(lo, hi) for lo, hi in pieces)
+            if hit:
+                return anchor.value
+        return None
 
     def _stop(self, point, value, chain, contribution):
         if value > 0 and contribution > 0:

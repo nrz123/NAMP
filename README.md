@@ -11,6 +11,19 @@ python -m scenarios.walkthrough
 - [scenarios](scenarios/) 定义储罐动力学、锚点、任务评分、成功条件与存档位置。
 - [experiments](experiments/) 组织多条训练流和对照实验。[benchmarks](benchmarks/) 核对历史结果。[tests](tests/) 包含独立于储罐的一维任务。
 
+## 从哪段代码开始看
+
+[Planner.plan](namp/planner.py) 串起一次决策。先在 `_build_levels` 看细链和逐级粗化，再到 [coarse_to_fine](namp/regression.py) 看价值如何回到根节点。`_schedule_pass` 决定是否补充推演，`_choose_action` 选出动作。只有 `execute` 会推进真实环境。
+
+| 想看哪条规则 | 入口 |
+|---|---|
+| 各尺度以当前状态为原点，区域按物理坐标保存 | [RegionPlanner.plan](namp/regional.py)、[RegionView](namp/regions.py) |
+| 自循环点的价值如何传给前驱 | [Model.stopped_boundary](namp/graph.py)、[edge_moments](namp/uncertainty.py) |
+| 继承价值如何引发补充推演 | [schedule](namp/candidate.py) |
+| 加权行为如何与代表行为竞争 | [final_control](namp/weighted.py) |
+
+复现 R211 至 R214 时，先读对应轮次的配置，如 [flight214.py](experiments/flight214.py)。四轮共用[续训和断点恢复](experiments/flight_training.py)、[冻结评测](experiments/flight_evaluation.py)与[存档核验](benchmarks/flight_archive.py)。各轮的命令、训练流和输出目录保持独立。
+
 ## 当前规则　全自循环格点的负价值回传
 
 区域规划器保留进入全自循环格点的概率。普通格点的所有行为都完全自循环时，取固定价值 −1、方差 0。只能到达此类格点的前驱继续正常回传，在单步确定转移且无其他收益或成本时得到 −γ。单个完全自循环行为仍排除在选择和加权平均之外。详见[价值定义和算例](REGIONS.md#全自循环格点的负价值回传)。

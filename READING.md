@@ -41,18 +41,18 @@
 
 ### 逐级跟踪两次粗化
 
-在 [Planner.plan](namp/planner.py) 的 `credit = search.choose_direction(self, graph, chain)` 处设断点。案例 435100 的第一次真实决策中，这个断点在三轮中各命中两次，下表展示第一轮。每次先看 `graph.exp` 和 `chain["layers"]`，再按 F8 查看 `credit.direction`。
+在 [Planner._build_levels](namp/planner.py) 的 `credit = search.choose_direction(self, graph, chain)` 处设断点。案例 435100 的第一次真实决策中，这个断点在三轮中各命中两次，下表展示第一轮。每次先看 `graph.exp` 和 `chain["layers"]`，再按 F8 查看 `credit.direction`。
 
 | 内层循环 | 送入 C 的链 | 本次指数增量 | 建图使用的累计指数 |
 |---|---|---|---|
 | `level == 0` | 细链，指数为 (0,0,0) | (0,2,0) | (0,2,0) |
 | `level == 1` | 第一次粗化得到的链，指数为 (0,2,0) | (0,1,1) | (0,3,1) |
 
-在 `chain = diffuse(self, coarse)` 处再设一个断点，按 F8 查看新链。三轮迭代各粗化两次，这一行共执行六次。若粗层发现需要补充的细格点，`for scale in path` 会在补点后依次重建粗图，沿用刚才的累计指数。最后在 `regression.coarse_to_fine` 里查看参与回传的链。
+在 `levels.append(graph)` 处再设一个断点，单步越过接下来的 `chain` 赋值，查看新链。三轮迭代各粗化两次，这一行共执行六次。若粗层发现需要补充的细格点，`for scale in path` 会在补点后依次重建粗图，沿用刚才的累计指数。最后在 `regression.coarse_to_fine` 里查看参与回传的链。
 
 ### 查看每一层的概率
 
-在 [Planner.plan](namp/planner.py) 的 `active, finest, fine_chain = fine.build(self, root)` 处按 F8，按 Alt + F8 查看 `fine_chain["layers"]`。案例 435100 第一次真实决策的第一轮完整迭代得到以下结果。列表下标表示扩散深度，字典把图内节点编号映射到首达概率。
+在 [Planner._build_levels](namp/planner.py) 的 `active, graph, chain = fine.build(self, self.plan_root)` 处按 F8，按 Alt + F8 查看 `chain["layers"]`。此时 `graph` 和 `chain` 指向最细层，进入粗化循环后会指向正在处理的尺度。案例 435100 第一次真实决策的第一轮完整迭代得到以下结果。列表下标表示扩散深度，字典把图内节点编号映射到首达概率。
 
 ```python
 [{0: 1.0}, {1: 1.0}, {2: 0.5}, {3: 0.4375}, {4: 0.4375}, {5: 0.4375}]
@@ -61,7 +61,7 @@
 想看格点坐标时，可在同一个断点执行下列表达式。
 
 ```python
-[{finest.points[i]: p for i, p in layer.items()} for layer in fine_chain["layers"]]
+[{graph.points[i]: p for i, p in layer.items()} for layer in chain["layers"]]
 ```
 
 本例根格点为 `(2, 1, 20)`。最终有 0.5625 的概率质量命中失败锚点，0.4375 因重复到达而停止。每一层只存该层仍在传播的概率，停止的质量累计在 `events` 中。不同层不能直接相加当作一次概率分布。
@@ -70,11 +70,11 @@
 |---|---|
 | `chain.mass` | 在 [fine.build](namp/fine.py) 循环里查看这一层待展开的节点和概率 |
 | `chain.layers` | 在 [ForwardChain.advance](namp/diffusion.py) 中，先保存本层字典，再为下一层生成新字典 |
-| `fine_chain["layers"]` | 包含根层和所有非空到达层。若达到深度上限，还有一层已到达但尚未展开的节点 |
-| `fine_chain["paths"]` | 只列出实际展开的节点编号。回传逆序遍历这些层，避免额外更新尚未展开的末层 |
-| `fine_chain["arrivals"]` | 汇集各格点的首达概率，供 C 网络计算自适应窗口 |
+| `chain["layers"]` | 包含根层和所有非空到达层。若达到深度上限，还有一层已到达但尚未展开的节点 |
+| `chain["paths"]` | 只列出实际展开的节点编号。回传逆序遍历这些层，避免额外更新尚未展开的末层 |
+| `chain["arrivals"]` | 汇集各格点的首达概率，供 C 网络计算自适应窗口 |
 
-新格点按预算分配编号，概率相同时按原先入图的来源顺序决定。正式链按转移的遍历顺序保存，保证同层回传顺序不变。最终拟合替换了已展开的转移行，或原先未纳入的目标后来入图时，按最终细图重新扩散。`fine_chain_reuses` 统计直接采用建图结果的次数，`fine_chain_rebuilds` 统计按最终细图重新扩散的次数。粗层后续若请求补点，会生成新图，原图的缓存对新图无效。要查看补点后实际用于回传的各尺度链，在 [coarse_to_fine](namp/regression.py) 的 `counts = policy.observed_counts(...)` 处查看 `[(g.exp.tolist(), c["layers"]) for g, c in passes]`。
+新格点按预算分配编号，概率相同时按原先入图的来源顺序决定。正式链按转移的遍历顺序保存，保证同层回传顺序不变。最终拟合替换了已展开的转移行，或原先未纳入的目标后来入图时，按最终细图重新扩散。`fine_chain_reuses` 统计直接采用建图结果的次数，`fine_chain_rebuilds` 统计按最终细图重新扩散的次数。粗层后续若请求补点，会生成新图，原图的缓存对新图无效。要查看补点后实际用于回传的各尺度链，在 [coarse_to_fine](namp/regression.py) 的 `parent = None` 处查看 `[(g.exp.tolist(), c["layers"]) for g, c in passes]`。
 
 ### 在 PyCharm 里查看格内采样
 

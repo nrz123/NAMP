@@ -2,11 +2,11 @@
 
 import argparse
 from collections import Counter
-from dataclasses import asdict
 from pathlib import Path
 
 import numpy as np
 
+from benchmarks import flight_archive
 from benchmarks.flight209 import save_table, summary
 from benchmarks.flight210 import SOURCES, diagnose, safe_first
 from experiments.flight211 import (
@@ -16,14 +16,10 @@ from experiments.flight211 import (
     GROUPS,
     LIMIT,
     ROOT,
-    SOURCE,
     TEST,
-    config,
-    tasks,
+    study,
 )
-from experiments.hover180 import read
 from experiments.hover181 import stream
-from namp.training import _save, _summary
 from scenarios.flight203 import TASKS, Flight
 
 PHASES = ("probe", "trials")
@@ -31,95 +27,11 @@ REASONS = ("preview", "contributor", "unscored_preview", "fallback", "original")
 
 
 def training(root):
-    rows = []
-    banks = {}
-    for group in GROUPS:
-        start = _summary(read(SOURCE / group / "learned.json.gz"))
-        for arm in ARMS:
-            folder = root / arm / group
-            report = read(folder / "training.json.gz")
-            end = _summary(read(folder / "learned.json.gz"))
-            assert report["original"] == start and report["end"] == end
-            assert report["arm"] == arm and report["group"] == group
-            assert report["limit"] == LIMIT and report["cap"] == CAP
-            assert report["config"] == asdict(config(arm))
-            history = report["episodes"]
-            assert [(e["seed"], e["task"]) for e in history] == tasks(group)
-            assert not set(TEST).intersection(e["seed"] for e in history)
-            costs = []
-            updates = start["c_updates"]
-            contexts = start["contexts"]
-            visits = start["visits"]
-            for i, rec in enumerate(history, 1):
-                w = rec["window"]
-                assert w["branch"] == start["branches"] + i
-                updates += len(w["updates"])
-                visits += 2 * len(w["pairs"])
-                assert rec["updates"] == updates and rec["contexts"] >= contexts
-                contexts = rec["contexts"]
-                e = Flight(rec["seed"], rec["task"])
-                n = len(w["steps"])
-                for step in w["steps"]:
-                    assert 3 <= len(step["paths"]) <= 3 + EXTRA[arm]
-                    assert not e.event(e.s)
-                    assert np.allclose(
-                        e.step(step["action"]), step["state"], atol=1e-10, rtol=0
-                    )
-                assert e.event(e.s) == rec["event"]
-                for pair in w["pairs"]:
-                    n += len(pair["alt"]["actions"])
-                    n += sum(
-                        len(z[k]["actions"]) for z in pair["repeats"] for k in ("main", "alt")
-                    )
-                assert len(rec["costs"]) == n
-                costs.extend(rec["costs"])
-            assert all(0 < a <= CAP and 0 < b <= LIMIT for a, b in costs)
-            assert end["branches"] == start["branches"] + len(history)
-            assert end["c_updates"] == updates and end["contexts"] == contexts
-            assert abs(end["visits"] - visits) < 1e-8
-            assert all(start[key] != end[key] for key in ("c_sha256", "tree_sha256"))
-            banks["probe", arm, group] = start["state_sha256"]
-            banks["trials", arm, group] = end["state_sha256"]
-            rows.append(
-                dict(
-                    arm=arm,
-                    group=group,
-                    episodes=len(history),
-                    start_branch=start["branches"],
-                    end_branch=end["branches"],
-                    start_c=start["c_updates"],
-                    end_c=end["c_updates"],
-                    updates=updates - start["c_updates"],
-                    start_visits=start["visits"],
-                    end_visits=visits,
-                    visits=visits - start["visits"],
-                    plans=len(costs),
-                    max_calls=max(n for n, t in costs),
-                    max_cpu=max(t for n, t in costs),
-                    calls=sum(n for n, t in costs),
-                    cpu=sum(t for n, t in costs),
-                    input_digest=start["state_sha256"],
-                    output_digest=end["state_sha256"],
-                )
-            )
-    save_table(root / "training.csv", rows)
-    return banks
+    return flight_archive.training(root, study, probes=True)
 
 
 def pack(root, phase, group, arm):
-    path = root / "records" / f"{phase}_{group}_{arm}.json.gz"
-    if path.exists():
-        return read(path)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    data = [
-        read(root / phase / arm / f"{c}_{t}.json.gz")
-        for c in TEST
-        if stream(c) == group
-        for t in TASKS
-    ]
-    _save(path, data)
-    assert read(path) == data
-    return data
+    return flight_archive.pack(root, phase, group, arm, test=TEST)
 
 
 def order(scores, mask):
