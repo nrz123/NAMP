@@ -164,6 +164,8 @@ def verify_execution(planner, graph, index, scores, chosen):
     ranking = sorted(range(len(rows)), key=lambda j: (j != chosen, -scores[j]))
     fallback = None
     for j in ranking:
+        if getattr(graph, "filter_self_loops", False) and rows[j].stopped:
+            continue
         target = sim.transition(planner.plan_root, rows[j].action)
         event = sim.event(target)
         if event < 0:

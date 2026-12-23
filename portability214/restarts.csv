@@ -1,0 +1,7 @@
+arm,group,completed_before,restored_after,reason
+control,b,9,8,training_decision_limit
+control,a,14,12,process_exit_minus_9
+r214,b,2,2,training_decision_limit
+r214,b,10,10,training_decision_limit
+r214,b,10,10,training_decision_limit
+r214,b,10,10,training_decision_limit

@@ -57,7 +57,7 @@ def representative_scores(planner, source, rows):
         kind = event_of(lab)
         w = r.coefficient[lab]
         q[i] = -r.cost + r.rewards.get(edge, 0.0)
-        if kind == FAIL:
+        if kind == FAIL or (kind == DEAD and planner.filter_self_loops):
             q[i] = -np.inf
         elif kind == GOAL:
             q[i] += w
@@ -102,7 +102,11 @@ class WeightedUpdates(DirectUpdates):
                 target = self.targets[source, control]
                 dest = planner.boundary.point(target)
                 view = planner.regions.view(planner.fine_exp)
-                if planner.boundary.event(target) < 0 or view.anchor(dest) == -1.0:
+                if (
+                    (planner.filter_self_loops and candidate.stopped)
+                    or planner.boundary.event(target) < 0
+                    or view.anchor(dest) == -1.0
+                ):
                     planner.metrics["blend_failures"] += 1
                 else:
                     extra = candidate
@@ -130,18 +134,37 @@ def final_control(planner, graph, scores, risk):
         h = planner.root_predictions[action]
         return sim.event(h) < 0 or view.anchor(sim.point(h)) == -1.0
 
+    strict = getattr(planner, "filter_self_loops", False)
+    rerank = getattr(planner, "rerank_blend", False)
+    if strict:
+        rows = graph.rows[graph.root][:n]
     for j, a in enumerate(planner.actions):
-        if unsafe(a):
+        if (strict and rows[j].stopped) or unsafe(a):
             eligible[j] = -np.inf
     action, count = planner.action_blend.combine(planner.actions, eligible)
     info = dict(contributors=count, action=action, rejected=False)
     if action is None:
-        chosen = int(np.argmax(scores))
+        if not strict:
+            chosen = int(np.argmax(scores))
+        else:
+            live = [j for j, row in enumerate(rows) if not row.stopped]
+            if live:
+                # Every moving control fails immediately. Do not re-admit a loop.
+                chosen = max(live, key=scores.__getitem__)
+                info["no_safe_move"] = True
+            else:
+                # The simulator requires an input even when the policy is empty.
+                # A fixed neutral command bypasses both ranking and blending.
+                chosen = min(range(n), key=lambda j: np.linalg.norm(planner.actions[j]))
+                info["all_stopped"] = True
     elif action in planner.actions:
         chosen = planner.actions.index(action)
+        if (strict or rerank) and not np.isfinite(eligible[chosen]):
+            chosen = int(np.argmax(eligible))
+            info["rejected"] = True
     else:
         candidate = planner.increment.row(planner, planner.plan_root, action)
-        if unsafe(action):
+        if (strict and candidate.stopped) or unsafe(action):
             chosen = int(np.argmax(eligible))
             info["rejected"] = True
         else:
@@ -158,4 +181,14 @@ def final_control(planner, graph, scores, risk):
                 graph.stats = planner.metrics
                 planner.attach_values(graph)
                 scores, risk = planner._root_scores(graph, root_missing(graph))
+    if rerank and action is not None and not info["rejected"]:
+        # A proposal can coincide with a representative, including one excluded
+        # from the mean. Reuse its real score and break ties in original order.
+        indices = np.flatnonzero(np.isfinite(eligible))
+        best = int(indices[np.argmax(scores[indices])])
+        info["proposal_score"] = float(scores[chosen])
+        info["best_score"] = float(scores[best])
+        if scores[best] >= scores[chosen]:
+            chosen = best
+        info["displaced"] = graph.rows[graph.root][chosen].action != action
     return graph, scores, risk, chosen, info

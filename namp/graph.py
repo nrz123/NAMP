@@ -85,6 +85,11 @@ class Row:
     validation_rewards: dict = field(default_factory=dict)
 
     @property
+    def stopped(self):
+        """A terminal event in the same cell still carries its signed value."""
+        return len(self.coefficient) == 1 and DEAD in self.coefficient
+
+    @property
     def law(self):
         # 投影时优先取原始规律。多条小概率边投到同一个粗点后，合计质量可能超过剪枝阈值。
         return self.prob if self.raw is None else self.raw
@@ -293,6 +298,20 @@ class Model:
             )
         return LawView(tuple(self.exp), tuple(self.points), tuple(out), self.root, self.offset)
 
+    filter_self_loops = False
+
+    def mask_stopped(self, i, scores):
+        """Mask only the temporary ranking vector. Keep Q finite for backups and audits.
+
+        An all-stopped cell has no policy. Index zero is a structural placeholder
+        for its zero-mass continuation in the forward and projection APIs.
+        """
+        if self.filter_self_loops and not self.dead(i):
+            for j, row in enumerate(self.rows[i]):
+                if row.stopped:
+                    scores[j] = -np.inf
+        return scores
+
     def dead(self, i):
         return self._dead[i]
 
@@ -332,6 +351,9 @@ class Model:
             for i, value in self.hints.items():
                 values[i] = value
         q = self.scores(values=values)
+        if self.filter_self_loops:
+            for i in range(self.n):
+                self.mask_stopped(i, q[i])
         chosen = np.argmax(q if self.bonus is None else q + self.bonus, axis=1)
         if self.root_choice is not None:
             chosen[self.root] = self.root_choice
@@ -339,7 +361,7 @@ class Model:
 
     def best_action(self, index, values):
         scores = self.scores(index, values)
-        action = int(np.argmax(scores))
+        action = int(np.argmax(self.mask_stopped(index, scores)))
         return action, float(scores[action])
 
     def assign(self, i, new, p):
@@ -347,6 +369,8 @@ class Model:
         if hasattr(self, "regions"):
             if self.dead(i):
                 new = 0.0
+                if self.filter_self_loops:
+                    p = 0.0
             return self.regions.update_region(self.points[i], new, p)
         if self.dead(i):
             new = 0.0

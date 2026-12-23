@@ -90,6 +90,9 @@ class CachedModel(MatrixModel):
                     pts, rows, col, coeff = self._single[i]
                     x = self._outside_values(pts)
                     np.add.at(q[pos], rows, coeff * x[col])
+                if self.filter_self_loops:
+                    for pos, index in enumerate(missing):
+                        self.mask_stopped(index, q[pos])
                 self._best.update(zip(missing, np.argmax(q + self.bonus[missing], axis=1)))
             self.stats["selection_reuses"] += self.n - len(missing)
             chosen = np.fromiter(

@@ -96,7 +96,22 @@ class WeightedTests(unittest.TestCase):
                 d = p.plan()
                 self.assertFalse(p.fit_cache)
                 self.assertIn(d.action, dict(d.candidates))
-                self.assertEqual(d.verification["blend"]["action"], d.action)
+                blend = d.verification["blend"]
+                if blend["rejected"]:
+                    self.assertIn(d.action, p.actions)
+                    self.assertNotEqual(d.action, blend["action"])
+                    t = p.root_predictions[blend["action"]]
+                    self.assertTrue(
+                        p.row_cache[p.plan_root, blend["action"]].stopped
+                        or p.boundary.event(t) < 0
+                    )
+                elif blend.get("displaced"):
+                    self.assertIn(d.action, p.actions)
+                    self.assertGreaterEqual(
+                        dict(d.candidates)[d.action], blend["proposal_score"]
+                    )
+                else:
+                    self.assertEqual(blend["action"], d.action)
                 self.assertIn(d.action, p.root_predictions)
                 predicted = p.boundary._states[p.root_predictions[d.action]]
                 np.testing.assert_allclose(

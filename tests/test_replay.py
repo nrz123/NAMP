@@ -18,7 +18,15 @@ from namp.replay import ReusingModel, ReusingUpdates
 
 
 def record(
-    case, reuse, cfg=CFG, anchors=(), count=2, *, limit_by_span=True, center_on_state=True
+    case,
+    reuse,
+    cfg=CFG,
+    anchors=(),
+    count=2,
+    *,
+    limit_by_span=True,
+    center_on_state=True,
+    replay_r213=False,
 ):
     env = Hover(case)
     p = RegionPlanner(
@@ -28,6 +36,7 @@ def record(
         reuse=reuse,
         limit_by_span=limit_by_span,
         center_on_state=center_on_state,
+        replay_r213=replay_r213,
     )
     p.boundary.frame = FineFrame(
         [x["width"] for x in p.boundary.precision], p.boundary.frame.origin
@@ -64,12 +73,20 @@ class ReuseTests(unittest.TestCase):
         # Keep the two original fixed-chart fixtures. With moving charts the
         # latter never expands, so cover prior and prefix reuse on a third seed.
         self.check_reuse(192201, False, False)
-        self.check_reuse(192211, True, False)
+        self.check_reuse(192211, True, False, replay_r213=True)
         self.check_reuse(192219, True, True)
 
-    def check_reuse(self, seed, limited, centered):
-        old, a = record(seed, False, limit_by_span=limited, center_on_state=centered)
-        new, b = record(seed, True, limit_by_span=limited, center_on_state=centered)
+    def check_reuse(self, seed, limited, centered, replay_r213=False):
+        old, a = record(
+            seed,
+            False,
+            limit_by_span=limited,
+            center_on_state=centered,
+            replay_r213=replay_r213,
+        )
+        new, b = record(
+            seed, True, limit_by_span=limited, center_on_state=centered, replay_r213=replay_r213
+        )
         self.assertEqual(len(old), len(new))
         for i, (x, y) in enumerate(zip(old, new, strict=True)):
             self.assertEqual(x, y, i)

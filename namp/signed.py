@@ -100,7 +100,7 @@ class Signed:
         check(new, incoming)
         prev = self.read(v, k, old)
         coarse = old is not None and _coarser(old.width, v.width)
-        if old is None:
+        if old is None or (getattr(g, "filter_self_loops", False) and g.dead(i)):
             p = 0.0
         region = (v.width, k)
         if self.mode == "evidence" and v.field.moving:

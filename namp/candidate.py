@@ -21,6 +21,11 @@ def shortlist(p, q):
     view = p.regions.view(p.fine_exp)
     order = []
     for j in np.argsort(-np.asarray(q), kind="stable").tolist():
+        if (
+            getattr(p, "filter_self_loops", False)
+            and p.row_cache[p.plan_root, p.actions[j]].stopped
+        ):
+            continue
         target = p.root_predictions[p.actions[j]]
         if sim.event(target) < 0 or view.anchor(sim.point(target)) == -1.0:
             continue

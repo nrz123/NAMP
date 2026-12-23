@@ -11,6 +11,14 @@ python -m scenarios.walkthrough
 - [scenarios](scenarios/) 定义储罐动力学、锚点、任务评分、成功条件与存档位置。
 - [experiments](experiments/) 组织多条训练流和对照实验。[benchmarks](benchmarks/) 核对历史结果。[tests](tests/) 包含独立于储罐的一维任务。
 
+## R214　完全自循环过滤与加权动作重新择优
+
+[闭环评测与配对分析](portability214/README.md) · [复现说明](portability214/PROTOCOL.md) · [动作选择公式](REGIONS.md#完全自循环与最终动作)
+
+直接动力学区域规划器默认排除完全自循环行为。普通格点仅在全部行为完全自循环时因这一规则强制写零。加权动作需要用自身转移重算得分，严格胜过合格代表行为才执行。可用 `replay_r213=True` 重放旧规则。
+
+两组从相同的 R213 存档分别续训。224 对飞行中，首次限时成功均为 64 场。同预算补齐后，高度越界由 48 场降至 41 场，成功由 64 场增至 65 场。两条训练流的变化方向相反。双方首次均完整结束的 200 对中，高度越界为 39 对 38，成功均为 63。当前数据尚未证实稳定收益。
+
 ## R213　每次决策以真实状态为原点
 
 [闭环结果与高度诊断](portability213/README.md) · [复现说明](portability213/PROTOCOL.md) · [坐标和存储规则](REGIONS.md#每次决策的真实原点与全局存储)

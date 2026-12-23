@@ -45,6 +45,7 @@ def setup(
         direct_interpolation=True,
         legacy_regions=legacy_regions,
         replay_r209=replay_r209,
+        replay_r213=True,
         center_on_state=False,
         limit_by_span=False,  # Historical Flight197–212 direction menus.
     )

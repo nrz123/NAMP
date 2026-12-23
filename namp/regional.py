@@ -56,6 +56,7 @@ class RegionalMemory:
     def attach(self, planner, graph):
         # Visits and PUCT retain their original identities. Only the regional
         # geometry used to read/write value is independent of projection path.
+        graph.filter_self_loops = getattr(planner, "filter_self_loops", False)
         graph.cache_key = geometry(graph)
         graph.regions = graph.store = planner.regions.view(graph.exp)
         if hasattr(planner, "increment"):
@@ -73,6 +74,7 @@ class RegionPlanner(IncrementalPlanner):
     coarse graphs. Direct fine dynamics and the no-backfill rule still apply.
     Set legacy_regions=True only to replay center-based runs through R208.
     Set replay_r209=True only to reproduce the pre-R210 transfer and action rules.
+    Set replay_r213=True to restore the previous direct action rule.
     Set negative_intersection=True for conservative failure-box intersection.
     By default the local origin follows the observed state at every decision.
     Use center_on_state=False for historical globally aligned grids.
@@ -97,6 +99,7 @@ class RegionPlanner(IncrementalPlanner):
         replay_r209=False,
         limit_by_span=True,
         center_on_state=True,
+        replay_r213=False,
     ):
         self.center_on_state = center_on_state and not (legacy_regions or replay_r209)
         self.limit_by_span = limit_by_span and not (legacy_regions or replay_r209)
@@ -124,6 +127,11 @@ class RegionPlanner(IncrementalPlanner):
             raise ValueError("unknown regional planning engine")
         if root_only is not None:
             self.fit_root_only = root_only
+        # Archive switches keep the original R197–R213 ranking reproducible.
+        self.filter_self_loops = engine == "direct" and not (
+            legacy_regions or replay_r209 or replay_r213
+        )
+        self.rerank_blend = self.filter_self_loops
         self.engine = engine
         if engine in ("cached", "batch"):
             from .reuse import CachedUpdates

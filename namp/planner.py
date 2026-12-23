@@ -228,7 +228,8 @@ class Planner:
 
             graph, scores, risk, chosen, blend = final_control(self, graph, scores, risk)
         else:
-            chosen = int(np.argmax(scores))
+            ranking = graph.mask_stopped(index, scores.copy())
+            chosen = int(np.argmax(ranking))
         if self.replay_escape:  # Archived controllers only.
             chosen = policy.execution_choice(self, graph, index, scores, chosen)
         chosen, verification = policy.verify_execution(self, graph, index, scores, chosen)

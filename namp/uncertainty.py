@@ -107,7 +107,10 @@ def backup(graph, i, cfg, decay, local=False):
     """按保守分择行动，保存所选行动的期望与方差。"""
     q = estimates(graph, i, cfg, decay)
     var = [variance(graph, i, j, cfg, decay) for j in range(len(q))]
-    j = max(range(len(q)), key=lambda a: q[a] - cfg.risk_weight * sqrt(var[a]))
+    indices = range(len(q))
+    if getattr(graph, "filter_self_loops", False) and not graph.dead(i):
+        indices = [a for a in indices if not graph.rows[i][a].stopped]
+    j = max(indices, key=lambda a: q[a] - cfg.risk_weight * sqrt(var[a]))
     row = graph.rows[i][j]
     if local and row.inferred:
         return j
@@ -119,7 +122,8 @@ def backup(graph, i, cfg, decay, local=False):
             signed.update(graph, i, row, float(q[j]), var[j], cfg.value_fusion_p)
             return j
         if graph.dead(i):
-            graph.regions.update_region(k, 0.0, cfg.value_fusion_p)
+            weight = 0.0 if getattr(graph, "filter_self_loops", False) else cfg.value_fusion_p
+            graph.regions.update_region(k, 0.0, weight)
         else:
             graph.regions.update_region(k, float(q[j]), cfg.value_fusion_p, var[j])
         return j
