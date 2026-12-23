@@ -5,7 +5,10 @@
   "levels": [
     {
       "exponent": 1,
+      "root_sources": 2,
       "root_actions": 2,
+      "sources": 30,
+      "active": 30,
       "root_leaf_x": [
         -1,
         0
@@ -17,7 +20,10 @@
     },
     {
       "exponent": 2,
+      "root_sources": 2,
       "root_actions": 2,
+      "sources": 38,
+      "active": 38,
       "root_leaf_x": [
         -3,
         -2,
@@ -31,7 +37,10 @@
     },
     {
       "exponent": 3,
+      "root_sources": 2,
       "root_actions": 2,
+      "sources": 26,
+      "active": 26,
       "root_leaf_x": [
         -7,
         -6,
@@ -50,5 +59,25 @@
   ],
   "unique_leaf_evaluations": 144,
   "off_chain": 131,
-  "reused_groups": 24
+  "reused_groups": 24,
+  "sources": 242,
+  "active": 242,
+  "removed": 0,
+  "partial": 18,
+  "all_stopped": 0,
+  "projection": {
+    "sources": 242,
+    "rows_with_branch": {
+      "same_position_changed_other_axes": 194,
+      "new_self_loop": 13,
+      "position_changed": 111,
+      "inherited_stop": 10
+    },
+    "mean_mass_per_source": {
+      "new_self_loop": 0.012500282228250597,
+      "same_position_changed_other_axes": 0.6576625644013037,
+      "position_changed": 0.32312203074434426,
+      "inherited_stop": 0.0067151226261004315
+    }
+  }
 }

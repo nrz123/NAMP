@@ -179,10 +179,17 @@ class RecursiveUpdates(SoftUpdates):
         projection = self.projection(source, exp)
         if set(projection.buckets) != {point}:
             raise ArithmeticError("child assignment disagrees with forward projection")
-        rows = _direct_group(planner, projection, projection.buckets[point])
-        for child, row in zip(points, rows, strict=True):
-            row.action = ("abstract", child)
+        rows = _direct_group(
+            planner, projection, projection.buckets[point], remove_stopped=True
+        )
+        for row in rows:
+            # Projection indices refer to the original, unfiltered child list.
+            row.action = ("abstract", points[row.action[1]])
         planner.metrics["geometry_groups"] += 1
+        planner.metrics["geometry_sources"] += len(points)
+        planner.metrics["removed_self_loops"] += len(points) - len(rows)
+        planner.metrics["partial_self_loops"] += sum(DEAD in row.coefficient for row in rows)
+        planner.metrics["stopped_groups"] += int(not rows)
         planner.metrics["geometry_actions"] += len(rows)
         # Publish a parent only after all children have finished successfully.
         self.groups[key] = tuple(points), rows
@@ -209,7 +216,15 @@ class RecursiveUpdates(SoftUpdates):
                     _abstract_row(planner, law, law, ("absorbed", point), inferred=False)
                 ]
             else:
-                group, choices = self.actions(planner, exp, point)
+                _, choices = self.actions(planner, exp, point)
+                group = tuple(row.action[1] for row in choices)
+                if not choices:
+                    # The graph needs one structural row for a terminal point.
+                    # No geometric child is assigned its weight or its identity.
+                    law = {(DEAD, 1): 1.0}
+                    choices = [
+                        _abstract_row(planner, law, law, ("stopped", point), inferred=False)
+                    ]
             points.append(point)
             groups.append(group)
             rows.append(choices)

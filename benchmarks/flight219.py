@@ -43,11 +43,17 @@ def check(seed, task, base, info):
             leaves=delta["geometry_leaves"],
             off_chain=delta["off_chain_leaves"],
             parents=delta["geometry_groups"],
+            sources=delta["geometry_sources"],
             actions=delta["geometry_actions"],
+            removed=delta["removed_self_loops"],
+            partial=delta["partial_self_loops"],
+            all_stopped=delta["stopped_groups"],
             frontier=delta["recursive_frontier"],
             extra=delta["recursive_extra"],
             reused=delta["geometry_group_hits"],
         )
+        assert row["sources"] == row["actions"] + row["removed"]
+        assert row["partial"] <= row["actions"]
         p.execute(d)
     assert not p.C.updates
     return dict(

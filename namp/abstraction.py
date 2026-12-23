@@ -149,15 +149,24 @@ def _direct_rows(planner, projection):
     ]
 
 
-def _direct_group(planner, projection, children):
+def _direct_group(planner, projection, children, *, remove_stopped=False):
     choices = []
     # 同一粗点的不同下层来源分别建行。上层可在这些规律中选择，无需知道物理控制量。
     for index in children:
         source = projection.lower.rows[index]
+        law = projection.law(index, source.prob)
+        if remove_stopped and all(label == DEAD for label, _ in law):
+            # A geometrically valid child may yield no action at this scale.
+            continue
+        validation = (
+            law
+            if remove_stopped and source.validation is source.prob
+            else projection.law(index, source.validation)
+        )
         row = _abstract_row(
             planner,
-            projection.law(index, source.prob),
-            projection.law(index, source.validation),
+            law,
+            validation,
             ("abstract", index),
             inferred=source.inferred,
         )
@@ -171,7 +180,7 @@ def _direct_group(planner, projection, children):
         if any(event_of(label) == GOAL for label, _ in row.prob):
             row.anchors = set(source.anchors)
         choices.append(row)
-    apply_support(planner.c, choices)
+    apply_support(planner.c, choices, ignore_stops=remove_stopped)
     return choices
 
 
@@ -272,12 +281,16 @@ def similarity(left, right, tau):
     return math.exp(-tv(left, right) / tau)
 
 
-def apply_support(cfg, choices):
+def apply_support(cfg, choices, *, ignore_stops=False):
     """每个直接子点只贡献一条规律。推测行不能成为支持证据。"""
-    direct = [row for row in choices if not row.inferred]
-    for row in choices:
+    laws = [row.law for row in choices]
+    if ignore_stops:
+        # Stop mass is accounting only. Compare remaining probabilities as-is.
+        laws = [{edge: p for edge, p in law.items() if edge[0] != DEAD} for law in laws]
+    direct = [law for row, law in zip(choices, laws) if not row.inferred and law]
+    for row, law in zip(choices, laws):
         row.support = (
-            (sum(similarity(row.law, other.law, cfg.law_tau) for other in direct) / len(direct))
+            (sum(similarity(law, other, cfg.law_tau) for other in direct) / len(direct))
             if direct
             else 0.0
         )

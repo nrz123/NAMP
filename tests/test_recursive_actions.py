@@ -1,6 +1,7 @@
 """Analytic one-dimensional laws, clipped grids and full flight execution."""
 
 import unittest
+from dataclasses import replace
 from itertools import product
 from unittest.mock import patch
 
@@ -113,7 +114,10 @@ class GeometryTests(unittest.TestCase):
         p, g = start(interp_budget=1)
         upper = lift(p, g, 2)
         self.assertEqual(upper.n, 2)
-        self.assertEqual([len(group) for group in upper.groups], [4, 4])
+        for pt, group in zip(upper.points, upper.groups):
+            self.assertEqual(len(p.increment.groups[(2,), pt][0]), 4)
+            self.assertEqual(group, ((4 * pt[0] - 2,), (4 * pt[0] + 1,)))
+        self.assertEqual(p.metrics["removed_self_loops"], 4)
         self.assertEqual(p.metrics["recursive_extra"], 1)
         self.assertLess(diffuse(p, upper)["mass_error"], 1e-12)
 
@@ -176,14 +180,59 @@ class GeometryTests(unittest.TestCase):
         self.assertAlmostEqual(other.rows[0][1].prob[edge], expected)
         np.testing.assert_allclose(middle.weights[0], weight)
 
-    def test_dead_sources_remain_separate_and_do_not_propagate(self):
+    def test_full_self_loop_never_penalizes_survivor_or_enters_next_level(self):
+        class Right(Line):
+            def transition(self, state, action):
+                return state + 1
+
+        p, g = start(Right(1))
+        p.c = replace(p.c, support_penalty=0.005, law_tau=0.25)
+        for depth in (1, 2, 3):
+            g = lift(p, g, depth)
+            for point, group, rows in zip(g.points, g.groups, g.rows):
+                self.assertEqual(len(p.increment.groups[(depth,), point][0]), 2)
+                self.assertEqual(group, ((2 * point[0],),))
+                self.assertEqual(len(rows), 1)
+                self.assertEqual(rows[0].action, ("abstract", group[0]))
+                self.assertEqual(rows[0].support, 1.0)
+                self.assertEqual(rows[0].cost, 0.0)
+                self.assertEqual(rows[0].prob, {(("delta", (1,)), 1): 1.0})
+            np.testing.assert_equal(g.weights, np.ones((g.n, 1)))
+        self.assertEqual(p.metrics["geometry_actions"], p.metrics["removed_self_loops"])
+
+    def test_partial_loop_is_only_accounting_even_in_support(self):
+        class Asymmetric(Line):
+            def transition(self, state, action):
+                return state + (2 if action[0] > 0 else action[0])
+
+        p, g = start(Asymmetric(1))
+        p.c = replace(p.c, support_penalty=0.005, law_tau=0.25)
+        g = lift(p, g, 1)
+        left, right = g.rows[0]
+        # -1 and +2 moves cross both ways from -1. From 0 only +2 crosses.
+        # The two live laws have L1 distance 0.5, not 1.0 including the stop.
+        self.assertNotIn((DEAD, 1), left.prob)
+        self.assertAlmostEqual(right.prob[DEAD, 1], 0.5)
+        self.assertAlmostEqual(left.prob[("delta", (-1,)), 1], 0.5)
+        self.assertAlmostEqual(right.prob[("delta", (1,)), 1], 0.5)
+        self.assertEqual(right.coefficient[DEAD], 0.0)
+        self.assertAlmostEqual(left.support, (1 + np.exp(-0.25 / 0.25)) / 2)
+        self.assertAlmostEqual(right.support, left.support)
+        self.assertLess(diffuse(p, g)["mass_error"], 1e-12)
+
+    def test_dead_sources_leave_a_boundary_without_any_child_action(self):
         class Static(Line):
             def transition(self, state, action):
                 return state
 
         p, g = start(Static(543))
         upper = lift(p, g, 1)
-        self.assertEqual(len(upper.rows[0]), 2)
+        self.assertEqual(len(p.increment.groups[(1,), (0,)][0]), 2)
+        self.assertEqual(p.increment.groups[(1,), (0,)][1], [])
+        self.assertEqual(upper.groups[0], ())
+        self.assertEqual([r.action for r in upper.rows[0]], [("stopped", (0,))])
+        self.assertEqual(p.metrics["geometry_actions"], 0)
+        self.assertEqual(p.metrics["removed_self_loops"], 2)
         self.assertEqual(upper.read(0), -1)
         self.assertEqual(diffuse(p, upper)["events"][DEAD], 1)
         self.assertEqual(p.metrics["recursive_frontier"], 0)
