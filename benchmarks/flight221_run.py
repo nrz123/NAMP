@@ -5,6 +5,7 @@ import gc
 import gzip
 import json
 from concurrent.futures import ProcessPoolExecutor
+from functools import partial
 from hashlib import sha256
 from multiprocessing import get_context
 from pathlib import Path
@@ -42,17 +43,17 @@ class Trace(Audit):
         return graphs, path, rescan
 
 
-def load(root, group, stage="training", wait=False):
+def load(root, group, stage="training", wait=False, *, study=study):
     # Share only unchanged old PUCT entries. Restore altered or new entries
     # separately. Older actions without a context require a full restore.
     folder = root / "start" / group
-    base, start = flight220.study.load(folder, "coarse")
+    base, start = study.previous_load(folder, study.source_arm)
     raw = gzip.decompress((folder / "learned.json.gz").read_bytes())
     marker = b'"tree":['
     old = raw[raw.index(marker) + len(marker) : raw.index(b'],"updates":')]
     del raw
     original = None
-    for arm in ARMS:
+    for arm in study.arms:
         child = root / stage / arm / group
         if wait:
             import time
@@ -87,7 +88,7 @@ def load(root, group, stage="training", wait=False):
                 continue
             del tree
         assert all(len(row) == 6 and row[5] for row in state["tree"])
-        p = study.make(flight221.TEST.start, "near", arm, Trace)
+        p = study.make(study.test.start, "near", arm, Trace)
         _restore(p, state, _identity(p))
         p.tree = {**base.tree, **p.tree}
         p.legacy = base.legacy
@@ -96,7 +97,7 @@ def load(root, group, stage="training", wait=False):
     print("ready", group, flush=True)
 
 
-def run(job):
+def run(job, *, make=study.make, trace=Trace):
     root, seed, task, arm = job
     base, info = BANKS[stream(seed), arm]
     dest = root / "trials" / arm / f"{seed}_{task}.json.gz"
@@ -109,7 +110,7 @@ def run(job):
         )
         return
     gc.collect()
-    p = study.make(seed, task, arm, Trace)
+    p = make(seed, task, arm, trace)
     assert _identity(p) == _identity(base) and not p.explore and p.c == flight220.config("off")
     p.trace_rows = []
     p.C.restore_weights(base.C.checkpoint_weights())
@@ -147,6 +148,7 @@ def run(job):
                 "off_chain_leaves",
                 "recursive_extra",
                 "prior_calls",
+                *getattr(trace, "extra_metrics", ()),
             )
         }
         # A nonpositive timer reading is invalid. Keep the attempt as an
@@ -203,7 +205,8 @@ def run(job):
     print(seed, task, arm, e.steps, out["event"], (stop or {}).get("reason"), flush=True)
 
 
-def main():
+def main(study=study, trace=Trace, stage="extended"):
+    arms = study.arms
     ap = argparse.ArgumentParser()
     ap.add_argument("root", type=Path)
     ap.add_argument("--workers", type=int, default=7)
@@ -212,18 +215,18 @@ def main():
     gc.disable()
     preload()
     for group in ("a", "b"):
-        load(args.root, group, "extended", args.wait)
+        load(args.root, group, stage, args.wait, study=study)
         gc.collect()
     gc.freeze()
-    for arm in ARMS:
+    for arm in study.arms:
         (args.root / "trials" / arm).mkdir(parents=True, exist_ok=True)
     jobs = []
-    for seed in flight221.TEST:
+    for seed in study.test:
         for i, task in enumerate(TASKS):
-            k = (seed + i) % len(ARMS)
-            jobs.extend((args.root, seed, task, a) for a in ARMS[k:] + ARMS[:k])
+            k = (seed + i) % len(arms)
+            jobs.extend((args.root, seed, task, a) for a in arms[k:] + arms[:k])
     with ProcessPoolExecutor(max_workers=args.workers, mp_context=get_context("fork")) as pool:
-        list(pool.map(run, jobs, chunksize=1))
+        list(pool.map(partial(run, make=study.make, trace=trace), jobs, chunksize=1))
 
 
 if __name__ == "__main__":
