@@ -299,6 +299,7 @@ class Model:
         return LawView(tuple(self.exp), tuple(self.points), tuple(out), self.root, self.offset)
 
     filter_self_loops = False
+    stopped_value = None  # Pre-regional and historical planners keep their old rule.
 
     def mask_stopped(self, i, scores):
         """Mask only the temporary ranking vector. Keep Q finite for backups and audits.
@@ -315,14 +316,24 @@ class Model:
     def dead(self, i):
         return self._dead[i]
 
+    def stopped_boundary(self, i):
+        """An incoming edge can use this value even at the last unexpanded layer."""
+        if self.stopped_value is None or i is None or not self.dead(i):
+            return None
+        fixed = self.regions.anchor(self.points[i])
+        return self.stopped_value if fixed is None else fixed
+
     def read(self, i):
+        boundary = self.stopped_boundary(i)
+        if boundary is not None:
+            return boundary
         if self.dead(i) and not hasattr(self, "regions"):
             return 0.0
         return float(self.store.get(self.points[i], 0.0))
 
     def assigned(self, i):
         # read 对未赋值点也返回 0。要判断这个 0 是否真的被写入过，需要检查键是否存在。
-        return self.points[i] in self.store
+        return self.stopped_boundary(i) is not None or self.points[i] in self.store
 
     def values(self):
         return np.array([self.read(i) for i in range(self.n)])
@@ -368,8 +379,8 @@ class Model:
         """只在已有值时融合。已赋值的 0 也算已有值。"""
         if hasattr(self, "regions"):
             if self.dead(i):
-                new = 0.0
-                if self.filter_self_loops:
+                new = self.stopped_value if self.stopped_value is not None else 0.0
+                if self.stopped_value is not None or self.filter_self_loops:
                     p = 0.0
             return self.regions.update_region(self.points[i], new, p)
         if self.dead(i):

@@ -218,7 +218,13 @@ class MappedModel(CachedModel):
         super().refresh_bonus(beta, visits)
 
     def values(self):
-        return self.regions.gather(self.points)
+        values = self.regions.gather(self.points)
+        # Match Model.read even if an old overlapping box still carries a value.
+        if self.stopped_value is not None:
+            for i, dead in enumerate(self._dead):
+                if dead:
+                    values[i] = self.stopped_boundary(i)
+        return values
 
     def _outside_values(self, points):
         return self.regions.gather(points)

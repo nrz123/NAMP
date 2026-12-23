@@ -106,7 +106,11 @@ class ReusingModel(DirectModel):
         flag = event_of(lab)
         discount = decay**h
         if flag is None:
-            base, var = self.regions.moments(self.destination(i, lab), prior)
+            k = self.destination(i, lab)
+            boundary = self.stopped_boundary(self.point_ix.get(k))
+            base, var = (
+                (boundary, 0.0) if boundary is not None else self.regions.moments(k, prior)
+            )
             value = discount * base + row.rewards.get((lab, h), 0.0)
         else:
             var = 0.0 if flag in (GOAL, FAIL, DEAD) else prior

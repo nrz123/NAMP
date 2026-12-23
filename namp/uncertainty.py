@@ -42,9 +42,12 @@ def variance(graph, i, j, cfg, decay):
             var = 0.0 if event in (GOAL, FAIL, DEAD) else prior
         else:
             kind, k = graph.resolve(i, lab)
+            boundary = graph.stopped_boundary(k) if kind == "known" else None
             if kind == "known":
                 k = graph.points[k]
-            if hasattr(graph.store, "moments"):
+            if boundary is not None:
+                base, var = boundary, 0.0
+            elif hasattr(graph.store, "moments"):
                 base, var = graph.store.moments(k, prior)
             else:
                 base = graph.store.get(k, 0.0)
@@ -122,8 +125,7 @@ def backup(graph, i, cfg, decay, local=False):
             signed.update(graph, i, row, float(q[j]), var[j], cfg.value_fusion_p)
             return j
         if graph.dead(i):
-            weight = 0.0 if getattr(graph, "filter_self_loops", False) else cfg.value_fusion_p
-            graph.regions.update_region(k, 0.0, weight)
+            graph.assign(i, 0.0, cfg.value_fusion_p)
         else:
             graph.regions.update_region(k, float(q[j]), cfg.value_fusion_p, var[j])
         return j

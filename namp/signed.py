@@ -78,7 +78,14 @@ class Signed:
             elif event == FAIL:
                 b += w
             elif event is None and w:
-                k = g.destination(i, lab)
+                kind, dst = g.resolve(i, lab)
+                if kind == "known":
+                    k = g.points[dst]
+                    if g.stopped_boundary(dst) is not None and v.anchor(k) is None:
+                        b += w
+                        continue
+                else:
+                    k = dst
                 x, y, z, u = self.read(v, k, v.lookup(k))
                 a += w * x
                 b += w * y
@@ -93,14 +100,15 @@ class Signed:
             return
         old = v.lookup(k)
         if g.dead(i):
-            incoming = var = 0.0
-            new = ZERO
+            incoming = g.stopped_value if g.stopped_value is not None else 0.0
+            var = 0.0
+            new = (0.0, -incoming, 0.0, 0.0)
         else:
             new = self.parts(g, i, row)
         check(new, incoming)
         prev = self.read(v, k, old)
         coarse = old is not None and _coarser(old.width, v.width)
-        if old is None or (getattr(g, "filter_self_loops", False) and g.dead(i)):
+        if old is None or (g.dead(i) and (g.filter_self_loops or g.stopped_value is not None)):
             p = 0.0
         region = (v.width, k)
         if self.mode == "evidence" and v.field.moving:

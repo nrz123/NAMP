@@ -57,6 +57,7 @@ class RegionalMemory:
         # Visits and PUCT retain their original identities. Only the regional
         # geometry used to read/write value is independent of projection path.
         graph.filter_self_loops = getattr(planner, "filter_self_loops", False)
+        graph.stopped_value = getattr(planner, "stopped_value", None)
         graph.cache_key = geometry(graph)
         graph.regions = graph.store = planner.regions.view(graph.exp)
         if hasattr(planner, "increment"):
@@ -74,7 +75,8 @@ class RegionPlanner(IncrementalPlanner):
     coarse graphs. Direct fine dynamics and the no-backfill rule still apply.
     Set legacy_regions=True only to replay center-based runs through R208.
     Set replay_r209=True only to reproduce the pre-R210 transfer and action rules.
-    Set replay_r213=True to restore the previous direct action rule.
+    Set replay_r213=True to restore the pre-R214 direct action rule.
+    Set replay_r214=True to keep R214 ranking and zero-valued stopped cells.
     Set negative_intersection=True for conservative failure-box intersection.
     By default the local origin follows the observed state at every decision.
     Use center_on_state=False for historical globally aligned grids.
@@ -100,6 +102,7 @@ class RegionPlanner(IncrementalPlanner):
         limit_by_span=True,
         center_on_state=True,
         replay_r213=False,
+        replay_r214=False,
     ):
         self.center_on_state = center_on_state and not (legacy_regions or replay_r209)
         self.limit_by_span = limit_by_span and not (legacy_regions or replay_r209)
@@ -132,6 +135,10 @@ class RegionPlanner(IncrementalPlanner):
             legacy_regions or replay_r209 or replay_r213
         )
         self.rerank_blend = self.filter_self_loops
+        # A stopped cell is a boundary only for the graph that proved it.
+        # Archived flight runners explicitly request the older value rule.
+        archived = legacy_regions or replay_r209 or replay_r213 or replay_r214
+        self.stopped_value = None if archived else -1.0
         self.engine = engine
         if engine in ("cached", "batch"):
             from .reuse import CachedUpdates
