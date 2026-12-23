@@ -57,7 +57,7 @@ class Signed:
             t = 0.0
         if _coarser(old.width, view.width):
             grid = view.field.grid
-            source = grid.box(old.center, old.width)
+            source = old.box if old.box is not None else grid.box(old.center, old.width)
             dst = grid.box(view.center(k), view.width)
             rho = grid.fraction(source, dst) ** (1 / grid.transfer_dimension)
             return a * rho, b * rho, c * rho, t * rho
@@ -103,6 +103,8 @@ class Signed:
         if old is None:
             p = 0.0
         region = (v.width, k)
+        if self.mode == "evidence" and v.field.moving:
+            region = v.field.grid.box(v.center(k), v.width)
         if self.mode == "evidence" and not row.inferred and new[0] + new[1] > EPS:
             # One signature per distinct observed transition law in the cell.
             # Neither a repeated backup nor a change of value is new evidence.

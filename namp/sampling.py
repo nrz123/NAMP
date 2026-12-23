@@ -49,7 +49,7 @@ def record_transition(planner, root, action, target):
         known = any(label(planner, source, h) == actual for group in samples for h in group)
     planner.metrics["novel_outcomes"] += int(not known)
     if sim.b is not None:
-        residual = sim.local(target) - sim.b.predict(sim.local(root), np.asarray(action, float))
+        residual = sim.local(target) - sim.predict_local(root, action)
         n, old = planner.local_residual.get(key, (0, np.zeros_like(residual)))
         planner.local_residual[key] = (n + 1, (n * old + residual) / (n + 1))
         planner.metrics["local_deterministic_B_corrections"] += 1
@@ -147,6 +147,8 @@ def bank(planner, k, count=None):
                 batch[:, axis] = sim.local(k)[axis]  # 离散相位等维度保持原值
             # 映射回状态空间后仍须属于原格。无效位置只补抽缺口，不把它压到格子边缘。
             for local in batch:
+                if grid is not None and grid.moving and grid.periodic:
+                    local = sim.frame.local(grid.domain.wrap(sim.frame.physical(local)))
                 if grid is not None and not grid.domain.contains(sim.frame.physical(local)):
                     planner.metrics[f"{mode}_chart_rejections"] += 1
                     continue

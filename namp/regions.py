@@ -45,6 +45,7 @@ class Estimate:
     revision: int
     center: tuple = ()
     width: tuple = ()
+    box: object = None  # Immutable physical support at write time on moving charts.
 
 
 @lru_cache(maxsize=4096)
@@ -74,6 +75,7 @@ def transferred(record, fraction, dimension):
         record.revision,
         record.center,
         record.width,
+        record.box,
     )
 
 
@@ -167,14 +169,20 @@ class RegionField:
         anchor_box=None,
         domain=None,
         replay_r209=False,
+        moving=False,
     ):
         self.frame = frame
         self.replay_r209 = replay_r209 or legacy_regions
         self.grid = None
+        self.moving = moving
+        if moving and domain is None:
+            from .domain import StateDomain
+
+            domain = StateDomain((None,) * len(frame.h))
         if domain is not None and not legacy_regions:
             from .domain import BoxIndex, Grid
 
-            self.grid = Grid(frame, domain, replay_r209=self.replay_r209)
+            self.grid = Grid(frame, domain, replay_r209=self.replay_r209, moving=moving)
             self.physical_index = BoxIndex(self.grid)
         self.anchors = tuple(anchors)
         self.anchor_at = anchor_at
@@ -196,6 +204,23 @@ class RegionField:
         self._indexed_records = 0
         self.inherited_through = 0
         self._next_compaction = 1024
+
+    def recenter(self, frame):
+        """Change the working lattice. Written boxes and revisions stay in world space."""
+        if frame == self.frame:
+            return
+        if not self.moving or frame.h != self.frame.h:
+            raise ValueError("only the local chart origin may change")
+        from .domain import Grid
+
+        self.frame = frame
+        self.grid = Grid(frame, self.grid.domain, moving=True)
+        self.physical_index.grid = self.grid
+        if hasattr(self, "release_queries"):
+            self.release_queries()
+        for view in self._views.values():
+            view.fixed.clear()
+        self._views.clear()
 
     def start_queries(self):
         # Wide regions keep the exact hash-by-width path. Long histories
@@ -282,7 +307,7 @@ class RegionField:
 
     def _store(self, c, w, item):
         self.revision = item.revision
-        self._boxes.setdefault(w, {})[c] = item
+        self._boxes.setdefault(w, {})[item.box if self.moving else c] = item
         if self.grid is not None:
             self.physical_index.add(self.grid.box(c, w), item)
             self._indexed_records += 1
@@ -312,7 +337,7 @@ class RegionField:
 
             self.physical_index = BoxIndex(self.grid)
             for c, w, v in sorted(live.values(), key=lambda row: row[2].revision):
-                self.physical_index.add(self.grid.box(c, w), v)
+                self.physical_index.add(v.box if self.moving else self.grid.box(c, w), v)
             self._indexed_records = len(live)
             self._next_compaction = self.revision + max(1024, len(live))
             return 0
@@ -354,6 +379,10 @@ class RegionField:
 
     def partition(self):
         """Optional disjoint snapshot of ordinary boxes, independent of the live field."""
+        if self.moving:
+            from .world import WorldPartition
+
+            return WorldPartition(self)
         from .partition import Partition
 
         result = Partition(self.dimension)
@@ -375,6 +404,10 @@ class RegionField:
                 return anchor
             if self.grid.domain.contains(feature):
                 for box, record in reversed(self.physical_index.rows):
+                    if self.moving and self.grid.periodic:
+                        if self.grid.covers(box, feature):
+                            return record.value
+                        continue
                     if all(
                         a <= x < b or x == b and interval is not None and b == interval[1]
                         for x, a, b, interval in zip(
@@ -452,13 +485,14 @@ class RegionView:
             if not box.volume:
                 self.fixed[point] = -1.0
                 return -1.0
-            center = box.mid
+            center = f.grid.domain.wrap(box.mid) if f.moving and f.grid.periodic else box.mid
         if f.legacy_regions or (not f.anchors and f.anchor_box is None):
             value = f._anchor(
                 center if center is not None else f.frame.physical(self.center(point))
             )
         else:
             lo, hi = self.bounds(point)
+            pieces = f.grid.pieces(box) if f.moving and f.grid.periodic else None
             value = None
             if f.anchor_at is not None and (
                 not f.negative_intersection or f.anchor_box is None
@@ -467,7 +501,11 @@ class RegionView:
                     center = f.frame.physical(self.center(point))
                 value = f.anchor_at(center)
             if value is None and f.anchor_box is not None:
-                value = f.anchor_box(lo, hi)
+                if pieces is None:
+                    value = f.anchor_box(lo, hi)
+                else:
+                    hits = [f.anchor_box(a, b) for a, b in pieces]
+                    value = min((v for v in hits if v is not None), default=None)
             if value is None:
                 for a in reversed(f.anchors):
                     if a.value < 0 and not f.negative_intersection:
@@ -475,7 +513,11 @@ class RegionView:
                             center = f.frame.physical(self.center(point))
                         hit = a.contains(center)
                     else:
-                        hit = a.intersects(lo, hi)
+                        hit = (
+                            a.intersects(lo, hi)
+                            if pieces is None
+                            else any(a.intersects(left, right) for left, right in pieces)
+                        )
                     if hit:
                         value = a.value
                         break
@@ -526,6 +568,9 @@ class RegionView:
             return "missing"
         if row.revision == 0:
             return "anchor"
+        if row.box is not None:
+            box = self.field.grid.box(self.center(point), self.width)
+            return "local" if row.box == box else "inherited"
         if row.width == self.width and row.center == self.center(point):
             return "local"
         return "inherited"
@@ -566,7 +611,8 @@ class RegionView:
         if old is not None:
             variance = mix(variance, old.variance, old.value - incoming, p)
             incoming = p * old.value + (1 - p) * incoming
-        item = Estimate(float(incoming), float(variance), f.revision + 1, c, self.width)
+        box = f.grid.box(c, self.width) if f.moving else None
+        item = Estimate(float(incoming), float(variance), f.revision + 1, c, self.width, box)
         f._store(c, self.width, item)
         return item.value
 

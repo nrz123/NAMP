@@ -1,0 +1,3 @@
+arm,group,seed,task,phase,reason,resumed_after
+centered,b,213006,still,alternative,training_decision_budget,0
+centered,b,213026,farther,main,training_decision_budget,12

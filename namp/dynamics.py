@@ -46,8 +46,9 @@ class FineDynamics:
         if not cfg.use_b:
             outcomes = [env.feat(env.predict(env.s, a)) for a in env.actions]
             h = action_widths(h, outcomes)
-        # 以预热样本各维最小值为坐标原点。规划期间所有尺度共享该原点。
+        # Initial calibration chart. The B model always keeps this training chart.
         self.frame = FineFrame(h, np.min(np.asarray(S), axis=0))
+        self.model_frame = self.frame
         if cfg.use_b:
             # 格长和原点确定后，先把起点、终点换算到相同的细格坐标系。
             S = np.asarray([self.frame.local(x) for x in S])
@@ -144,11 +145,20 @@ class FineDynamics:
         self._local.setdefault(handle, actual)
         return handle
 
+    def predict_local(self, handle, action):
+        """Run the optional B in its training chart and return current local units."""
+        frame = self.model_frame
+        if frame == self.frame:
+            return self.b.predict(self.local(handle), np.asarray(action, float))
+        source = frame.local(self.env.feat(self._states[handle]))
+        y = self.b.predict(source, np.asarray(action, float))
+        return self.frame.local(frame.physical(y))
+
     def transition(self, handle, action, correction=None):
         """One deterministic transition; B and correction use local units."""
         if self.b is not None:
             # predict 已把位移加回出发坐标，correction 只补充真实观测到的局部残差。
-            y = self.b.predict(self.local(handle), np.asarray(action, float))
+            y = self.predict_local(handle, action)
             if correction is not None:
                 y = y + correction
             s = self.env.feature_to_state(self.frame.physical(y))

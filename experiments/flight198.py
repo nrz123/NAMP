@@ -69,7 +69,11 @@ def sampling(mode):
         order = ranks.pop()
         if any(g.exp) or credit.reference is None:
             return credit
-        opts = p.increment.slots[tuple(g.exp)][0]
+        key = tuple(g.exp)
+        if getattr(p, "limit_by_span", False):
+            limits = getattr(p, "scale_limits", p.c.max_exp)
+            key = (key, tuple(search.span_limits(g, z, limits)))
+        opts = p.increment.slots[key][0]
         return alternative(credit, opts, order.tolist())
 
     with (

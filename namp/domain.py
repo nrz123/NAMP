@@ -88,7 +88,8 @@ def disk_area(x0, x1, y0, y1, r):
 class Grid:
     """Keep the original lattice until a whole finite axis becomes a single bin."""
 
-    def __init__(self, frame, domain, *, replay_r209=False):
+    def __init__(self, frame, domain, *, replay_r209=False, moving=False):
+        self.moving = moving
         self.transfer_dimension = 1 if replay_r209 else len(frame.h)
         self.frame = frame
         self.domain = domain
@@ -146,6 +147,10 @@ class Grid:
         for i, (left, right) in self.ranges((0,) * len(point)).items():
             if i in self.periodic:
                 a, b = self.domain.intervals[i]
+                if self.moving:
+                    step = (b - a) / self.periodic[i]
+                    p[i] = floor(self.frame.h[i] * local[i] / step + 0.5) % self.periodic[i]
+                    continue
                 x = self.frame.origin[i] + self.frame.h[i] * local[i]
                 p[i] = floor((x - a) / (b - a) * self.periodic[i]) % self.periodic[i]
             else:
@@ -158,7 +163,10 @@ class Grid:
             if left == right:
                 mapped[:, i] = left
             elif i in self.periodic:
-                mapped[:, i] = (points[:, i] // (1 << int(new[i] - old[i]))) % (right + 1)
+                if self.moving:
+                    mapped[:, i] %= right + 1
+                else:
+                    mapped[:, i] = (points[:, i] // (1 << int(new[i] - old[i]))) % (right + 1)
             elif new[i] != old[i]:
                 mapped[:, i] = np.clip(mapped[:, i], left, right)
         return mapped
@@ -202,7 +210,12 @@ class Grid:
                 elif i in self.periodic:
                     a, b = interval
                     step = (b - a) / self.periodic[i]
-                    left, right = a + x * step, a + (x + s) * step
+                    if self.moving:
+                        # Keep a continuous interval in the chart. Split at
+                        # the physical seam only for containment and overlap.
+                        left, right = o + (x - s / 2) * step, o + (x + s / 2) * step
+                    else:
+                        left, right = a + x * step, a + (x + s) * step
                 else:
                     a, b = interval
                     left, right = max(a, o + (x - s / 2) * h), min(b, o + (x + s / 2) * h)
@@ -218,16 +231,48 @@ class Grid:
             v *= disk_area(lo[i], hi[i], lo[j], hi[j], r)
         return v
 
+    def pieces(self, box):
+        """Canonical disjoint fragments of a box crossing a periodic seam."""
+        parts = [(box.lo, box.hi)]
+        if not (self.moving and self.periodic):
+            return parts
+        for i in self.periodic:
+            a, b = self.domain.intervals[i]
+            regions = []
+            for lo, hi in parts:
+                start = a + (lo[i] - a) % (b - a)
+                end = start + (hi[i] - lo[i])
+                for left, right in ((start, min(b, end)), (a, a + (end - b))):
+                    if left < right:
+                        regions.append(
+                            (lo[:i] + (left,) + lo[i + 1 :], hi[:i] + (right,) + hi[i + 1 :])
+                        )
+            parts = regions
+        return parts
+
+    def covers(self, src, point):
+        if not (self.moving and self.periodic):
+            return src.contains(point)
+        x = self.domain.wrap(point)
+        return any(all(a <= v < b for a, v, b in zip(lo, x, hi)) for lo, hi in self.pieces(src))
+
     def fraction(self, src, dst):
         if not src.volume or not dst.volume:
             return 0.0
+        if self.moving and self.periodic:
+            volume = sum(
+                self.volume(list(map(max, a, c)), list(map(min, b, d)))
+                for a, b in self.pieces(src)
+                for c, d in self.pieces(dst)
+            )
+            return min(1.0, volume / src.volume)
         lower = list(map(max, src.lo, dst.lo))
         upper = list(map(min, src.hi, dst.hi))
         return min(1.0, self.volume(lower, upper) / src.volume)
 
     def inherit(self, src, dst, record):
         if not _coarser(src.width, dst.width):
-            return record if src.contains(dst.mid) else None
+            return record if self.covers(src, dst.mid) else None
         ratio = self.fraction(src, dst)
         if not ratio:
             return None
@@ -261,6 +306,11 @@ class BoxIndex:
             axis[a, b] = axis.get((a, b), 0) | bit
 
     def matches(self, box):
+        if self.grid.moving and self.grid.periodic:
+            for src, payload in reversed(self.rows):
+                if self.grid.fraction(src, box) > 0:
+                    yield src, payload
+            return
         mask = -1
         for axis, a, b in zip(self.axes, box.lo, box.hi):
             bits = 0

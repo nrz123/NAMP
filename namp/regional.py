@@ -24,7 +24,7 @@ class RegionalMemory:
         # The previous iteration's regional writes remain visible.
         self.mass = {}
 
-    def bind(self, boundary):
+    def bind(self, boundary, moving=False):
         # Experiments may set the physical chart after controller initialization.
         if self.field is None or self.field.frame != boundary.frame:
             if self.field is not None and self.field.revision:
@@ -39,10 +39,11 @@ class RegionalMemory:
                 getattr(boundary.env, "region_anchor", None),
                 self.legacy_regions,
                 self.negative_intersection,
+                **({"moving": True} if moving else {}),
                 **({"replay_r209": True} if self.replay_r209 else {}),
                 **({"domain": domain} if domain is not None else {}),
             )
-            if domain is not None:
+            if self.field.grid is not None:
                 boundary.grid = self.field.grid
                 # The frame can be overridden after initialization. Re-quantize
                 # any handles inspected before the first graph was built.
@@ -73,6 +74,8 @@ class RegionPlanner(IncrementalPlanner):
     Set legacy_regions=True only to replay center-based runs through R208.
     Set replay_r209=True only to reproduce the pre-R210 transfer and action rules.
     Set negative_intersection=True for conservative failure-box intersection.
+    By default the local origin follows the observed state at every decision.
+    Use center_on_state=False for historical globally aligned grids.
     Each expanded axis must have reached farther than the proposed cell width.
     Set limit_by_span=False to reproduce R210–R212 direction selection.
     Older regional replay modes retain their original direction tables.
@@ -93,7 +96,9 @@ class RegionPlanner(IncrementalPlanner):
         negative_intersection=False,
         replay_r209=False,
         limit_by_span=True,
+        center_on_state=True,
     ):
+        self.center_on_state = center_on_state and not (legacy_regions or replay_r209)
         self.limit_by_span = limit_by_span and not (legacy_regions or replay_r209)
         if engine is None:
             engine = "matrix" if cfg.use_b else getattr(env, "regional_engine", "matrix")
@@ -154,7 +159,38 @@ class RegionPlanner(IncrementalPlanner):
                 )
             self.root_predictions = {}
 
+    def _center_chart(self):
+        from .coordinates import FineFrame
+
+        b = self.boundary
+        frame = FineFrame(b.frame.h, b.env.feat(b.env.s))
+        if b.frame == frame:
+            return
+        field = self.regions
+        field.recenter(frame)
+        b.frame = frame
+        b.grid = field.grid
+        b._local.clear()
+        b._points.clear()
+        # A local index can identify a different physical region after moving.
+        # Rebuild cell caches, retaining exact states and observed transitions.
+        for table in (
+            self.raw,
+            self.sample_banks,
+            self.local_residual,
+            self.offsets,
+            self.anchor_ids,
+            self.visits,
+            self.observations,
+            self.source_visits,
+        ):
+            table.clear()
+        for source, _, _ in self.observed_transitions:
+            self.observations[b.point(source)] += 1
+
     def plan(self, *, alternative_level=None):
+        if self.center_on_state:
+            self._center_chart()
         grid = self.regions.grid
         if grid is not None:
             self.scale_limits = grid.caps(self.c.max_exp)
@@ -179,4 +215,4 @@ class RegionPlanner(IncrementalPlanner):
 
     @property
     def regions(self):
-        return self.memory.bind(self.boundary)
+        return self.memory.bind(self.boundary, self.center_on_state)
