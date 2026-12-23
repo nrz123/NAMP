@@ -1,0 +1,4 @@
+# The verified per-stream archives replace individual worker outputs.
+trials/
+train.lock
+halfway.json.gz

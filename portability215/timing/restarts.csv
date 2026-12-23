@@ -1,0 +1,4 @@
+arm,group,completed_before,restored_after,reason
+negative,a,3,3,training_decision_limit
+negative,a,3,3,training_decision_limit
+negative,a,7,7,training_decision_limit
