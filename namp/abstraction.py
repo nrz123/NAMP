@@ -208,6 +208,8 @@ def abstract_model(planner: Planner, lower: LawView, exp) -> Model:
         raise ValueError("strict coarsening required")
     planner.metrics["law_abstraction_attempts"] += 1
     updates = getattr(planner, "increment", None)
+    if hasattr(updates, "partition_model"):
+        return updates.partition_model(planner, lower, tuple(map(int, scale)))
     projection = (
         Projection(lower, scale) if updates is None else updates.projection(lower, scale)
     )

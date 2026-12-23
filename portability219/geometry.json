@@ -1,0 +1,54 @@
+{
+  "seed": 218208,
+  "task": "forward",
+  "fixed_axis": 0,
+  "levels": [
+    {
+      "exponent": 1,
+      "root_actions": 2,
+      "root_leaf_x": [
+        -1,
+        0
+      ],
+      "root_off_chain": 1,
+      "nodes": 15,
+      "mass_error": 1.1102230246251565e-16,
+      "calls": 908
+    },
+    {
+      "exponent": 2,
+      "root_actions": 2,
+      "root_leaf_x": [
+        -3,
+        -2,
+        -1,
+        0
+      ],
+      "root_off_chain": 3,
+      "nodes": 19,
+      "mass_error": 2.220446049250313e-16,
+      "calls": 1690
+    },
+    {
+      "exponent": 3,
+      "root_actions": 2,
+      "root_leaf_x": [
+        -7,
+        -6,
+        -5,
+        -4,
+        -3,
+        -2,
+        -1,
+        0
+      ],
+      "root_off_chain": 7,
+      "nodes": 13,
+      "mass_error": 2.220446049250313e-16,
+      "calls": 2846
+    }
+  ],
+  "unique_leaf_evaluations": 144,
+  "off_chain": 131,
+  "reused_groups": 24
+}

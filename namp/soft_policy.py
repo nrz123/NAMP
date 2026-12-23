@@ -80,13 +80,19 @@ def combine(rows, weights, decay):
 class MixedModel(MappedModel):
     """The modal index identifies the row for bookkeeping, never the only successor."""
 
+    # Historical forward policies include the exploration bonus. A geometric
+    # child has no search visits of its own, so its law can use Q alone.
+    value_only = False
+
     def plan_select(self):
         stamp = self.regions.field.revision, self.root_choice
         if self._selection is None or self._selection[0] != stamp:
             values = self.values()
             for i, v in self.hints.items():
                 values[i] = v
-            scores = self.scores(values=values) + self.bonus
+            scores = self.scores(values=values)
+            if not self.value_only:
+                scores = scores + self.bonus
             for i in range(self.n):
                 self.mask_stopped(i, scores[i])
             self.weights = self.policy.weights(scores, self.iteration)
