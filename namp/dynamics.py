@@ -101,10 +101,19 @@ class FineDynamics:
     def root(self):
         return self.register(self.env.s)
 
+    # Optional immutable witnesses for proposed states. Real observations
+    # and geometric starting points continue to use integer handles.
+    deferred_type = ()
+
+    def state(self, handle):
+        if isinstance(handle, self.deferred_type):
+            return handle.point()
+        return self._states[handle]
+
     def local(self, handle):
         if handle not in self._local:
             # 连续格坐标 = (特征 − 原点) / 格长。保留小数供格内采样和 B 使用。
-            x = self.frame.local(self.env.feat(self._states[handle]))
+            x = self.frame.local(self.env.feat(self.state(handle)))
             x.flags.writeable = False
             self._local[handle] = x
         return self._local[handle]
@@ -114,7 +123,9 @@ class FineDynamics:
     def node(self, handle):
         """Graph identity, distinct from the spatial address used for coarse search."""
         if self.exact_nodes:
-            return tuple(self.env.feat(self._states[handle]).tolist())
+            if isinstance(handle, self.deferred_type):
+                return handle.point()
+            return tuple(self.env.feat(self.state(handle)).tolist())
         return self.point(handle)
 
     def point(self, handle):
@@ -128,9 +139,9 @@ class FineDynamics:
     def event(self, handle):
         cache = self._event_cache
         if cache is None:
-            return self.env.event(self._states[handle])
+            return self.env.event(self.state(handle))
         if handle not in cache:
-            cache[handle] = self.env.event(self._states[handle])
+            cache[handle] = self.env.event(self.state(handle))
         return cache[handle]
 
     def prepare_points(self, handles):
@@ -138,7 +149,7 @@ class FineDynamics:
         ids = list(dict.fromkeys(k for k in handles if k not in self._points))
         if not ids:
             return
-        coords = np.asarray([self.env.feat(self._states[k]) for k in ids], dtype=float)
+        coords = np.asarray([self.env.feat(self.state(k)) for k in ids], dtype=float)
         if coords.shape != (len(ids), len(self.frame.h)) or not np.isfinite(coords).all():
             raise ValueError("invalid batch of physical features")
         local = (coords - self.frame.origin) / self.frame.h
@@ -156,10 +167,10 @@ class FineDynamics:
         self._local.update(zip(ids, local, strict=True))
 
     def waypoint_reward(self, handle):
-        return self.env.waypoint_reward(self._states[handle])
+        return self.env.waypoint_reward(self.state(handle))
 
     def score(self, handle):
-        return self.env.score(self._states[handle])
+        return self.env.score(self.state(handle))
 
     def realize(self, local):
         x = self.frame.physical(local)
@@ -180,7 +191,7 @@ class FineDynamics:
         frame = self.model_frame
         if frame == self.frame:
             return self.b.predict(self.local(handle), np.asarray(action, float))
-        source = frame.local(self.env.feat(self._states[handle]))
+        source = frame.local(self.env.feat(self.state(handle)))
         y = self.b.predict(source, np.asarray(action, float))
         return self.frame.local(frame.physical(y))
 
@@ -193,14 +204,14 @@ class FineDynamics:
                 y = y + correction
             s = self.env.feature_to_state(self.frame.physical(y))
         else:
-            s = self.env.predict(self._states[handle], np.asarray(action, float))
+            s = self.env.predict(self.state(handle), np.asarray(action, float))
         return self.register(s)
 
     def transition_batch(self, sources, actions):
         """Cartesian product in action-major order. Only for explicit physical oracles."""
         if self.b is not None:
             raise ValueError("batch prediction requires a physical oracle")
-        states = np.asarray([self._states[h] for h in sources])
+        states = np.asarray([self.state(h) for h in sources])
         targets = self.env.predict_many(
             np.tile(states, (len(actions), 1)), np.repeat(actions, len(sources), axis=0)
         )

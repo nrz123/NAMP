@@ -61,13 +61,13 @@ class GroupedMotion(FlightMotion):
         if not len(actions):
             return []
         sim = self.sim
-        state = Blocks.split(sim.node(source))
+        state = source if isinstance(source, Blocks) else Blocks.split(sim.node(source))
         controls = [tuple(a) for a in actions]
         outcomes = self.kernel.successors(state, controls, stats)
         y = np.asarray([t.point() for t in outcomes])
         # MuJoCo cancels velocity terms in finite precision. Verify any
         # rounding-sensitive geometry and possible exact self-loops directly.
-        original = sim._states[source]
+        original = sim.state(source)
         mask = self.sensitive(y) | (np.max(np.abs(y - original), axis=1) < 1e-12)
         n = int(mask.sum())
         if n:
@@ -77,6 +77,9 @@ class GroupedMotion(FlightMotion):
             for j in np.flatnonzero(mask):
                 outcomes[j] = Blocks.split(tuple(y[j].tolist()))
         stats["group_rechecks"] += n
+        if sim.deferred_type is Blocks:
+            stats["deferred_witnesses"] += len(outcomes)
+            return outcomes
         handles = [sim.register(row) for row in y]
         self.endpoints.update(zip(handles, outcomes, strict=True))
         return handles

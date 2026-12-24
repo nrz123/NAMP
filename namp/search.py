@@ -185,6 +185,14 @@ def choose_direction(planner: Planner, graph, chain) -> Credit | None:
         planner.metrics["full_root_only"] += int(len(features.entries) == 1)
         planner.metrics["outside_points"] += len(features.entries) - len(local.entries)
 
+    if getattr(planner.C, "extra_inputs", 0) == 2:
+        from .value_input import signed_input
+
+        # The spatial cache and PUCT key remain compatible with old visits.
+        # Refresh values after each backup, before looking up the C prior.
+        matrix = signed_input(graph, chain, features, matrix)
+        planner.metrics["value_input_rows"] += len(features.entries)
+
     # 新版先建立完整方向表，再按分数入围。轮换或排名变化不会改写下标。
     context = (tuple(graph.exp), key, tuple(map(tuple, directions)))
     if context not in planner.tree:
@@ -223,7 +231,8 @@ def settle(planner, pending, reward):
     for credit in pending:
         node, target = credit.node, credit.target
         node.update(target, reward)
-        x, heads = credit.features.matrix, credit.heads
+        x = credit.matrix if credit.matrix is not None else credit.features.matrix
+        heads = credit.heads
         # 零回报只累计访问量。非零回报通过符号强化或抑制所选方向。
         if reward:
             planner.C.update(x, target, reward, "real_outcome", heads=heads)

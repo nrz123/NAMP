@@ -121,6 +121,7 @@ def adaptive_input(graph, chain, cfg, task, *, local=None):
 class AttentionPriorC(nn.Module):
     """对非零格点做集合注意力。forward 输出候选方向的 logits，prior 返回先验概率。"""
 
+    extra_inputs = 0
     width = 24
     heads = 4
     learning_rate = 0.005
@@ -132,7 +133,7 @@ class AttentionPriorC(nn.Module):
         h = self.width
         # 隔离模块构造时的随机初始化，避免影响调用方的 PyTorch 随机序列。
         with torch.random.fork_rng(devices=[]):
-            self.embed = nn.Linear(d + 1, h)
+            self.embed = nn.Linear(d + 1 + self.extra_inputs, h)
             self.attention = nn.MultiheadAttention(h, self.heads, bias=False, dropout=0.0)
             self.norm1 = nn.LayerNorm(h, elementwise_affine=False)
             self.ff = nn.Sequential(nn.Linear(h, 2 * h), nn.Tanh(), nn.Linear(2 * h, h))
@@ -185,13 +186,11 @@ class AttentionPriorC(nn.Module):
     def _features(self, matrix):
         if (
             not isinstance(matrix, csr_matrix)
-            or matrix.shape[1] != self.dim + 1
+            or matrix.shape[1] != self.embed.in_features
             or not matrix.shape[0]
         ):
-            raise ValueError(
-                "expected nonempty CSR rows [relative lattice offsets, probability]"
-            )
-        # 只缩放相对坐标，最后一列首达概率保持原值。投影之前仍是稀疏张量。
+            raise ValueError("expected nonempty CSR with the configured C input width")
+        # 只缩放相对坐标，首达概率和可选的价值通道保持原值。投影之前仍是稀疏张量。
         coo = matrix.tocoo()
         values = coo.data.astype(np.float64, copy=True)
         values[coo.col < self.dim] /= self.radius
