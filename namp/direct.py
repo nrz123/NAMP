@@ -2,7 +2,7 @@
 
 import numpy as np
 
-from .dynamics import TranslationCache
+from .dynamics import TranslationCache, graph_node
 from .graph import DEAD, GOAL, Row, discounted_coefficients, effective_law, event_of
 from .mapped import MappedModel, MappedUpdates
 from .matrix import MatrixProjection
@@ -91,7 +91,7 @@ class DirectUpdates(MappedUpdates):
         anchors, front, rewards = set(), {}, {}
         event = event_of(edge[0])
         if event == GOAL:
-            point = sim.point(target)
+            point = graph_node(sim, target)
             anchors.add(planner.anchor_ids.setdefault(point, len(planner.anchor_ids)))
         elif event is None and (DEAD, 1) not in law:
             # Only regular forward admission uses this exact continuous successor.

@@ -3,6 +3,7 @@
 import numpy as np
 
 from . import policy
+from .dynamics import graph_node
 from .weighted import eligible_scores, final_control
 
 
@@ -12,7 +13,7 @@ def source(p, action):
     target = p.root_predictions[action]
     if sim.event(target):
         return "terminal"
-    return p.regions.view(p.fine_exp).provenance(sim.point(target))
+    return p.regions.view(p.fine_exp).provenance(graph_node(sim, target))
 
 
 def shortlist(p, q):

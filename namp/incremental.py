@@ -8,7 +8,7 @@ from dataclasses import replace
 import numpy as np
 
 from .abstraction import Projection
-from .coordinates import integer_vector, shift
+from .coordinates import shift
 from .diffusion import ForwardChain
 from .graph import Model, event_of, stopped_cells
 from .planner import Planner
@@ -164,7 +164,7 @@ class DynamicModel(Model):
             if points[i] != self.points[i]:
                 keep = i
                 break
-        pts = self.points[:keep] + [integer_vector(p, len(self.exp)) for p in points[keep:]]
+        pts = self.points[:keep] + [self.node_key(p) for p in points[keep:]]
         new_ix = {p: i for i, p in enumerate(pts)}
         if len(new_ix) != n:
             raise ValueError("duplicate lattice point")

@@ -43,7 +43,7 @@ def effective_law(law, threshold):
     for (label, duration), weight in law.items():
         # 概率再小的成功或失败锚点也保留。只有普通转移才进入下面的筛选。
         if event_of(label) is None:
-            if not any(label[1]):
+            if label[0] == "delta" and not any(label[1]):
                 if duration == 1 and weight >= 1 - 1e-12:
                     return {(DEAD, 1): 1.0}
             elif weight < threshold:
@@ -202,8 +202,7 @@ class Model:
         self.groups = groups
         self.rows = rows
         self.exp = np.array(exponent(exp))
-        self.points = [integer_vector(x, len(self.exp)) for x in point_ids]
-        # points[i] 把图内编号换成整数格点坐标，point_ix 用坐标反查编号。
+        self.points = [self.node_key(x) for x in point_ids]
         self.point_ix = {k: i for i, k in enumerate(self.points)}
         if not self.points or len(self.points) != len(groups) or len(rows) != len(groups):
             raise ValueError("point, group and row counts must agree")
@@ -226,6 +225,9 @@ class Model:
         self.n = len(groups)
         self.maxa = max(map(len, rows))
         self._index_rows()
+
+    def node_key(self, point):
+        return integer_vector(point, len(self.exp))
 
     def _index_rows(self) -> None:
         rows = self.rows

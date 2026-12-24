@@ -24,9 +24,51 @@ python -m scenarios.walkthrough
 
 复现 R211 至 R214 时，先读对应轮次的配置，如 [flight214.py](experiments/flight214.py)。四轮共用[续训和断点恢复](experiments/flight_training.py)、[冻结评测](experiments/flight_evaluation.py)与[存档核验](benchmarks/flight_archive.py)。各轮的命令、训练流和输出目录保持独立。
 
-## 当前规则　按最近正负锚点初始化未赋值区域
+## 当前飞行算法　具体状态推演与分组双通道价值
 
-[当前飞行入口](experiments/flight_anchor.py) 沿用完整联合状态、区域回传和统一行为 Softmax，默认使用 split，也支持 exact 与 limited。历史 R222 及以前的飞行入口继续按零值复现。通用 `RegionPlanner` 和 `RegionField` 默认开启 [AnchorDecay](namp/anchor_decay.py)。
+入口为 [experiments/flight_state.py](experiments/flight_state.py)。底层按完整物理状态展开，区域表按位置、线速度、姿态与角速度三组保存价值。每个值按 **负值、正值** 的顺序记录。完整状态仍然决定行为、后继及终止事件。
+
+```python
+from experiments.flight_state import make
+
+p = make(222201, "reverse")  # 默认 exact，冻结评估
+p.boundary.env.begin()
+d = p.plan()
+print(d.passes[0]["before_vector"], d.passes[-1]["after_vector"])
+for (action, score), pair in zip(d.candidates, d.verification["q_vectors"], strict=True):
+    print(action, pair, score)
+```
+
+- **传播**　[底层节点](namp/state_nodes.py) 代表真实观测或仿真生成的连续状态。若两个不同后继位于同一细格，可各自占用节点预算并继续推演。相同状态的同期到达概率相加。真实终止优先，只有非终止后继与源状态数值相同才是底层自循环。根动作补算、融合动作复评也查询具体状态。
+- **粗化**　C 与 PUCT 仍读格长坐标。每格只取最早一层的到达总质量。构造抽象行为时，同一子格的各个已达状态分别按纯 Q 计算行为 Softmax，再按它们各自的首达质量归一加权。没有已达状态的几何子格仍取裁剪后的中心作为一次明确的动力学起点。粗层继续投影端点和删除自循环。
+- **分组**　默认 `exact` 保留条件概率图。可选 `split` 使用普通稀疏传播，`limited` 额外限制同层相同位置和速度下新增的旋转分支。三者均启用具体状态和[分组区域表](namp/group_values.py)。连续坐标完全相同的机会少，限分支不一定节省计算。
+
+令 $G$ 依次为位置、线速度、旋转状态，$B_G(s)$ 为状态所在的分组物理区域。三张表各保存一对数。当前读取和评分默认等权。
+
+$$
+\mathbf U(s)=\frac{1}{3}\sum_G \mathbf U_G(B_G(s)),\qquad
+\mathbf Q(s,a)=(-c(s,a),0)+\sum_{y,\tau}P(y,\tau\mid s,a)\gamma^\tau\mathbf U(y).
+$$
+
+正锚点取 $(0,1)$，负锚点取 $(-1,0)$。固定边界在完整状态上判断，不写进共享的分组区域。缺记录的组使用该状态的 $(v_-e^{-d_-/L_-},v_+e^{-d_+/L_+})$，底层距离取具体状态，粗层取区域中心。只命中部分组时仍然标记为缺值。全部组均有正式记录且均为本地覆盖才结束本地补算。
+
+行为评分用 $Q^-+Q^+$。利用求和的线性性，矩阵算子可直接处理两分量的和。前向探索、回传风险扣分和执行缺值扣分保持原规则。执行分为 $Q^-+Q^+-0.45\sigma-0.97M$。同一行为的两个分量一起回传，无须把风险和缺值扣分重复写入价值。负通道含行为成本，两项均为折扣价值，不是概率。
+
+每轮从粗到细、每个尺度从后向前处理。每一深度先冻结读取，确定各状态的同一个最优行为 $a_s^*$。将本层选中结果按到达质量 $m_s$ 汇总后，向每个组区域各写一次。
+
+$$
+\mathbf I_{G,B}=\frac{\sum_{s:B_G(s)=B}m_s\mathbf Q(s,a_s^*)}
+{\sum_{s:B_G(s)=B}m_s},\qquad
+\mathbf U'_{G,B}=p\widetilde{\mathbf U}_{G,B}+(1-p)\mathbf I_{G,B}.
+$$
+
+仅有正质量的普通状态参与。初次写入 $p=0$，后续 $p=0.5$。每组分别取最新有效覆盖。由更粗区域 $C$ 继承时，两分量同乘 $(|C\cap B|/|C|)^{1/d_G}$，其中 $d_G$ 为本组维数。移动局部原点时保留世界坐标区域。分组共享会使原本不同的联合状态读到相同的分组估计，等权读值是一种近似。
+
+已有 R222 存档时运行 `python -m benchmarks.flight_state ../r222` 可校验两条冻结训练流的 14 个首步，包括概率守恒、向量投影和最终行为评分。每个首步限 4000 个动力学样本及 1.5 秒进程 CPU。单独调用上面的 `make` 不加载快照，直接 `plan` 也不施加外部 CPU 计时器。较早的距离初值版本仍可通过下节入口复现。
+
+## 旧版飞行入口与通用区域初始化
+
+[距离初值版入口](experiments/flight_anchor.py) 沿用完整联合状态、区域回传和统一行为 Softmax，默认使用 split，也支持 exact 与 limited。历史 R222 及以前的飞行入口继续按零值复现。通用 `RegionPlanner` 和 `RegionField` 默认开启 [AnchorDecay](namp/anchor_decay.py)。
 
 设 $x$ 为当前尺度格子在物理空间的中心。分别找距离最近的正、负锚点区域，取它们的带符号固定值 $v_+>0$、$v_-<0$ 和距离 $d_+,d_-$。未赋值时读取
 

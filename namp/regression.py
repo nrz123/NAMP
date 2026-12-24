@@ -90,7 +90,13 @@ def coarse_to_fine(planner, levels):
         values = None if hasattr(graph, "variance") else graph.values()
         # 尺度内从链尾往根回传。values 是本轮工作向量，graph.store 跨重建保存。
         # 两处同时更新，前一层计算 Q 时就能读到刚更新的后继 V。
+        grouped = getattr(graph.store, "backup_layer", None)
         for depth, layer in reversed(list(enumerate(chain["paths"]))):
+            if grouped is not None:
+                grouped(graph, chain["layers"][depth], planner.c, planner.layer_decay)
+                if observe:
+                    observe(levels, graph, str(depth))
+                continue
             for i in layer:
                 if hasattr(graph, "variance"):
                     selected[i] = uncertainty.backup(graph, i, planner.c, planner.layer_decay)

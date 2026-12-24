@@ -93,6 +93,10 @@ class Planner:
             levels, path, rescan = self._build_levels(previous, credits, alternative_level)
             graph = levels[0]
             before = graph.read(graph.root)
+            vector = getattr(graph.store, "vector", None)
+            if vector is not None:
+                state = graph.points[graph.root]
+                prior = vector(state)
             depths = regression.coarse_to_fine(self, levels)
             if path != [g.exp.tolist() for g in levels[1:]]:
                 raise RuntimeError("grid scales changed within a decision")
@@ -107,6 +111,12 @@ class Planner:
                     after=graph.read(graph.root),
                 )
             )
+            if vector is not None:
+                result = vector(state)
+                passes[-1].update(
+                    before_vector=(prior.negative, prior.positive),
+                    after_vector=(result.negative, result.positive),
+                )
             if self.memory is not None:
                 self.metrics["prior_calls"] += len(path)
                 self.metrics["path_changes"] += int(previous is not None and path != previous)
@@ -146,7 +156,10 @@ class Planner:
                 credits.append(credit)
                 path.append((graph.exp + credit.direction).tolist())
 
-            view = graph.law_view(chain["selected"])
+            if hasattr(graph, "coarse_view"):
+                view = graph.coarse_view(self, chain)
+            else:
+                view = graph.law_view(chain["selected"])
             graph = abstract_model(self, view, path[level])
             levels.append(graph)
             chain = (
@@ -219,6 +232,8 @@ class Planner:
         if self.replay_escape:  # Archived controllers only.
             chosen = policy.execution_choice(self, graph, index, scores, chosen)
         chosen, verification = policy.verify_execution(self, graph, index, scores, chosen)
+        if hasattr(graph, "action_vectors"):
+            verification["q_vectors"] = graph.action_vectors(index)
         if risk is not None:
             verification["risk"] = risk
         if blend is not None:

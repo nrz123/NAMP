@@ -1,7 +1,7 @@
 """Fine-only deterministic dynamics interface.
 
 Physical states are encapsulated here. Planner graph
-keys are integer grid vertices; only opaque witness handles leave this module.
+keys default to integer vertices. Exact planning uses unrounded physical features.
 A witness's continuous feature and all B inputs/outputs use finest grid units.
 """
 
@@ -9,6 +9,13 @@ import numpy as np
 
 from .coordinates import FineFrame, integer_vector, nearest_vertex
 from .models import FrozenB, action_widths, adaptive_precision
+
+
+def graph_node(boundary, handle):
+    """Legacy boundaries provide only a lattice address."""
+    if getattr(boundary, "exact_nodes", False):
+        return boundary.node(handle)
+    return boundary.point(handle)
 
 
 class FineDynamics:
@@ -101,6 +108,14 @@ class FineDynamics:
             x.flags.writeable = False
             self._local[handle] = x
         return self._local[handle]
+
+    exact_nodes = False
+
+    def node(self, handle):
+        """Graph identity, distinct from the spatial address used for coarse search."""
+        if self.exact_nodes:
+            return tuple(self.env.feat(self._states[handle]).tolist())
+        return self.point(handle)
 
     def point(self, handle):
         if handle not in self._points:

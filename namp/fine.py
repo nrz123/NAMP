@@ -10,6 +10,7 @@ from scipy.optimize import minimize
 
 from . import policy, sampling
 from .diffusion import ForwardChain, diffuse
+from .dynamics import graph_node
 from .graph import (
     DEAD,
     GOAL,
@@ -104,7 +105,7 @@ def model(planner, active, fit_groups=None):
     """active 以真实根开头。fit_groups 给出待拟合的图内编号，省略时拟合所有格点。"""
     buckets = defaultdict(list)
     for k in dict.fromkeys(active):
-        buckets[planner.boundary.point(k)].append(k)
+        buckets[graph_node(planner.boundary, k)].append(k)
     groups = list(buckets.values())
     points = list(buckets)
     # rows[i][j] 对应格点 points[i] 的第 j 个动作。先计算代表动作，再尝试补充拟合动作。
@@ -253,7 +254,7 @@ def _rank(planner, active, graph, arrivals, witnesses):
         if graph.n + len(added) >= limit or not witnesses[point]:
             planner.metrics["fine_build_budget_omitted_mass"] += weight
             continue
-        # model 按 active 的首次出现顺序编号。同格多个样本只产生一个图节点。
+        # model 按 active 的首次出现顺序编号。只有相同节点键的样本才会合并。
         added[point] = graph.n + len(added)
         active.extend(k for k, _ in witnesses[point].most_common(cfg.point_witnesses))
     return added

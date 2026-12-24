@@ -147,7 +147,7 @@ class MatrixModel(DynamicModel):
         for i, j in self.refresh:
             self.bonus[i, j] = 0
             for (lab, _), p in self.rows[i][j].prob.items():
-                if event_of(lab) is not None or not any(lab[1]):
+                if event_of(lab) is not None or (lab[0] == "delta" and not any(lab[1])):
                     continue
                 k = self.destination(i, lab)
                 dst = self.point_ix.get(k)

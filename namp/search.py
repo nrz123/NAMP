@@ -20,6 +20,8 @@ if TYPE_CHECKING:
 
 def chain_span(graph, chain):
     """每轴从根到本轮有正首达质量的格点的最大位移，单位为本层格长。"""
+    if hasattr(graph, "search_chart"):
+        graph, chain = graph.search_chart(chain)
     origin = graph.points[chain["root"]]
     reach = [0] * len(origin)
     grid = graph.regions.field.grid
@@ -137,6 +139,8 @@ class Credit:
 
 def choose_direction(planner: Planner, graph, chain) -> Credit | None:
     """根据当前尺度的链选一次粗化方向。没有可扩维度时返回 None。"""
+    if hasattr(graph, "search_chart"):
+        graph, chain = graph.search_chart(chain)
     updates = getattr(planner, "increment", None)
     reuse = planner.c.paired_feedback and hasattr(updates, "inputs")
     scale = tuple(graph.exp)

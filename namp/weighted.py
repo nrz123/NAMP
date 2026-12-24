@@ -6,6 +6,7 @@ from math import isfinite
 import numpy as np
 
 from .direct import DirectUpdates
+from .dynamics import graph_node
 from .graph import DEAD, FAIL, GOAL, action_key, event_of
 
 
@@ -63,7 +64,7 @@ def representative_scores(planner, source, rows):
             q[i] += w
         elif kind != DEAD:
             target = planner.increment.targets[source, r.action]
-            points.append(sim.point(target))
+            points.append(graph_node(sim, target))
             indices.append(i)
             weights.append(w)
     if points:
@@ -76,7 +77,7 @@ def representative_scores(planner, source, rows):
 
 
 def _safe(sim, view, target):
-    return sim.event(target) >= 0 and view.anchor(sim.point(target)) != -1.0
+    return sim.event(target) >= 0 and view.anchor(graph_node(sim, target)) != -1.0
 
 
 def eligible_scores(planner, view, scores, rows=None):
@@ -160,7 +161,8 @@ def _rescore(planner, graph, candidate):
 
     rows = graph.rows.copy()
     rows[graph.root] = rows[graph.root][: len(planner.actions)] + [candidate]
-    graph = DirectModel(graph.groups, rows, graph.exp, graph.points, None, graph.root)
+    model = type(graph) if getattr(planner.boundary, "exact_nodes", False) else DirectModel
+    graph = model(graph.groups, rows, graph.exp, graph.points, None, graph.root)
     graph.stats = planner.metrics
     planner.attach_values(graph)
     scores, risk = planner._root_scores(graph, root_missing(graph))
