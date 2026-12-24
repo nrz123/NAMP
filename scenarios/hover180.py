@@ -101,7 +101,7 @@ class Hover(Navigation):
             steps = steps[:, :, axes]
         return out, steps
 
-    def predict_many(self, states, actions, *, position_steps=None):
+    def predict_many(self, states, actions, *, position_steps=None, rotation_path=None):
         """One independent physical step per pair. Real wind and steps are untouched."""
         x, u = np.asarray(states, dtype=float), np.asarray(actions, dtype=float)
         n = len(x)
@@ -133,6 +133,10 @@ class Hover(Navigation):
         trajectory = rollout.rollout(
             self.model, self.data, initial, control=ctrl[:, None, :], nstep=self.substeps
         )[0]
+        if rotation_path is not None:
+            # The body force at substep j uses the orientation BEFORE that step.
+            rotation_path[:, 0] = initial[:, 4:8]
+            rotation_path[:, 1:] = trajectory[:, :-1, 4:8]
         if position_steps is not None:
             np.multiply(
                 trajectory[:, :, 8:11].swapaxes(0, 1),

@@ -91,12 +91,15 @@ class StateUpdates:
             handle = self.targets[source, a]
             view._centers[sim.node(handle)] = sim.point(handle)
 
+    def successor_label(self, target, point):
+        return ("state", point)
+
     def assemble(self, planner, key, target, edge, impact):
         sim = planner.boundary
         label = event_of(edge[0])
         if label is None:
             point = sim.node(target)
-            label = DEAD if point == sim.node(key[0]) else ("state", point)
+            label = DEAD if point == sim.node(key[0]) else self.successor_label(target, point)
         return super().assemble(planner, key, target, (label, 1), impact)
 
     def partition_model(self, planner, lower, exp):

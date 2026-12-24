@@ -35,9 +35,14 @@ class ConditionalGraph:
                 self.layout.append(None)
             return self.end[target]
         point = graph.points[key] if kind == "known" else key
-        x = self.x.setdefault(point[:3], len(self.x))
-        v = self.v.setdefault(point[6:9], len(self.v))
-        r = self.r.setdefault(point[3:6] + point[9:], len(self.r))
+        groups = getattr(graph, "target_groups", None)
+        if groups is None:  # Projected coarse cells and historical point graphs.
+            position, velocity, rotation = point[:3], point[6:9], point[3:6] + point[9:]
+        else:
+            position, velocity, rotation = groups[point]
+        x = self.x.setdefault(position, len(self.x))
+        v = self.v.setdefault(velocity, len(self.v))
+        r = self.r.setdefault(rotation, len(self.r))
         parent = self.xv.setdefault((x, v), len(self.xv))
         link = parent, r
         j = self.links.get(link)

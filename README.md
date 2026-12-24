@@ -24,9 +24,88 @@ python -m scenarios.walkthrough
 
 复现 R211 至 R214 时，先读对应轮次的配置，如 [flight214.py](experiments/flight214.py)。四轮共用[续训和断点恢复](experiments/flight_training.py)、[冻结评测](experiments/flight_evaluation.py)与[存档核验](benchmarks/flight_archive.py)。各轮的命令、训练流和输出目录保持独立。
 
-## 当前飞行算法　具体状态推演与分组双通道价值
+## 当前飞行算法　分组马尔可夫转移
 
-入口为 [experiments/flight_state.py](experiments/flight_state.py)。底层按完整物理状态展开，区域表按位置、线速度、姿态与角速度三组保存价值。每个值按 **负值、正值** 的顺序记录。完整状态仍然决定行为、后继及终止事件。
+[完整入口](experiments/flight_markov.py) 从未取整的具体状态开始推演。每个控制周期按三个条件规律生成后继。以位置 $X$、世界系线速度 $V$、旋转向量和机体系角速度 $R$ 表示状态。一个行为 $a=(u,b,c,d)$ 同时决定推力指令 $u$ 和三个旋转指令 $h=(b,c,d)$。
+
+```mermaid
+flowchart TD
+    R["旋转状态 R 与旋转指令 h"] --> Z["姿态路径 Z 和旋转后继 R′"]
+    Z --> W["速度路径 W 和速度后继 V′"]
+    U["初速度 V 与推力指令 u"] --> W
+    W --> Y["位置后继 X′"]
+    X["初始位置 X"] --> Y
+    Z --> T["同一行为的后继 (X′, V′, R′)"]
+    W --> T
+    Y --> T
+    T --> P["按统一行为概率累加质量"]
+```
+
+| 条件规律 | 计算结果 | 单次决策内的复用条件 |
+|---|---|---|
+| $K_R(R',Z\mid R,h)$ | 下一旋转状态、六个子步开始时的机体推力轴 $Z$ | $R,h$ 相同，允许位置、线速度、推力改变 |
+| $K_V(W\mid V,Z,u)$ | 六个子步末的线速度序列 $W$，最后一项为 $V'$ | 同一旋转路径和推力先共享增量，再按初速度分别积分 |
+| $K_X(X'\mid X,W)$ | 依次累加六段位移得到位置 | 初速度和运动增量相同，允许换起点复用位移序列 |
+
+[场景实现](scenarios/flight_markov.py) 仅适用于当前质心施力、单位质量、无接触、无空气阻力的自由飞行器。每个新的 $(R,h)$ 仍通过一次计入预算的 MuJoCo 样本取得旋转轨迹。17 个代表行为中，零控制和两个纯推力行为共享同一条旋转轨迹，首次只需查询 15 种旋转指令。查询时固定 $X=0$，取第一条请求的初速度和推力，同时保留该条件下 MuJoCo 的速度及位移序列。其他推力或初速度只复用相同旋转条件下的姿态路径，再计算自己的速度和位移。令 $W_0=V$、$X_0=X$、$g=(0,0,-9.81)$、$\Delta t=0.025$ 秒。对 $j=1,\ldots,6$ 依次计算
+
+$$
+W_j=W_{j-1}+\Delta t\left[(9.81+4u) Z_{j-1}+g\right],\qquad
+X_j=X_{j-1}+\Delta t W_j.
+$$
+
+每条路径使用子步起始姿态和子步末速度。仅凭末姿态与末速度无法还原整段位移。接近细层位置或速度格面、位置锚点边界或疑似原地不动时，按完整初态和行为直接复算并计费。每次真实执行仍由原场景施加风扰，计划阶段不读取未来扰动。
+
+[分组转移核](namp/markov.py) 在当前确定性场景中对每个给定行为生成一条分支。设 $\pi(a\mid s)$ 为本轮统一的行为 Softmax，$F_G(s,a)$ 为上表生成的组后继，则前向转移为
+
+$$
+P_\pi(x',v',r'\mid s)=\sum_a \pi(a\mid s)
+\prod_{G\in\{X,V,R\}}\mathbf{1}\{s'_G=F_G(s,a)\}.
+$$
+
+三组在同一个行为分支内绑定，之后才累加概率。若两个行为分别产生 $(x_1,v_1,r_1)$ 和 $(x_2,v_2,r_2)$，它们各自只得到该行为的质量，不额外生成 $(x_1,v_2,r_1)$。相同后继的概率相加。固定根行为时使用单点分布。吸收事件单独记账，普通分支交给[稀疏条件图](namp/conditional.py)传播。后继仍登记完整的 12 维坐标，用于终止判定、精确节点匹配、粗层投影及价值回传。分组共享只减少重复的动力学计算，无法保证减少联合节点数或 CPU 时间。
+
+```python
+from experiments.flight_markov import make
+
+p = make(222201, "near")
+p.boundary.env.begin()
+d = p.plan()
+print(d.action, d.verification["q_vectors"])
+for key in ("rotation_rows", "driver_rows", "velocity_rows", "position_rows",
+            "rotation_hits", "velocity_path_hits", "group_rechecks", "oracle_samples"):
+    print(key, p.metrics[key])
+```
+
+示例只演示接口。`rotation_rows` 是新旋转查询数，`driver_rows` 只统计额外按姿态路径解析计算的速度增量序列。`velocity_rows` 包括随初次查询取得的速度轨迹，`position_rows` 统计全部请求的后继。`oracle_samples` 包含旋转查询和边界复算，另计首次校准的 57 个样本。
+
+### 核对方法与结果
+
+第一条命令运行分组测试。第二条使用独立的联合动力学作对照，给 64 个随机初态各配 17 个控制，依次改变位置、初速度和推力，并打乱控制顺序。4,352 个后继的最大坐标绝对误差小于 $8.89\times10^{-16}$，细格地址与终止判定均无差异。这里特意构造了可共享旋转的条件，1,088 个分组动力学样本仅代表这组数据。
+
+第三条命令从 `../r222/training/exact/{a,b}` 按训练流加载 C 和 PUCT 存档，在 7 种起始条件、2 个种子上与上版具体状态模型交替顺序配对。每侧使用独立树视图、相同的 4000 个动力学样本和 1.5 秒进程 CPU 上限，包含初始校准。保留预算中断，只有双方都完成时比较行为、各轮各尺度节点数和同一控制的双通道 Q。输出每行一对 JSON 记录。
+
+```bash
+python -m unittest discover -s tests -p test_flight_markov.py -v
+python -m benchmarks.flight_markov
+OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 PYTHONHASHSEED=0 python -m benchmarks.flight_markov ../r222
+```
+
+[本次首步记录](benchmarks/flight_markov_pairs.jsonl) 的耗时与中断数受机器负载影响。新模型在 222201 的 forward、farther 及 222202 的 cross 超时。其余 11 对的候选控制、最终选择、各轮各尺度节点数一致，双通道 Q 的最大绝对差小于 $5.56\times10^{-17}$。
+
+| 指标 | 上版具体状态模型 | 分组转移模型 |
+|---|---:|---:|
+| 预算内完成的首步 | 14 / 14 | 11 / 14 |
+| 共同完成的 11 对中进入粗层 | 7 | 7 |
+| 共同完成的联合后继行数 | 20,428 | 20,428 |
+| 共同完成的动力学样本总数 | 17,969 | 13,979 |
+| 共同完成的进程 CPU 时间 | 6.578 秒 | 8.137 秒 |
+
+分组模型减少了 22.2% 的物理采样，但本次 CPU 时间增加了 23.7%。它仍计算全部联合后继，还要维护条件表、做分组积分并复算敏感边界。首步检查不推进真实环境，不更新存档，也不能用于估算闭环成功率。
+
+## 具体状态推演与分组双通道价值
+
+分组转移沿用下述节点和价值规则。上版对照入口为 [experiments/flight_state.py](experiments/flight_state.py)。底层按完整物理状态展开，区域表按位置、线速度、姿态与角速度三组保存价值。每个值按 **负值、正值** 的顺序记录。完整状态仍然决定行为、后继及终止事件。
 
 ```python
 from experiments.flight_state import make
