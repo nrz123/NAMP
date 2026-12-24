@@ -77,9 +77,16 @@ def collect(p):
         if isinstance(cfg, ReliableConfig)
         else None
     )
+    # Optional schedule: one opportunity per segment, picked before feedback.
+    # Keep the historical rotated offsets for all earlier studies.
+    first_available = getattr(p, "first_comparable", False)
+    used = set()
     pending, steps, pairs = [], [], []
     while env.steps < env.limit and not env.event(env.s):
         i = probes.get(env.steps)
+        if first_available:
+            slot_index = env.steps * count // env.limit
+            i = None if slot_index in used else slot_index
         if i is not None:
             shadow = fork(p)
         d = p.plan()
@@ -99,6 +106,7 @@ def collect(p):
                         entries=len(choice[1].features.entries),
                     )
             if choice:
+                used.add(i)
                 level, chosen = choice[:2]
                 pending.append((d.step, chosen, level, shadow, info))
         p.execute(d)
@@ -150,6 +158,12 @@ def collect(p):
         chosen.node.update(chosen.target, advantage)
         chosen.node.update(chosen.alternative().target, -advantage)
         p.C.rank_pair(chosen, gap, cfg, reliability=confidence)
+        # R223 optional auxiliary loss. Use actual visits, never a fabricated winner.
+        if getattr(p, "success_visits", False) and env.event(env.s) == 1:
+            visits = chosen.node.visits
+            target = visits / visits.sum()
+            pair["visit_target"] = target.tolist()
+            p.C.update(chosen.matrix, target, 0.1, "success_visits", heads=chosen.heads)
         p.metrics["pairs"] += 1
         p.metrics["ties"] += int(advantage == 0)
         p.metrics["pair_calls"] += pair["alt"]["calls"]

@@ -24,6 +24,10 @@ python -m scenarios.walkthrough
 
 复现 R211 至 R214 时，先读对应轮次的配置，如 [flight214.py](experiments/flight214.py)。四轮共用[续训和断点恢复](experiments/flight_training.py)、[冻结评测](experiments/flight_evaluation.py)与[存档核验](benchmarks/flight_archive.py)。各轮的命令、训练流和输出目录保持独立。
 
+## R223　分组概率图独立展开与 C 网络价值输入
+
+[配对闭环结果及复核流程](portability223/README.md)覆盖 224 条航程。相同状态下每步新增完整状态登记减少 99.22%，细图节点数相同。两组均在 31/112 场触达正锚点，实际成功从 24 场变为 25 场。成功率差的 95% 区间包含零。
+
 ## 当前飞行算法　分组概率图和带价值输入的 C 网络
 
 入口为 [experiments/flight_factors.py](experiments/flight_factors.py)。底层保留未量化状态，粗层仍按几何子格生成抽象行为。两个尺度都在同一策略下分别推进位置、线速度和旋转状态的概率图。这里的“独立”指各自维护顶点、转移行和概率质量。三个随机变量保留条件关联。
