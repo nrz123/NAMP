@@ -68,3 +68,31 @@ class FlightGuidance:
         ) ** 2
         lift = thrust / max(0.7, 1 - 0.5 * tilt2)
         return action_key((max(-1, min(1, (lift - 9.81) / 4)), 2 * roll, 2 * pitch, 0.0))
+
+
+class RouteGuidance(FlightGuidance):
+    """Side of a turn in grid coordinates and safety margins in relative units."""
+
+    def __init__(self, env):
+        super().__init__(env)
+        self.radius_limit = env.boundary_radius
+        self.post = tuple(env.post) if hasattr(env, "post") else None
+        self.post_radius = getattr(env, "post_radius", None)
+
+    def lateral_axis(self, state):
+        dx, dy, _ = self.error(state)
+        normal = (-dy, dx)
+        axis = int(abs(dx) >= abs(dy))
+        return axis, 1 if normal[axis] >= 0 else -1
+
+    def clearance(self, state):
+        x, y, z, r, p, yaw = state[:6]
+        gap = min(
+            1 - hypot(x, y) / self.radius_limit,
+            1 - abs(z),
+            1 - hypot(r, p) / 0.75,
+            1 - abs(yaw),
+        )
+        if self.post is not None:
+            gap = min(gap, hypot(x - self.post[0], y - self.post[1]) / self.post_radius - 1)
+        return gap

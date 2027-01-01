@@ -210,6 +210,9 @@ class FocusedUpdates(ReusingInterfaces):
             return desire(exp, planner.grid_rules.preference, axis) * (1.0 + 0.9 * shift)
 
         order = sorted(faces, key=priority, reverse=True)
+        prioritize = getattr(self, "prioritize_faces", None)
+        if prioritize is not None:
+            order = prioritize(planner, point, exp, order)
         sources = {c for *_, draws in order[: planner.focus.faces] for c in draws}
         ready, deferred = [], []
         for face in faces:

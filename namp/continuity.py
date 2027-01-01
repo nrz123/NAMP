@@ -33,6 +33,15 @@ class RoutePassage(EntryPassage):
         self.suffix_calls = 0
         self.bends = {}
 
+    def previous(self, p):
+        return p.suffix
+
+    def replay_length(self, p):
+        return len(p.suffix)
+
+    def replay_control(self, p, handle, index):
+        return p.suffix[index]
+
     def proposals(self, p):
         sim = p.boundary
         env = sim.env
@@ -40,7 +49,7 @@ class RoutePassage(EntryPassage):
         left = min(p.c.depth, env.limit - env.steps)
         self.times = p.guidance.horizons(x, left)
         self.guides = {h: p.guidance.control(x, h) for h in self.times}
-        first = list(p.suffix[:1]) + [self.guides[self.times[0]]]
+        first = list(self.previous(p)[:1]) + [self.guides[self.times[0]]]
         self.early = tuple(a for a in dict.fromkeys(first) if a not in p.actions)
         if p.diverse and left >= 5:
             self.bends = {side: p.guidance.control(x, left, side) for side in (-1, 1)}
@@ -73,16 +82,19 @@ class RoutePassage(EntryPassage):
         """Only a fresh rollout from this real root can conserve coarse work."""
         sim = p.boundary
         env = sim.env
-        if not p.suffix or len(p.suffix) > min(p.c.depth, env.limit - env.steps):
+        length = self.replay_length(p)
+        previous = self.previous(p)
+        if not previous or length > min(p.c.depth, env.limit - env.steps):
             return False
-        handle = p.root_predictions.get(p.suffix[0])
+        handle = p.root_predictions.get(previous[0])
         if handle is None:
             return False
         p.metrics["suffix_offered"] += 1
-        for i, a in enumerate(p.suffix):
+        for i in range(length):
             if i:
                 if p.remaining_calls(env) < 1 or self.suffix_calls >= p.tail_cap:
                     break
+                a = self.replay_control(p, handle, i)
                 key = handle, a
                 if key not in self.targets:
                     before = p.metrics["continuous_calls"]
@@ -151,6 +163,7 @@ class Trial:
     hit: bool = False
     failed: bool = False
     side: int = 0
+    clearance: float = float("inf")
 
     def control(self, guidance):
         if self.fixed:
@@ -165,8 +178,9 @@ def _trials(p, rows, scores, chosen, safe, left, proof):
     """One slot for the shifted suffix, several arrival times and NAMP winners."""
     ids = {rows[j].action: j for j in safe}
     result = []
-    if p.suffix and len(p.suffix) <= left and p.suffix[0] in ids:
-        result.append(Trial(ids[p.suffix[0]], len(p.suffix), "suffix", p.suffix))
+    previous = p.increment.previous(p)
+    if previous and len(previous) <= left and previous[0] in ids:
+        result.append(Trial(ids[previous[0]], len(previous), "suffix", previous))
     times = p.increment.times
     for h in times[: 4 - len(p.increment.bends)]:
         a = p.increment.guides[h]
@@ -205,6 +219,10 @@ def _evaluate(p, trials, report):
     stats = p.metrics
     targets = p.increment.targets
     live = list(trials)
+    clearance = getattr(p.guidance, "clearance", None)
+    if clearance:
+        for trial in trials:
+            trial.clearance = clearance(trial.state)
     # At most seven fresh paths and 15 controls per tail on Flight203.
     # A row-cache path must always be resolved from exact handles.
     while live:
@@ -251,7 +269,9 @@ def _evaluate(p, trials, report):
                     trial.failed = event < 0
                 stats["review_window_stops"] += int(event >= 0)
                 continue
+            gap = clearance(state) if clearance else float("inf")
             for trial in group:
+                trial.clearance = min(trial.clearance, gap)
                 trial.path.append(path[-1])
                 trial.state, trial.handle = state, h
                 trial.hit = event == 1
@@ -320,7 +340,8 @@ def review(p, graph, scores, chosen):
                 + (1 - p.layer_decay) * (t.source == "suffix")
             )
 
-        best = max(hits, key=value)
+        select = getattr(p.increment, "select_hit", None)
+        best = select(p, hits, q, report) if select else max(hits, key=value)
         report["route"] = tuple(best.path)
         report["witness"] = p.layer_decay ** len(best.path)
         stats["witness_decisions"] += 1
