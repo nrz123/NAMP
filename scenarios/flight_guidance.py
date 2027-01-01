@@ -76,7 +76,7 @@ class RouteGuidance(FlightGuidance):
     def __init__(self, env):
         super().__init__(env)
         self.radius_limit = env.boundary_radius
-        self.post = tuple(env.post) if hasattr(env, "post") else None
+        self.posts = getattr(env, "posts", (tuple(env.post),) if hasattr(env, "post") else ())
         self.post_radius = getattr(env, "post_radius", None)
 
     def lateral_axis(self, state):
@@ -93,6 +93,14 @@ class RouteGuidance(FlightGuidance):
             1 - hypot(r, p) / 0.75,
             1 - abs(yaw),
         )
-        if self.post is not None:
-            gap = min(gap, hypot(x - self.post[0], y - self.post[1]) / self.post_radius - 1)
+        for cx, cy in self.posts:
+            gap = min(gap, hypot(x - cx, y - cy) / self.post_radius - 1)
         return gap
+
+    @staticmethod
+    def residual(expected, state):
+        # Scaled tracking errors. Include position, attitude and both velocity blocks.
+        return max(
+            hypot(*(state[i : i + 3] - expected[i : i + 3])) / scale
+            for i, scale in ((0, 0.45), (3, 0.75), (6, 2.0), (9, 3.0))
+        )

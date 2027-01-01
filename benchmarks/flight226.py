@@ -103,7 +103,12 @@ def measure(p, arm, *, distinct=False, max_draws=None):
     assert tuple(env.s) == p.window.origin
     assert all(c.matrix.shape[1] == 15 for c in d.credits)
     assert (
-        calls == 57 * (not env.steps) + sum(stats[k] for k in COSTS[:3]) + stats["review_calls"]
+        calls
+        == 57 * (not env.steps)
+        + sum(stats[k] for k in COSTS[:3])
+        + stats["review_calls"]
+        + stats["screen_calls"]
+        + stats["repair_calls"]
     )
     if distinct:
         assert (
@@ -114,7 +119,9 @@ def measure(p, arm, *, distinct=False, max_draws=None):
     else:
         assert stats["interface_draws"] == p.grid_rules.samples * stats["interfaces"]
     assert len(d.passes) == len(p.fine)
-    fine, coarse = p.fine, p.coarse or [(0, 0, 0)]
+    if not d.passes:
+        assert "screen" in d.verification and not d.credits and not p.coarse
+    fine, coarse = p.fine or [(0, 0, 0)], p.coarse or [(0, 0, 0)]
     record.update(
         first05=fine[0][0],
         fine05=max(x[0] for x in fine),
@@ -124,7 +131,7 @@ def measure(p, arm, *, distinct=False, max_draws=None):
         fine_goal=int(any(x[2] > 0 for x in fine)),
         coarse_goal=int(any(x[2] > 0 for x in coarse)),
         span05=round(p.span, 6),
-        iterations=len(fine),
+        iterations=len(p.fine),
         coarse_graphs=len(p.coarse),
         action=" ".join(f"{z:g}" for z in d.action),
     )

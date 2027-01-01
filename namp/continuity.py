@@ -329,6 +329,9 @@ def review(p, graph, scores, chosen):
     report["measured"] = len(proof)
     trials = _trials(p, rows, scores, chosen, safe, left, proof)
     _evaluate(p, trials, report)
+    repair = getattr(p.increment, "repair", None)
+    if repair is not None:
+        trials.extend(repair(p, rows, safe, trials, left))
     hits = [t for t in trials if t.hit]
     if hits:
         # A shallow touch is less robust than a slight delay with more margin.

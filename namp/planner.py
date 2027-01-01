@@ -86,6 +86,15 @@ class Planner:
         self.branch_anchors.clear()
         root = self.plan_root = self.boundary.root()
         step = self.boundary.env.steps
+        screen = getattr(getattr(self, "increment", None), "screen", None)
+        if screen is not None and alternative_level is None and not self.explore:
+            self.chain_cache.clear()
+            decision = screen(self)
+            if self.boundary.root() != root or self.boundary.env.steps != step:
+                raise RuntimeError("the real environment moved during screening")
+            if decision is not None:
+                self._decision_ticket = decision
+                return decision
         passes, credits, attempts = [], [], Counter()
 
         for _ in range(self.c.value_iterations + self.c.root_extra_iterations):
@@ -129,6 +138,12 @@ class Planner:
         if self.boundary.root() != root or self.boundary.env.steps != step:
             raise RuntimeError("the real environment moved during planning")
         self._decision_ticket = self._choose_action(graph, step, passes, credits)
+        if screen is not None:
+            self.metrics["full"] += 1
+            a = self._decision_ticket.action
+            self._decision_ticket.verification["expected"] = self.boundary.state(
+                self.root_predictions[a]
+            ).copy()
         return self._decision_ticket
 
     def _build_levels(self, previous, credits, alternative_level):
