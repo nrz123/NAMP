@@ -101,7 +101,16 @@ class Hover(Navigation):
             steps = steps[:, :, axes]
         return out, steps
 
-    def predict_many(self, states, actions, *, position_steps=None, rotation_path=None):
+    def predict_paths(self, states, actions, axes):
+        """Return physical substeps and position increments from one metered rollout."""
+        path = np.empty((len(states), self.substeps, 12))
+        steps = np.empty((self.substeps, len(states), 3))
+        self.predict_many(states, actions, state_path=path, position_steps=steps)
+        return path, steps if axes == (0, 1, 2) else steps[:, :, axes]
+
+    def predict_many(
+        self, states, actions, *, position_steps=None, rotation_path=None, state_path=None
+    ):
         """One independent physical step per pair. Real wind and steps are untouched."""
         x, u = np.asarray(states, dtype=float), np.asarray(actions, dtype=float)
         n = len(x)
@@ -143,8 +152,17 @@ class Hover(Navigation):
                 self.model.opt.timestep,
                 out=position_steps,
             )
-        y = trajectory[:, -1]
-        result = np.empty_like(x, dtype=float)
+        if state_path is not None:
+            state_path[:] = self._decode(trajectory.reshape(-1, 14)).reshape(
+                n, self.substeps, 12
+            )
+            return state_path[:, -1].copy()
+        return self._decode(trajectory[:, -1])
+
+    @staticmethod
+    def _decode(y):
+        n = len(y)
+        result = np.empty((n, 12))
         result[:, :3] = y[:, 1:4]
         r, p, w = y[:, 5:8].T
         length = np.sqrt(r * r + p * p + w * w)

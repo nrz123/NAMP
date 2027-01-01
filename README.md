@@ -24,7 +24,11 @@ python -m scenarios.walkthrough
 
 复现 R211 至 R214 时，先读对应轮次的配置，如 [flight214.py](experiments/flight214.py)。四轮共用[续训和断点恢复](experiments/flight_training.py)、[冻结评测](experiments/flight_evaluation.py)与[存档核验](benchmarks/flight_archive.py)。各轮的命令、训练流和输出目录保持独立。
 
-## 当前飞行算法　R226 优势行为选择与深层推演
+## 当前飞行算法　R227 独立粗化与交界连通
+
+[飞行入口](experiments/flight227.py)允许 C 和 PUCT 选择当前链尚未跨过的维度。每个相邻方向只抽取源侧交界细格。只要一个代表行为到达或经过目标粗格，该细格就计一票。40 对预算内完成的首步中，粗层 5% 有效深度从 4.63 层提高到 7.23 层。新版另外 2 个起点触发 CPU 时限，交界试算的开销明显增加。[判定规则、测试与复现](portability227/README.md)
+
+## R226 优势行为选择与深层推演
 
 [飞行入口](experiments/flight226.py)默认允许 24 层、每次决策 8,000 次动力学预测和 3 秒进程 CPU 时间。保留完整联合动力学与区域回传。根节点评估全部 17 个代表行为，后续状态先试 6 个，粗层按维度偏好和运动方向安排交界试算。42 个配对首步中，细层 5% 有效深度均值从 6.36 升到 11.71，平均调用从 879 降到 480。[对照结果和复现说明](portability226/README.md)同时列出单纯加预算、侧重深度的配置和 28 条配对闭环。
 

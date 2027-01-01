@@ -39,6 +39,19 @@ class Flight(Directed):
             s[8] = 0.0
         return s
 
+    def path_events(self, paths):
+        """Vectorized Flight197.event on physical substeps, before any grid mapping."""
+        x, y, z, r, p, w = np.moveaxis(paths[..., :6], -1, 0)
+        fail = (
+            (x * x + y * y >= self.boundary_radius**2)
+            | (abs(z) >= 1)
+            | (r * r + p * p >= 0.75**2)
+            | (abs(w) >= 1)
+        )
+        dx, dy = x - self.goal[0], y - self.goal[1]
+        hit = dx * dx + dy * dy + z * z <= self.radius**2
+        return np.where(fail, -1, hit.astype(np.int8))
+
     def training_identity(self):
         return {
             **super().training_identity(),

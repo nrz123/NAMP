@@ -79,7 +79,7 @@ def controller(seed, task, base, arm):
     return p
 
 
-def measure(p, arm):
+def measure(p, arm, *, distinct=False):
     env = p.boundary.env
     p.span, p.fine, p.coarse = 0.0, [], []
     previous = p.metrics.copy()
@@ -103,7 +103,14 @@ def measure(p, arm):
     assert tuple(env.s) == p.window.origin
     assert all(c.matrix.shape[1] == 15 for c in d.credits)
     assert calls == 57 * (not env.steps) + sum(stats[k] for k in COSTS[:3])
-    assert stats["interface_draws"] == p.grid_rules.samples * stats["interfaces"]
+    if distinct:
+        assert (
+            stats["interfaces"]
+            <= stats["interface_draws"]
+            <= p.grid_rules.samples * stats["interfaces"]
+        )
+    else:
+        assert stats["interface_draws"] == p.grid_rules.samples * stats["interfaces"]
     assert len(d.passes) == len(p.fine)
     fine, coarse = p.fine, p.coarse or [(0, 0, 0)]
     record.update(

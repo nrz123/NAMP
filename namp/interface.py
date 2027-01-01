@@ -239,13 +239,21 @@ class InterfaceUpdates(SoftUpdates):
         rows = self.sample_faces(planner, point, exp, faces)
         return rows or [action_row(("stopped",), {(DEAD, 1): 1.0}, planner.layer_decay)]
 
+    def ballots(self, planner, exp, faces):
+        for axis, sign, dest, draws in faces:
+            yield (
+                axis,
+                sign,
+                dest,
+                [self.outcomes(planner, cell, exp).get(dest) for cell in draws],
+            )
+
     def sample_faces(self, planner, point, exp, faces):
         rows = []
-        for axis, sign, dest, draws in faces:
-            votes = [self.outcomes(planner, cell, exp).get(dest) for cell in draws]
+        for axis, sign, dest, votes in self.ballots(planner, exp, faces):
             row = face_row(point, dest, axis, sign, votes, planner.layer_decay)
             planner.metrics["interfaces"] += 1
-            planner.metrics["interface_draws"] += len(draws)
+            planner.metrics["interface_draws"] += len(votes)
             if row is not None:
                 planner.metrics["interface_hits"] += row.action[3]
                 planner.metrics["connected_faces"] += 1
