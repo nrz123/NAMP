@@ -268,6 +268,9 @@ class Planner:
         target = self.boundary.step(a)
         sampling.record_transition(self, root, a, target)
         event = self.boundary.event(target)
+        remember = getattr(self, "remember_route", None)
+        if remember is not None:
+            remember(self, decision, event)
         if self.replay_escape:
             stalled = self.boundary.score(target) <= self.boundary.score(root) + 1e-12
             self.stalls = self.stalls + 1 if stalled and not event else 0

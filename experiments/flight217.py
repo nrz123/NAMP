@@ -31,7 +31,11 @@ def flags(arm):
 
 
 def make(seed, task, arm, cls=flight216.TimedTrain):
-    p = setup(Limited(seed, task), cls, legacy_regions=False, config=config(arm))
+    # A metered variant can supply its own anchors and event checks before calibration.
+    env = task if isinstance(task, Limited) else Limited(seed, task)
+    if env.seed != seed:
+        raise ValueError("inconsistent flight seed")
+    p = setup(env, cls, legacy_regions=False, config=config(arm))
     p.arm = arm
     p.root_scheduler = schedule
     p.prioritize_inherited = True

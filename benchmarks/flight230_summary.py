@@ -25,7 +25,7 @@ TOTALS = (
 
 
 def check(row):
-    new = row["arm"] in ("R230", "R231", "R232", "R232-guarded")
+    new = row["arm"] in ("R230", "R231", "R232", "R232-guarded", "R233")
     assert row["cut"] in ("", "cpu", "calls")
     assert int(row["calls"]) <= 8000 and int(row["span_stops"]) == 0
     assert int(row["interface_hits"]) <= int(row["interface_draws"])
