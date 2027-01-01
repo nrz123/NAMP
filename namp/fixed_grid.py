@@ -87,6 +87,8 @@ class Window:
 
     def __init__(self, planner):
         self.rules = planner.grid_rules
+        self.face_design = getattr(planner, "face_design", None)
+        self.draw_pairs = {}
         self.grid = planner.regions.grid
         env = planner.boundary.env
         self.origin = tuple(map(float, env.feat(env.s)))
@@ -145,6 +147,7 @@ class Window:
         ranges = self.intervals(point, exp)
         if ranges is None:
             return
+        shared = self.face_design(self, ranges) if self.face_design else None
         for axis, (lo, hi) in enumerate(ranges):
             for sign in (-1, 1):
                 dest = list(point)
@@ -157,8 +160,11 @@ class Window:
                 box = self.grid.box(view.center(dest), view.width)
                 if not box.volume or not self.contains(self.grid.domain.wrap(box.mid)):
                     continue
-                face = ranges.copy()
                 edge = hi if sign == 1 else lo
+                if shared is not None:
+                    yield axis, sign, dest, shared(axis, edge)
+                    continue
+                face = ranges.copy()
                 face[axis] = (edge, edge)
                 seed = repr(
                     (self.seed, tuple(map(int, exp)), tuple(map(int, point)), axis, sign)

@@ -146,7 +146,7 @@ class PassageUpdates(ReusingInterfaces):
             return
         planner.metrics["interface_sources"] += len(sources)
         states = np.array(list(sources.values()))
-        paths = planner.paths.fetch(states, planner.actions, planner.metrics)
+        paths = planner.paths.fetch(states, self.face_controls(planner), planner.metrics)
         events = sim.env.path_events(paths)
         starts = np.broadcast_to(states[:, None, None], paths[:, :, :1].shape)
         paths = np.concatenate([starts, paths], axis=2)

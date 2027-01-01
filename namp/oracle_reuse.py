@@ -40,7 +40,7 @@ class ReusingInterfaces(InterfaceUpdates):
                     2 * len(exp) * planner.grid_rules.samples,
                     prod(hi - lo + 1 for lo, hi in ranges),
                 )
-                if count * len(planner.actions) <= self.allowance(planner):
+                if count * len(self.face_controls(planner)) <= self.allowance(planner):
                     planner.metrics["deferred_face_draws"] += 1
                     return True
         return super().affordable(planner, point, exp)

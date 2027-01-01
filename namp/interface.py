@@ -142,13 +142,14 @@ class InterfaceUpdates(SoftUpdates):
                 not sim.event(source)
                 and planner.regions._anchor(sim.env.feat(sim.state(source))) is None
             ):
+                controls = self.face_controls(planner)
                 self.coarse_started = True
                 try:
-                    self.predict(planner, source, planner.actions)
+                    self.predict(planner, source, controls)
                 finally:
                     self.coarse_started = False
                 planner.metrics["interface_sources"] += 1
-                for action in planner.actions:
+                for action in controls:
                     target = self.targets[source, action]
                     y = sim.env.feat(sim.state(target))
                     if planner.window.contains(y):
@@ -186,6 +187,9 @@ class InterfaceUpdates(SoftUpdates):
         reserve = 1 + passes * nodes * (controls + 1)
         return self.remaining(planner) - reserve
 
+    def face_controls(self, planner):
+        return planner.actions
+
     def affordable(self, planner, point, exp):
         """Reserve room for the remaining fine passes and final blended control.
 
@@ -205,7 +209,7 @@ class InterfaceUpdates(SoftUpdates):
         }
         if not needed:
             return True
-        if len(planner.actions) * len(needed) <= self.allowance(planner):
+        if len(self.face_controls(planner)) * len(needed) <= self.allowance(planner):
             return True
         planner.metrics["interface_budget_skips"] += 1
         return False

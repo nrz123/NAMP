@@ -24,7 +24,11 @@ python -m scenarios.walkthrough
 
 复现 R211 至 R214 时，先读对应轮次的配置，如 [flight214.py](experiments/flight214.py)。四轮共用[续训和断点恢复](experiments/flight_training.py)、[冻结评测](experiments/flight_evaluation.py)与[存档核验](benchmarks/flight_archive.py)。各轮的命令、训练流和输出目录保持独立。
 
-## 当前飞行算法　R227 独立粗化与交界连通
+## 当前飞行算法　R228 共享交界抽样与行为筛选
+
+[飞行入口](experiments/flight228.py)默认让多个相邻面共用两个随机细格的坐标，交界处试算中性行为及 8 个单控制量行为。保留完整联合动力学和细层根节点的 17 个行为。42 对首步中，平均交界调用减少 85.4%，总调用减少 77.5%，CPU 时间减少 29.4%。粗层预测触达正锚点的起点从 21 个降到 14 个。另 14 对闭环中实际成功从 3 条变为 2 条。[计算开销、漏判和可选配置](portability228/README.md)
+
+## R227 独立粗化与交界连通
 
 [飞行入口](experiments/flight227.py)允许 C 和 PUCT 选择当前链尚未跨过的维度。每个相邻方向只抽取源侧交界细格。只要一个代表行为到达或经过目标粗格，该细格就计一票。40 对预算内完成的首步中，粗层 5% 有效深度从 4.63 层提高到 7.23 层。新版另外 2 个起点触发 CPU 时限，交界试算的开销明显增加。[判定规则、测试与复现](portability227/README.md)
 
