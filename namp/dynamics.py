@@ -51,7 +51,17 @@ class FineDynamics:
         # h 是逐维选出的初始格长。精确模式下还会根据代表动作的后继间距限制格长。
         h, self.precision = adaptive_precision(S, A, Y)
         if not cfg.use_b:
-            outcomes = [env.feat(env.predict(env.s, a)) for a in env.actions]
+            # A stationary environment may opt in to retaining the physical
+            # outcomes already paid for during precision calibration. Never use
+            # feature vectors as a substitute for the full successor state.
+            if getattr(env, "retain_calibration", False):
+                self.initial_state = env.s.tobytes()
+                self.initial_predictions = {
+                    tuple(a): env.predict(env.s, a).copy() for a in env.actions
+                }
+                outcomes = [env.feat(self.initial_predictions[tuple(a)]) for a in env.actions]
+            else:
+                outcomes = [env.feat(env.predict(env.s, a)) for a in env.actions]
             h = action_widths(h, outcomes)
         # Initial calibration chart. The B model always keeps this training chart.
         self.frame = FineFrame(h, np.min(np.asarray(S), axis=0))

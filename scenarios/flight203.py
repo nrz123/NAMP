@@ -18,6 +18,9 @@ TASKS = {
 
 
 class Flight(Directed):
+    # The control oracle is stationary. Only a real step adds the wind impulse.
+    retain_calibration = True
+
     def __init__(self, seed, task):
         self.task = task
         self.distance = TASKS[task]

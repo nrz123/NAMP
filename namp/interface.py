@@ -94,6 +94,9 @@ class InterfaceUpdates(SoftUpdates):
             edge = (DEAD, 1)
         return super().assemble(planner, key, target, edge, impact)
 
+    def expand(self, planner, weight, *, fine):
+        return True
+
     def admit_fine(self, planner, active, graph, chain, edges):
         arrivals, witnesses = edges.admissions()
         limit = planner.grid_rules.limit(len(chain.layers))
@@ -104,11 +107,26 @@ class InterfaceUpdates(SoftUpdates):
             if len(added) >= limit:
                 planner.metrics["fine_build_budget_omitted_mass"] += weight
                 continue
+            if not self.expand(planner, weight, fine=True):
+                continue
             # Merge the cell's mass but keep an actual arriving physical state.
             (handle, _) = witnesses[point].most_common(1)[0]
             added[point] = graph.n + len(added)
             active.append(handle)
         return added
+
+    def predict(self, planner, source, actions):
+        # A continuous candidate can be accompanied by an already cached
+        # neutral control. Count actual state/control pairs, not batch size.
+        stats = planner.metrics
+        before = stats["oracle_samples"]
+        super().predict(planner, source, actions)
+        phase = (
+            "face"
+            if self.coarse_started
+            else ("fine" if actions is planner.actions else "continuous")
+        )
+        stats[phase + "_calls"] += stats["oracle_samples"] - before
 
     def probe(self, planner, cell):
         """One physical trial block per source fine cell, reused within this decision."""
@@ -123,7 +141,11 @@ class InterfaceUpdates(SoftUpdates):
                 not sim.event(source)
                 and planner.regions._anchor(sim.env.feat(sim.state(source))) is None
             ):
-                self.predict(planner, source, planner.actions)
+                self.coarse_started = True
+                try:
+                    self.predict(planner, source, planner.actions)
+                finally:
+                    self.coarse_started = False
                 planner.metrics["interface_sources"] += 1
                 for action in planner.actions:
                     target = self.targets[source, action]
@@ -152,6 +174,17 @@ class InterfaceUpdates(SoftUpdates):
             self.face_cache[key] = destinations
         return self.face_cache[key]
 
+    def remaining(self, planner):
+        return planner.remaining_calls(planner.boundary.env)
+
+    def allowance(self, planner):
+        cfg = planner.c
+        passes = cfg.value_iterations + cfg.root_extra_iterations - self.iteration - 1
+        nodes = 1 + sum(planner.grid_rules.limit(i + 1) for i in range(cfg.depth))
+        controls = len(planner.actions)
+        reserve = 1 + passes * nodes * (controls + 1)
+        return self.remaining(planner) - reserve
+
     def affordable(self, planner, point, exp):
         """Reserve room for the remaining fine passes and final blended control.
 
@@ -171,12 +204,7 @@ class InterfaceUpdates(SoftUpdates):
         }
         if not needed:
             return True
-        cfg = planner.c
-        passes = cfg.value_iterations + cfg.root_extra_iterations - self.iteration - 1
-        nodes = 1 + sum(planner.grid_rules.limit(i + 1) for i in range(cfg.depth))
-        controls = len(planner.actions)
-        reserve = 1 + passes * nodes * (controls + 1)
-        if controls * len(needed) + reserve <= planner.remaining_calls(planner.boundary.env):
+        if len(planner.actions) * len(needed) <= self.allowance(planner):
             return True
         planner.metrics["interface_budget_skips"] += 1
         return False
@@ -232,6 +260,8 @@ class InterfaceUpdates(SoftUpdates):
             added = {}
             for key, weight in masses.most_common():
                 if weight > 0 and key not in chain.seen_unknown and len(added) < limit:
+                    if not self.expand(planner, weight, fine=False):
+                        continue
                     if not self.affordable(planner, key, exp):
                         continue
                     # Charge this node before checking the next sibling.
