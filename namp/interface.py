@@ -264,6 +264,9 @@ class InterfaceUpdates(SoftUpdates):
                 rows.append(row)
         return rows
 
+    def root_rows(self, planner, point, exp):
+        return self.rows_at(planner, point, exp)
+
     def admitted_rows(self, planner, graph, edges, point, exp):
         return self.rows_at(planner, point, exp)
 
@@ -271,7 +274,7 @@ class InterfaceUpdates(SoftUpdates):
         """Every scale samples the original grid, even for cells absent from the finer chain."""
         sim = planner.boundary
         root = planner.window.project(sim.point(planner.plan_root), exp)
-        points, rows = [root], [self.rows_at(planner, root, exp)]
+        points, rows = [root], [self.root_rows(planner, root, exp)]
         chain = ForwardChain(0)
 
         def admit(graph, edges):

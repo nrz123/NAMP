@@ -42,6 +42,10 @@ def flight(base, seed, task, arm):
     else:
         assert arm == "R230"
         p = flight230.make(seed, task, Check)
+    yield from evaluate(p, base, arm, REPORT)
+
+
+def evaluate(p, base, arm, counters):
     p.tree = PrivateNodes(base.tree)
     p.legacy = base.legacy
     p.C.restore_weights(base.C.checkpoint_weights())
@@ -54,7 +58,7 @@ def flight(base, seed, task, arm):
         previous = p.metrics.copy()
         row = measure(p, arm, distinct=True, max_draws=4)
         stats = p.metrics - previous
-        row.update({k: stats[k] for k in REPORT})
+        row.update({k: stats[k] for k in counters})
         assert row["span_stops"] == 0 and row["interface_hits"] <= row["interface_draws"]
         if not row["cut"]:
             assert row["review_calls"] + row["review_reused"] <= (p.review_horizon - 1) * n
@@ -69,16 +73,24 @@ def flight(base, seed, task, arm):
 
 
 def main(root, seed=None, previous=None):
+    compare(root, seed, previous, flight, SEEDS, ARMS, 229101)
+
+
+def compare(root, seed, previous, rollout, seeds, arms, prior_start):
     preload()
     writer = None
     for parity in (0, 1):
         if previous is not None:
-            wanted = range(229101 + parity, 229107, 2) if previous == "ab"[parity] else ()
+            wanted = (
+                range(prior_start + parity, prior_start + 6, 2)
+                if previous == "ab"[parity]
+                else ()
+            )
         else:
             wanted = [
                 s
-                for s in SEEDS
-                if (seed is None or s == seed) and (s - SEEDS.start) % 2 == parity
+                for s in seeds
+                if (seed is None or s == seed) and (s - seeds.start) % 2 == parity
             ]
         if not wanted:
             continue
@@ -86,9 +98,9 @@ def main(root, seed=None, previous=None):
         gc.collect()
         for s in wanted:
             for i, task in enumerate(TASKS):
-                order = ARMS if (s + i) % 2 == 0 else ARMS[::-1]
-                for arm in order if previous is None else ("R230",):
-                    for row in flight(base, s, task, arm):
+                order = arms if (s + i) % 2 == 0 else arms[::-1]
+                for arm in order if previous is None else (arms[-1],):
+                    for row in rollout(base, s, task, arm):
                         if writer is None:
                             columns = list(row)
                             for key in (

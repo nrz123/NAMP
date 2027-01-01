@@ -24,6 +24,10 @@ python -m scenarios.walkthrough
 
 复现 R211 至 R214 时，先读对应轮次的配置，如 [flight214.py](experiments/flight214.py)。四轮共用[续训和断点恢复](experiments/flight_training.py)、[冻结评测](experiments/flight_evaluation.py)与[存档核验](benchmarks/flight_archive.py)。各轮的命令、训练流和输出目录保持独立。
 
+## 飞行规划新实验　R231 与 R232
+
+[R231](portability231/README.md) 从交界轨迹估计停留时间，在粗层统一价值与风险折扣。新起点上成功 29/42，R230 为 30/42。[R232](portability232/README.md) 复用已测轨迹拟合联合控制，首批成功 23/42，同组 R230 为 31/42。保守版另测一批新起点，成功 29/42，同组 R230 为 30/42。保守版整段平均调用减少 3.1%，CPU 减少 3.6%，粗层有效深度持平。保留 R230 作为默认配置。
+
 ## 当前飞行算法　R230 利用入口轨迹修正粗层连通权重
 
 [飞行入口](experiments/flight230.py)复用同一行为经过相邻交界时的动力学轨迹，修正下一段的连通权重。执行前继续检查格内运动，补试半幅和单轴倾斜配合推力的控制。在 42 对新起点中，R229 低开销版成功 20 条，R230 成功 28 条。每条轨迹平均调用减少 16.6%，CPU 减少 28.2%。首步计算开销增加，粗层有效深度基本持平。[算法、两批闭环结果与局限](portability230/README.md)

@@ -21,12 +21,13 @@ class EntryField(PhysicalField):
     view_type = EntryView
 
 
-def exits(paths, events, lower, upper, origin, radii):
+def exits(paths, events, lower, upper, origin, radii, *, timing=None):
     """First exit from the joint box for each control, before a stop.
 
     Only credit a passage with positive duration and a unique face.
     The same control must traverse both interfaces. An unresolved
-    crossing never casts a negative vote on another face.
+    crossing never casts a negative vote on another face. Optional timing
+    records use continuous substep units. A still-open interval ends in None.
     """
     starts, ends = paths[:, :-1], paths[:, 1:]
     delta = ends - starts
@@ -52,9 +53,20 @@ def exits(paths, events, lower, upper, origin, radii):
     unresolved = bool(np.any(~touched & valid[:, -1] & landed))
     for i in np.flatnonzero(touched):
         j = int(possible[i].argmax())
+        if timing is not None:
+            start = float(j + entry[i, j])
         while valid[i, j] and leave[i, j] > 1 and j + 1 < leave.shape[1]:
             j += 1
         if not valid[i, j] or not occupied[i, j] or leave[i, j] >= 1:
+            if (
+                timing is not None
+                and j == leave.shape[1] - 1
+                and valid[i, j]
+                and occupied[i, j]
+                and leave[i, j] > 1
+                and landed[i]
+            ):
+                timing.append((i, start, None, None))
             unresolved = True
             continue
         axes = np.flatnonzero(abs(bounds[i, j] - leave[i, j]) <= 1e-12)
@@ -62,7 +74,10 @@ def exits(paths, events, lower, upper, origin, radii):
             unresolved = True
             continue
         k = int(axes[0])
-        result.add((k, 1 if delta[i, j, k] > 0 else -1))
+        face = (k, 1 if delta[i, j, k] > 0 else -1)
+        result.add(face)
+        if timing is not None:
+            timing.append((i, start, float(j + leave[i, j]), face))
     return frozenset(result), unresolved
 
 
@@ -156,6 +171,10 @@ class EntryPassage(AdaptivePassage):
         rows = self.rows_at(planner, point, exp)
         if rows[0].action[0] != "face":
             return rows
+        evidence = self.incoming(planner, graph, edges, point, exp)
+        return self.condition(planner, rows, evidence)
+
+    def incoming(self, planner, graph, edges, point, exp):
         column = edges.targets.index(("unknown", point))
         total = edges.mass[column]
         evidence = []
@@ -167,6 +186,9 @@ class EntryPassage(AdaptivePassage):
             if routes:
                 share = float(edges.data[j] / total) / len(routes)
                 evidence.extend((share, faces, unknown) for faces, unknown in routes)
+        return evidence
+
+    def condition(self, planner, rows, evidence):
         if not evidence:
             return rows
         revised = []

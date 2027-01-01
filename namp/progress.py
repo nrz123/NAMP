@@ -17,6 +17,8 @@ def merit(planner, state):
     )
     # Log positive value preserves the incentive to move at long range.
     # A zero safety margin is unattractive even for a nearby goal.
+    if hasattr(planner, "review_safety_power"):
+        neg = -(abs(neg) ** planner.review_safety_power)
     return log(max(1e-12, pos)) + log(max(1e-12, 1 + neg))
 
 
@@ -25,6 +27,8 @@ def review(planner, graph, scores, chosen):
     sim = planner.boundary
     env = sim.env
     stats = planner.metrics
+    margin = getattr(planner, "goal_margin", None)
+    pilots = getattr(planner, "pilot_cache", None)
     remaining = min(planner.c.depth, env.limit - env.steps)
     rows = graph.rows[graph.root]
     idle = (0.0,) * len(planner.actions[0])
@@ -50,6 +54,8 @@ def review(planner, graph, scores, chosen):
         return (scores[j] if np.isfinite(scores[j]) else -np.inf, j == chosen)
 
     def finish(j):
+        if margin is not None:
+            stats["fit_chosen"] += int(rows[j].action in planner.fit_controls)
         stats["review_changes"] += int(j != chosen)
         stats["stopped_chosen"] += int(rows[j].stopped)
         stats["partial_chosen"] += int(rows[j].action in planner.partial_controls)
@@ -72,10 +78,13 @@ def review(planner, graph, scores, chosen):
         gamma,
         remaining,
     )
+    margins = {}
     hits = {j: proof[rows[j].action] for j in states if rows[j].action in proof}
     report["measured"] = len(hits)
     stats["measured_first_steps"] += len(hits)
     active = list(states)
+    rank_path = getattr(planner, "rank_path", None)
+    history = [states] if rank_path else None
     # Only a measured (handle,control) is reusable. Equal cell IDs are
     # insufficient. New predictions stay out of the regional memory.
     targets = planner.increment.targets
@@ -91,10 +100,19 @@ def review(planner, graph, scores, chosen):
             if j in handles and (handles[j], idle) in targets
         }
         missing = [j for j in active if j not in known]
+        reused = {}
+        if pilots:
+            reused = {
+                j: pilots[t, rows[j].action] for j in missing if (t, rows[j].action) in pilots
+            }
+            missing = [j for j in missing if j not in reused]
         if planner.remaining_calls(env) < len(missing):
             break
         next_states = {j: sim.state(h) for j, h in known.items()}
         stats["review_reused"] += len(known)
+        if reused:
+            next_states.update(reused)
+            stats["pilot_replayed"] += len(reused)
         if missing:
             result = env.predict_many([states[j] for j in missing], [idle] * len(missing))
             next_states.update(zip(missing, result, strict=True))
@@ -112,6 +130,8 @@ def review(planner, graph, scores, chosen):
                 stats["review_window_stops"] += 1
                 continue
             if outcome == 1:
+                if margin is not None and gamma**t >= hits.get(j, 0):
+                    margins[j] = margin(state)
                 hits[j] = max(hits.get(j, 0), gamma**t)
             else:
                 following.append(j)
@@ -121,13 +141,21 @@ def review(planner, graph, scores, chosen):
             break
         depth = t
         states = next_states
+        if history is not None:
+            history.append(states)
         handles = known
         active = following
     report["depth"] = depth
     if hits:
         pick = max(hits, key=lambda j: (hits[j], tie(j)))
+        if margins:
+            preferred = max(hits, key=lambda j: (hits[j], margins.get(j, 0.0), tie(j)))
+            stats["margin_changes"] += int(preferred != pick)
+            pick = preferred
         stats["witness_decisions"] += 1
         report["witness"] = hits[pick]
+    elif rank_path is not None:
+        pick = rank_path(planner, rows, scores, active, history, tie, report)
     else:
 
         def score(j):

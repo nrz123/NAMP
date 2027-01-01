@@ -25,7 +25,7 @@ TOTALS = (
 
 
 def check(row):
-    new = row["arm"] == "R230"
+    new = row["arm"] in ("R230", "R231", "R232", "R232-guarded")
     assert row["cut"] in ("", "cpu", "calls")
     assert int(row["calls"]) <= 8000 and int(row["span_stops"]) == 0
     assert int(row["interface_hits"]) <= int(row["interface_draws"])
@@ -49,13 +49,15 @@ def check(row):
         assert float(row["distance"]) <= 0.450001 and abs(float(row["height"])) < 1
 
 
-def summarize(rows, previous=False):
+def summarize(rows, previous=False, *, seeds=None, arms=None, totals=TOTALS):
     groups = defaultdict(list)
     for row in rows:
         check(row)
         groups[int(row["seed"]), row["task"], row["arm"]].append(row)
-    seeds = range(229101, 229107) if previous else SEEDS
-    arms = ("R230",) if previous else ARMS
+    if seeds is None:
+        seeds = range(229101, 229107) if previous else SEEDS
+    if arms is None:
+        arms = ("R230",) if previous else ARMS
     assert set(groups) == {(s, t, a) for s in seeds for t in TASKS for a in arms}
     for (seed, task, arm), seq in sorted(groups.items()):
         seq.sort(key=lambda r: int(r["step"]))
@@ -76,7 +78,7 @@ def summarize(rows, previous=False):
             cpu=round(sum(float(r["cpu"]) for r in seq), 6),
             height_exit=int(outcome == "failure" and abs(float(end["height"])) >= 1),
             closest_executed=min((float(r["distance"]) for r in done), default=""),
-            **{k: sum(int(r[k]) for r in seq) for k in TOTALS},
+            **{k: sum(int(r[k]) for r in seq) for k in totals},
             **{
                 k: sum(int(r[k]) > 0 for r in done)
                 for k in (
