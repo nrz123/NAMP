@@ -218,6 +218,11 @@ class RegionPlanner(IncrementalPlanner):
         grid = self.regions.grid
         if grid is not None:
             self.scale_limits = grid.caps(self.c.max_exp)
+        if hasattr(self, "grid_rules"):
+            from .fixed_grid import Window
+
+            self.window = Window(self)
+            self.scale_limits = self.window.limits
         if self.engine == "direct":
             self.root_predictions.clear()
         if self.engine != "reference":

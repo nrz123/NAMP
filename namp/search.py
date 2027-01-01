@@ -166,6 +166,11 @@ def choose_direction(planner: Planner, graph, chain) -> Credit | None:
         heads = output_heads(directions, graph.exp < limits)
         if reuse:
             updates.slots[slot_key] = directions, heads
+    if hasattr(updates, "available_directions"):
+        keep = updates.available_directions(planner, graph.exp, directions)
+        if not any(keep):
+            return None
+        directions, heads = directions[keep], heads[keep]
     old = None
     if reuse:
         local, features, matrix, key = updates.inputs(planner, graph, chain)
@@ -207,6 +212,9 @@ def choose_direction(planner: Planner, graph, chain) -> Credit | None:
         prior = updates.cached_prior(planner, matrix, heads)
     else:
         prior = planner.C.prior(matrix, heads=heads)
+    if hasattr(planner, "grid_rules"):
+        weights = planner.grid_rules.direction_weights(graph.exp, directions)
+        prior = (prior.log() + prior.new_tensor(weights).log()).softmax(0)
     if planner.c.paired_feedback:
         if old:
             # 旧值是绝对轨迹回报，仅作为有界的先验修正，不混入新的成对收益。

@@ -270,6 +270,8 @@ def build(planner: Planner, root):
     expanded_rows = {}
 
     def admit(graph, edges):
+        if hasattr(getattr(planner, "increment", None), "admit_fine"):
+            return planner.increment.admit_fine(planner, active, graph, chain, edges)
         return _admit(planner, active, graph, edges)
 
     for _ in range(planner.c.depth):
