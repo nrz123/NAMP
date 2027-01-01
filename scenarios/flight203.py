@@ -39,6 +39,16 @@ class Flight(Directed):
             s[8] = 0.0
         return s
 
+    def whole_goal(self, lower, upper):
+        """The farthest point of a position box must be in the goal ball."""
+        return (
+            sum(
+                max(abs(a - g), abs(b - g)) ** 2
+                for a, b, g in zip(lower[:3], upper[:3], self.goal, strict=True)
+            )
+            <= self.radius**2
+        )
+
     def path_events(self, paths):
         """Vectorized Flight197.event on physical substeps, before any grid mapping."""
         x, y, z, r, p, w = np.moveaxis(paths[..., :6], -1, 0)

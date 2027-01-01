@@ -234,7 +234,12 @@ class Planner:
             chosen = int(np.argmax(ranking))
         if self.replay_escape:  # Archived controllers only.
             chosen = policy.execution_choice(self, graph, index, scores, chosen)
+        review = getattr(self, "review_action", None)
+        if review is not None:
+            chosen, report = review(self, graph, scores, chosen)
         chosen, verification = policy.verify_execution(self, graph, index, scores, chosen)
+        if review is not None:
+            verification["continuation"] = report
         if hasattr(graph, "action_vectors"):
             verification["q_vectors"] = graph.action_vectors(index)
         if risk is not None:

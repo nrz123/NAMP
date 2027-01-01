@@ -49,6 +49,7 @@ def desire(exp, preference, axis):
 
 class FocusedFaces(LimitedLayers, MixedModel):
     value_only = True
+    connectivity_prior = True
 
     def policy_weights(self, scores):
         # Apply the prior BEFORE restricting support. Neither the measured
@@ -61,7 +62,10 @@ class FocusedFaces(LimitedLayers, MixedModel):
                 if r.action[0] == "face":
                     _, axis, _, n, m = r.action
                     pref = desire(self.exp, self.rules.preference, axis)
-                    scores[i, j] += temp * (log(pref) + log(n / m))
+                    scores[i, j] += temp * (
+                        log(pref)
+                        + (log(n / m) if getattr(self, "connectivity_prior", True) else 0.0)
+                    )
                     # An earlier node normally stops this branch as a repeat.
                     # Retain it if the alternatives are only failed landings.
                     goal = any(event_of(k) == GOAL for k, _ in r.prob)
