@@ -264,11 +264,14 @@ class InterfaceUpdates(SoftUpdates):
                 rows.append(row)
         return rows
 
+    def admitted_rows(self, planner, graph, edges, point, exp):
+        return self.rows_at(planner, point, exp)
+
     def partition_model(self, planner, lower, exp):
         """Every scale samples the original grid, even for cells absent from the finer chain."""
         sim = planner.boundary
         root = planner.window.project(sim.point(planner.plan_root), exp)
-        points, rows = [root], []
+        points, rows = [root], [self.rows_at(planner, root, exp)]
         chain = ForwardChain(0)
 
         def admit(graph, edges):
@@ -282,13 +285,12 @@ class InterfaceUpdates(SoftUpdates):
                     if not self.affordable(planner, key, exp):
                         continue
                     # Charge this node before checking the next sibling.
-                    self.rows_at(planner, key, exp)
+                    rows.append(self.admitted_rows(planner, graph, edges, key, exp))
                     added[key] = len(points)
                     points.append(key)
             return added
 
         for depth in range(planner.c.depth + 1):
-            rows.extend(self.rows_at(planner, k, exp) for k in points[len(rows) :])
             graph = self.model(
                 planner,
                 [(k,) for k in points],

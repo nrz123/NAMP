@@ -234,6 +234,9 @@ class Planner:
             chosen = int(np.argmax(ranking))
         if self.replay_escape:  # Archived controllers only.
             chosen = policy.execution_choice(self, graph, index, scores, chosen)
+        refine = getattr(getattr(self, "increment", None), "refine_root", None)
+        if refine is not None:
+            graph, scores, risk = refine(self, graph, scores, risk)
         review = getattr(self, "review_action", None)
         if review is not None:
             chosen, report = review(self, graph, scores, chosen)

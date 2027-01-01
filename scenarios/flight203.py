@@ -39,6 +39,14 @@ class Flight(Directed):
             s[8] = 0.0
         return s
 
+    @staticmethod
+    def intermediate_controls(probes):
+        # The eight coupled extremes force roll, pitch and yaw together.
+        # Let one tilt axis work with additional lift without cross-axis torque.
+        half = [tuple(0.5 * u for u in a) for a in probes if any(a) and not a[3]]
+        assisted = [(0.5, b, c, 0.0) for _, b, c, _ in probes if b or c]
+        return tuple(half + assisted)
+
     def whole_goal(self, lower, upper):
         """The farthest point of a position box must be in the goal ball."""
         return (

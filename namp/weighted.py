@@ -157,11 +157,17 @@ def _fallback(actions, rows, scores, info):
 
 def _rescore(planner, graph, candidate):
     """Score the proposed control in a temporary root, leaving the last pass intact."""
+    base = graph.rows[graph.root][: len(planner.actions)]
+    return rescore_root(planner, graph, base + [candidate])
+
+
+def rescore_root(planner, graph, controls):
+    """Apply the usual Q and risk operators to a temporary measured root."""
     from .direct import DirectModel
     from .policy import root_missing
 
     rows = graph.rows.copy()
-    rows[graph.root] = rows[graph.root][: len(planner.actions)] + [candidate]
+    rows[graph.root] = controls
     model = type(graph) if getattr(planner.boundary, "exact_nodes", False) else DirectModel
     graph = model(graph.groups, rows, graph.exp, graph.points, None, graph.root)
     graph.stats = planner.metrics
