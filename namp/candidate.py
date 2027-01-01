@@ -64,6 +64,12 @@ def schedule(p, graph, passes, attempts):
         # decision and shared with fine.model if the continuous action is pinned.
         g, _, _, chosen, _ = final_control(p, graph, scores, risk)
         actions = [row.action for row in g.rows[g.root]]
+        if actions[chosen] in getattr(getattr(p, "increment", None), "supported", ()):
+            # Full base passes have completed. The selected control already
+            # has a continuous route to an absorbing positive state.
+            entry["supported_preview"] = actions[chosen]
+            p.metrics["supported_previews"] += 1
+            return None
         missing = policy.root_missing(g)
         pending = policy.root_pending(g)
         conflict = getattr(p, "conflict_priority", None)
@@ -80,6 +86,11 @@ def schedule(p, graph, passes, attempts):
         entry["preview"] = actions[chosen]
         if action is None and pending[chosen] > 0:
             action, reason = actions[chosen], "unscored_preview"
+        if action is None and getattr(getattr(p, "focus", None), "priority_only", False):
+            # Keep supplementary passes for competitive controls. A lower
+            # ranked unvisited control alone cannot justify a full rebuild.
+            p.metrics["weak_requests_skipped"] += 1
+            return None
         if action is None:
             action = policy.next_root_action(g, pending, n, attempts)
             reason = "fallback"

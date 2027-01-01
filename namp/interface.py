@@ -72,6 +72,7 @@ def face_row(point, dest, axis, sign, results, decay):
 
 
 class InterfaceUpdates(SoftUpdates):
+    shortlist = False
     model_type = FineGrid
     coarse_model_type = FaceGraph
 
@@ -124,7 +125,7 @@ class InterfaceUpdates(SoftUpdates):
         phase = (
             "face"
             if self.coarse_started
-            else ("fine" if actions is planner.actions else "continuous")
+            else ("fine" if actions is planner.actions or self.shortlist else "continuous")
         )
         stats[phase + "_calls"] += stats["oracle_samples"] - before
 
@@ -232,10 +233,14 @@ class InterfaceUpdates(SoftUpdates):
         if fixed is not None:
             event = GOAL if fixed > 0 else FAIL
             return [action_row(("absorbed",), {(event, 1): 1.0}, planner.layer_decay)]
-        rows = []
         faces = self.draws.get((point, exp))
         if faces is None:
             faces = planner.window.faces(point, exp, view)
+        rows = self.sample_faces(planner, point, exp, faces)
+        return rows or [action_row(("stopped",), {(DEAD, 1): 1.0}, planner.layer_decay)]
+
+    def sample_faces(self, planner, point, exp, faces):
+        rows = []
         for axis, sign, dest, draws in faces:
             votes = [self.outcomes(planner, cell, exp).get(dest) for cell in draws]
             row = face_row(point, dest, axis, sign, votes, planner.layer_decay)
@@ -245,7 +250,7 @@ class InterfaceUpdates(SoftUpdates):
                 planner.metrics["interface_hits"] += row.action[3]
                 planner.metrics["connected_faces"] += 1
                 rows.append(row)
-        return rows or [action_row(("stopped",), {(DEAD, 1): 1.0}, planner.layer_decay)]
+        return rows
 
     def partition_model(self, planner, lower, exp):
         """Every scale samples the original grid, even for cells absent from the finer chain."""

@@ -206,6 +206,9 @@ class Planner:
             # 细图每条边历时一步。到上限仍缺值的概率按失败价值 −1 保守评分，
             # 不把临时估计写回格点表，不改变扩散概率或已赋的零值。
             scores = scores - self.layer_decay * np.asarray(missing)
+        support = getattr(getattr(self, "increment", None), "support_root", None)
+        if support is not None:
+            support(self, graph, scores)
         # RiskConfig 先在格点 Q 上扣除不确定性。场景提供的上界最后施加，防止校准重新抬分。
         risk = None
         if hasattr(graph, "variance"):

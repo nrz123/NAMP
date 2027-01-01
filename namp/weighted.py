@@ -120,7 +120,8 @@ class WeightedUpdates(DirectUpdates):
 
     def _proposal(self, planner, source, rows):
         q = representative_scores(planner, source, rows)
-        control, n = planner.action_blend.combine(planner.actions, q)
+        # A non-root node may have a restricted set of measured controls.
+        control, n = planner.action_blend.combine([r.action for r in rows], q)
         stats = planner.metrics
         stats["blend_evaluations"] += 1
         stats["blend_contributors"] += n

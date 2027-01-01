@@ -204,8 +204,9 @@ class ReusingUpdates(WeightedUpdates):
         self.candidates[source] = rows.copy()
         return rows
 
-    def prepare_block(self, planner, source):
-        actions = planner.actions
+    def prepare_block(self, planner, source, actions=None):
+        if actions is None:
+            actions = planner.actions
         neutral = (0.0,) * len(actions[0])
         if neutral not in actions:
             return

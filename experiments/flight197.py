@@ -28,7 +28,7 @@ class Limited(Meter, Flight):
 
     def begin(self):
         self.start_calls = self.calls - self.steps if self.steps else 0
-        self.ceiling = self.start_calls + CAP
+        self.ceiling = self.start_calls + getattr(self, "call_budget", CAP)
 
 
 def setup(
@@ -65,10 +65,11 @@ class Training(RegionPlanner):
         e = self.boundary.env
         e.begin()
         cold = self.start_cost if e.steps == 0 else 0.0
-        assert cold < LIMIT
+        limit = getattr(e, "cpu_budget", LIMIT)
+        assert cold < limit
         prev = signal.signal(signal.SIGPROF, expired)
         t = process_time()
-        signal.setitimer(signal.ITIMER_PROF, LIMIT - cold)
+        signal.setitimer(signal.ITIMER_PROF, limit - cold)
         try:
             d = super().plan(alternative_level=alternative_level)
         finally:
@@ -76,7 +77,7 @@ class Training(RegionPlanner):
             signal.signal(signal.SIGPROF, prev)
         cpu = process_time() - t + cold
         n = e.calls - e.steps - e.start_calls
-        if n > CAP or cpu > LIMIT:
+        if n > getattr(e, "call_budget", CAP) or cpu > limit:
             raise RuntimeError("training decision exceeded budget")
         Training.costs.append([n, cpu])
         return d

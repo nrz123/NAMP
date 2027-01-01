@@ -84,6 +84,9 @@ class MixedModel(MappedModel):
     # child has no search visits of its own, so its law can use Q alone.
     value_only = False
 
+    def policy_weights(self, scores):
+        return self.policy.weights(scores, self.iteration)
+
     def plan_select(self):
         stamp = self.regions.field.revision, self.root_choice
         if self._selection is None or self._selection[0] != stamp:
@@ -95,7 +98,7 @@ class MixedModel(MappedModel):
                 scores = scores + self.bonus
             for i in range(self.n):
                 self.mask_stopped(i, scores[i])
-            self.weights = self.policy.weights(scores, self.iteration)
+            self.weights = self.policy_weights(scores)
             for i in np.flatnonzero(self._dead):
                 # No action is selectable. The placeholder sends all mass to DEAD.
                 self.weights[i] = 0
