@@ -354,7 +354,13 @@ def review(p, graph, scores, chosen):
         # Incomplete paths have no hit credit. Rank the last safe position
         # jointly with the risk-adjusted backed-up score of its root action.
         viable = [t for t in trials if not t.failed] or trials
-        best = max(viable, key=lambda t: merit(p, t.state) + p.review_weight * tanh(q(t.index)))
+        approach = getattr(p.increment, "select_approach", None)
+        if approach:
+            best = approach(p, viable, q, report)
+        else:
+            best = max(
+                viable, key=lambda t: merit(p, t.state) + p.review_weight * tanh(q(t.index))
+            )
     report.update(source=best.source, depth=len(best.path))
     stats["bend_selected"] += int(best.source == "bend")
     stats["guide_selected"] += int(best.source == "guide")

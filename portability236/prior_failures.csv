@@ -1,0 +1,17 @@
+batch,scene,seed,task,outcome,rolling,first_different_action,mode,full,final_distance,closing_speed
+initial,gust,241101,reverse,limit,success,5,refreshed,7,0.610339,4.298846
+initial,gust,241103,reverse,limit,success,2,no_hit,7,0.557433,2.124177
+initial,gust,241106,cross,limit,limit,13,no_hit,6,0.590189,4.126788
+initial,gates,242102,cross,limit,success,2,no_hit,16,1.496623,2.261714
+initial,gates,242104,still,limit,success,5,prefix,7,0.662855,2.6932
+initial,gates,242106,cross,limit,limit,15,no_hit,2,0.51296,4.03417
+holdout,gust,241107,reverse,limit,limit,2,no_hit,7,0.806899,3.177815
+holdout,gust,241111,reverse,limit,limit,2,no_hit,7,0.77628,3.114886
+holdout,gust,241112,forward,post,success,3,proposed,5,2.30613,2.013895
+holdout,gates,242107,cross,limit,success,2,no_hit,8,0.586966,2.425907
+holdout,gates,242108,still,limit,success,7,proposed,8,0.519395,3.716814
+holdout,gates,242109,still,post,post,13,no_hit,2,1.152458,2.890007
+holdout,gates,242109,cross,limit,success,1,no_hit,16,1.046884,3.343331
+holdout,gates,242110,reverse,limit,success,7,no_hit,8,0.677629,1.424325
+holdout,gates,242111,cross,limit,limit,1,no_hit,16,3.473882,2.200791
+holdout,gates,242112,cross,limit,success,1,no_hit,16,1.683192,3.367747

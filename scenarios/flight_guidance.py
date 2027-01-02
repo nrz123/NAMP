@@ -48,7 +48,7 @@ class FlightGuidance:
                 break
         return tuple(dict.fromkeys(max(1, min(left, nominal + k)) for k in (0, 1, -1, 2, -2)))
 
-    def control(self, state, steps, side=0):
+    def control(self, state, steps, side=0, *, tilt_limit=0.41):
         ax, ay, az = self.acceleration(state, steps)
         if side:
             # Symmetric departures from the current bearing use no obstacle information.
@@ -57,7 +57,7 @@ class FlightGuidance:
             ax, ay = ax - gain * dy, ay + gain * dx
         thrust = max(5.81, min(13.81, 9.81 + az))
         lateral = hypot(ax, ay)
-        gain = min(0.41, atan2(lateral, thrust)) / max(1e-12, lateral)
+        gain = min(tilt_limit, atan2(lateral, thrust)) / max(1e-12, lateral)
         roll, pitch = -ay * gain, ax * gain
         # Compensate lift using the tilt reachable during THIS control,
         # not the eventual commanded tilt.
@@ -85,10 +85,13 @@ class RouteGuidance(FlightGuidance):
         axis = int(abs(dx) >= abs(dy))
         return axis, 1 if normal[axis] >= 0 else -1
 
+    def radial_margin(self, x, y):
+        return 1 - hypot(x, y) / self.radius_limit
+
     def clearance(self, state):
         x, y, z, r, p, yaw = state[:6]
         gap = min(
-            1 - hypot(x, y) / self.radius_limit,
+            self.radial_margin(x, y),
             1 - abs(z),
             1 - hypot(r, p) / 0.75,
             1 - abs(yaw),
@@ -104,3 +107,10 @@ class RouteGuidance(FlightGuidance):
             hypot(*(state[i : i + 3] - expected[i : i + 3])) / scale
             for i, scale in ((0, 0.45), (3, 0.75), (6, 2.0), (9, 3.0))
         )
+
+
+class LocalClearance(RouteGuidance):
+    """Use one metre, as for altitude, to scale distance from the outer wall."""
+
+    def radial_margin(self, x, y):
+        return self.radius_limit - hypot(x, y)

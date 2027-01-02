@@ -9,8 +9,8 @@ from namp.adaptive_routes import basic_policies
 from scenarios.flight_guidance import RouteGuidance
 
 
-def select(env, guidance, prior):
-    choices = list(basic_policies(guidance, env.s, env.limit - env.steps))
+def select(env, guidance, prior, policies=basic_policies):
+    choices = list(policies(guidance, env.s, env.limit - env.steps))
     if prior is not None:
         choices.insert(0, prior)
     scored = []
@@ -35,7 +35,7 @@ def select(env, guidance, prior):
     return max(scored, key=lambda pair: pair[0])[1]
 
 
-def rolling(scene, cls, seed, task):
+def rolling(scene, cls, seed, task, *, policies=basic_policies, arm="rolling"):
     env = cls(seed, task)
     env.call_budget = 8000
     prior = None
@@ -44,7 +44,7 @@ def rolling(scene, cls, seed, task):
         start = process_time()
         if not step:
             guidance = RouteGuidance(env)
-        plan = select(env, guidance, prior)
+        plan = select(env, guidance, prior, policies)
         u = plan.action(guidance, env.s)
         prior = plan.advance()
         cpu = process_time() - start
@@ -56,7 +56,7 @@ def rolling(scene, cls, seed, task):
             scene=scene,
             seed=seed,
             task=task,
-            arm="rolling",
+            arm=arm,
             step=env.steps,
             calls=calls,
             cpu=round(cpu, 8),

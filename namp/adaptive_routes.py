@@ -85,6 +85,8 @@ def accept(p, decision, event):
 
 
 class AdaptivePassage(FeedbackPassage):
+    initial_policies = staticmethod(basic_policies)
+
     def __init__(self):
         super().__init__()
         self.repairs = {}
@@ -190,7 +192,9 @@ class AdaptivePassage(FeedbackPassage):
             prior_hit = t.hit
             p.metrics["renewed"] += int(prior_hit)
             p.metrics["prior_lost"] += int(not prior_hit)
-        candidates = self.forecast(p, basic_policies(p.guidance, x, limit), "screen_calls")
+        candidates = self.forecast(
+            p, self.initial_policies(p.guidance, x, limit), "screen_calls"
+        )
         hits = [t for t in candidates if t.hit]
         if hits:
             strong = [t for t in hits if t.gap >= cfg.gap or len(t.path) == 1]
