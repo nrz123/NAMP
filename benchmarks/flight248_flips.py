@@ -14,12 +14,12 @@ from benchmarks.flight248 import COLUMNS, SCOPES, designs
 from scenarios.flight248 import PassageFlight
 
 
-def compare(pair, data):
+def compare(pair, data, *, scopes=SCOPES, environments=designs):
     name, s, t = pair["scene"], int(pair["seed"]), pair["task"]
-    cls = dict(designs())[name]
+    cls = dict(environments())[name]
     step = int(pair["action_step"])
     out = dict(
-        scope=next(k for k, ids in SCOPES if s in ids),
+        scope=next(k for k, ids in scopes if s in ids),
         scene=name,
         seed=s,
         task=t,
@@ -29,7 +29,7 @@ def compare(pair, data):
         gain=pair["gain"],
     )
     origin = None
-    for arm in ("R247", "R248"):
+    for arm in (pair["reference"], pair["comparison"]):
         env = cls(s, t)
         g = PassageFlight(env)
         seq = data[name, s, t, arm]

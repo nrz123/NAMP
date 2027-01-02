@@ -159,13 +159,13 @@ def analyze(data, keys, out, workers):
     return records[:2]
 
 
-def reach_interval(group, seeds, ref, records, metric):
+def reach_interval(group, seeds, ref, records, metric, *, target="R248"):
     totals = defaultdict(Counter)
     for r in records:
         totals[r["seed"], r["arm"]].update({k: r[k] for k in (metric, "carry_slots")})
     data = np.array(
         [
-            [[totals[s, a][k] for k in (metric, "carry_slots")] for a in (ref, "R248")]
+            [[totals[s, a][k] for k in (metric, "carry_slots")] for a in (ref, target)]
             for s in seeds
         ]
     )
@@ -190,11 +190,23 @@ def reach_interval(group, seeds, ref, records, metric):
     )
 
 
-def summarize(out, episodes, pairs, data):
+def summarize(
+    out,
+    episodes,
+    pairs,
+    data,
+    *,
+    scopes=SCOPES,
+    arms=ARMS,
+    refs=REFS,
+    target="R248",
+    namp=NAMP,
+    fields=FIELDS,
+):
     tables = defaultdict(list)
-    for name, seeds in SCOPES:
+    for name, seeds in scopes:
         items = [r for r in episodes if r["seed"] in seeds]
-        for arm in ARMS:
+        for arm in arms:
             records = [r for r in items if r["arm"] == arm]
             timings = [
                 1000 * float(row["cpu"])
@@ -202,7 +214,7 @@ def summarize(out, episodes, pairs, data):
                 if k[1] in seeds and k[3] == arm
                 for row in seq
             ]
-            total = old.totals(name, arm, records, metrics=FIELDS)
+            total = old.totals(name, arm, records, metrics=fields)
             tables["summary"].append(
                 dict(
                     total,
@@ -213,27 +225,29 @@ def summarize(out, episodes, pairs, data):
             for scene in sorted({r["scene"] for r in records}):
                 subset = [r for r in records if r["scene"] == scene]
                 tables["by_scene"].append(
-                    dict(scene=scene, **old.totals(name, arm, subset, metrics=FIELDS))
+                    dict(scene=scene, **old.totals(name, arm, subset, metrics=fields))
                 )
-        for ref in REFS:
+        for ref in refs:
             part = [r for r in pairs if r["seed"] in seeds and r["reference"] == ref]
             tables["contrasts"].append(old.differences(name, part))
             valid = {(r["scene"], r["seed"], r["task"]) for r in part if not r["cut"]}
             clean = [
                 r
                 for r in items
-                if r["arm"] in (ref, "R248") and (r["scene"], r["seed"], r["task"]) in valid
+                if r["arm"] in (ref, target) and (r["scene"], r["seed"], r["task"]) in valid
             ]
-            cols = (*old.CORE, "face_calls", "graph_ns", "full") if ref in NAMP else old.CORE
-            tables["costs"].extend(old.ratios(name, seeds, ref, clean, cols, target="R248"))
-            if ref in NAMP:
+            cols = (*old.CORE, "face_calls", "graph_ns", "full") if ref in namp else old.CORE
+            tables["costs"].extend(old.ratios(name, seeds, ref, clean, cols, target=target))
+            if ref in namp:
                 for metric in ("carried", "still_reaches", "still_clear"):
-                    tables["retention"].append(reach_interval(name, seeds, ref, clean, metric))
+                    tables["retention"].append(
+                        reach_interval(name, seeds, ref, clean, metric, target=target)
+                    )
     for k, rows in tables.items():
         write(out / (k + ".csv"), rows)
 
 
-def retry(root, affected, folder):
+def retry(root, affected, folder, *, arms=ARMS, environments=designs, rollout=flight):
     from benchmarks.flight224 import restore
     from benchmarks.flight240 import run
     from experiments.hover181_warm import preload
@@ -242,7 +256,7 @@ def retry(root, affected, folder):
     folder.mkdir(exist_ok=True, parents=True)
     for i in range(2):
         batch = [
-            (scene, dict(designs())[scene], s, t, ARMS[::-1])
+            (scene, dict(environments())[scene], s, t, arms[::-1])
             for scene, s, t in affected
             if (s - 1) % 2 == i
         ]
@@ -252,7 +266,7 @@ def retry(root, affected, folder):
                 folder,
                 "retry" + str(i),
                 design=lambda _, batch=batch: batch,
-                rollout=flight,
+                rollout=rollout,
             )
 
 

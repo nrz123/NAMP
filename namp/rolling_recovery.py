@@ -99,6 +99,8 @@ def winner(rows, ids, draws):
 
 
 class RollingRecovery(ProtectedReview):
+    trajectory_score = staticmethod(merit)
+
     def after_observation(self, p):
         sim = p.boundary
         env = sim.env
@@ -135,7 +137,9 @@ class RollingRecovery(ProtectedReview):
         for q in hits:
             n = len(q.path)
             m = float(g.margin(sim.state(q.handle)))
-            rows.append([float(merit(n, q.gap, m, left)), n, float(q.gap), m, q.path[0]])
+            rows.append(
+                [float(self.trajectory_score(n, q.gap, m, left)), n, float(q.gap), m, q.path[0]]
+            )
         ids = rank(rows)
         if ids and not secure and rows[ids[0]][2] < 0.22 and left >= 3:
             pair = [(hits[i], hits[i].policy) for i in ids]

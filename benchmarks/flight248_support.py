@@ -71,7 +71,7 @@ def repeat(env, g, forecasts):
     return results
 
 
-def validate(z, r, env, g, prior, forecasts, counts):
+def validate(z, r, env, g, prior, forecasts, counts, *, score=merit):
     left = env.limit - env.steps
     np.testing.assert_allclose(z["section"], g.section(env.s, left), rtol=0, atol=1.0e-10)
     assert 0.085 <= z["scale"] <= 0.255 and abs(z["bias"]) <= 1.0 and z["age"] >= 0
@@ -89,7 +89,7 @@ def validate(z, r, env, g, prior, forecasts, counts):
     for i, (line, src) in enumerate(zip(rows, z["sources"], strict=True)):
         value, n, gap, m, u = line
         assert -1 <= src < 9 and 1 <= n <= left and 0 <= m <= 1
-        assert abs(merit(n, gap, m, left) - value) < 1.0e-11
+        assert abs(score(n, gap, m, left) - value) < 1.0e-11
         f = prior if src == -1 else variants[src]
         assert list(f.action(g, env.s)) == u
         forecasts[env.steps, i] = (env.s.copy(), f)
@@ -141,7 +141,7 @@ def validate(z, r, env, g, prior, forecasts, counts):
     )
 
 
-def support(key, cls, arm, rows):
+def support(key, cls, arm, rows, *, score=merit, expected_arm="R248"):
     """Missing stored feedback counts as unavailable. Fixed open-loop suffixes are distinct."""
     env = cls(key[1], key[2])
     env.ceiling = 8000
@@ -161,8 +161,8 @@ def support(key, cls, arm, rows):
                 totals.update(carried=1)
         z = read(r).get("roll")
         if z:
-            assert arm == "R248" and discovered
-            validate(z, r, env, g, prior, forecasts, totals)
+            assert arm == expected_arm and discovered
+            validate(z, r, env, g, prior, forecasts, totals, score=score)
         discovered |= bool(int(r["full"]))
         env.step(action(r))
         prior = decode(json.loads(r["policy"])) if r["policy"] else None
