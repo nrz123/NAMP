@@ -1,0 +1,6 @@
+group,reference,tasks,pairs,gained,lost,net,Budget,R255,Hold,R256
+agree_rival,Budget,22,176,15,9,6,160,166,166,166
+all_reversals,Hold,39,312,9,15,-6,276,280,280,274
+restore_incumbent,Hold,16,128,4,8,-4,114,118,118,114
+skip_old_change,R255,5,40,0,1,-1,36,37,36,36
+take_rival,Hold,23,184,5,7,-2,162,162,162,160
