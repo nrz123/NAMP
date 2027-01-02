@@ -42,13 +42,18 @@ def scene_check(key, cls):
         check_pair(cls, envs["calm+1"], s, t)
 
 
-def investigate(env, g, z, prior, r, totals):
+def investigate(env, g, z, prior, r, totals, *, allocation=None):
     # Rebuild all mean rollouts and signed stress branches from the true pre-action state.
     origin = env.feat(env.s).copy()
     assert abs(z["bias"]) <= 1.0
     before = env.calls
     winner, rebuilt = search(
-        env, g, prior, z["bias"], contains=lambda x: not np.any(np.abs(x - origin) > RANGES)
+        env,
+        g,
+        prior,
+        z["bias"],
+        allocation=allocation,
+        contains=lambda x: not np.any(np.abs(x - origin) > RANGES),
     )
     assert env.calls - before == z["calls"] <= int(r["screen_calls"])
     assert rebuilt == z, (rebuilt, z)
@@ -86,7 +91,7 @@ def investigate(env, g, z, prior, r, totals):
     return winner
 
 
-def planning(key, cls, a, seq, *, discovery_check=checks.inspect):
+def planning(key, cls, a, seq, *, discovery_check=checks.inspect, allocation=None):
     env = cls(*key[1:])
     env.ceiling = 100000
     g = HorizonFlight(env)
@@ -116,7 +121,7 @@ def planning(key, cls, a, seq, *, discovery_check=checks.inspect):
         totals.update({k: int(r[k]) for k in charged})
         if "forecast" in d:
             assert a == "R252" and totals["full"] and env.limit - i >= 2
-            win = investigate(env, g, d["forecast"], prior, r, totals)
+            win = investigate(env, g, d["forecast"], prior, r, totals, allocation=allocation)
             if win is not None:
                 np.testing.assert_allclose(win.nominal, expected, rtol=0, atol=1e-12)
         if int(r["full"]):
@@ -151,11 +156,13 @@ def planning(key, cls, a, seq, *, discovery_check=checks.inspect):
     return {k: totals[k] for k in FIELDS}
 
 
-def episode(key, cls, a, seq, *, discovery_check=checks.inspect):
+def episode(key, cls, a, seq, *, discovery_check=checks.inspect, allocation=None):
     outcome, error = replay(cls, *key[1:], a, seq)
     detail = {k: "" for k in FIELDS}
     if a in NAMP:
-        detail = planning(key, cls, a, seq, discovery_check=discovery_check)
+        detail = planning(
+            key, cls, a, seq, discovery_check=discovery_check, allocation=allocation
+        )
     else:
         width = int(a[1:]) * (2 if a[0] == "D" else 1)
         for i, r in enumerate(seq):

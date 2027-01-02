@@ -157,7 +157,7 @@ def pressure(env, g, candidates, late, left, **kwargs):
     )
 
 
-def search(env, g, current, bias, **kwargs):
+def search(env, g, current, bias, *, allocation=None, **kwargs):
     left = env.limit - env.steps
     mean = g.means(left)
     section = g.section(env.s, left)
@@ -188,7 +188,12 @@ def search(env, g, current, bias, **kwargs):
         prior = paths[0]
         if (
             prior.event > 0
-            and prior.gap >= (0.33 if section else 0.18)
+            and prior.gap
+            >= (
+                allocation.keep_gap(section, prior, left)
+                if allocation
+                else (0.33 if section else 0.18)
+            )
             and (prior.steps < left or g.margin(prior.state) >= 0.35)
         ):
             info["keep"] = True
@@ -199,6 +204,8 @@ def search(env, g, current, bias, **kwargs):
             before = len(paths)
             evaluate(refine(left, side, best.policy))
             info["extra"] = len(paths) - before
+    if allocation:
+        allocation.probe(paths, evaluate, info, left, side)
     hits = sorted((r for r in paths if r.event == 1), key=lambda r: -r.score)
     info.update(hits=len(hits), selected=-1, prior_hit=bool(current and paths[0].event > 0))
     if not hits:
@@ -278,7 +285,15 @@ class HorizonReview(ReserveReview):
             for key in ("oracle_samples", "batch_queries", "screen_calls"):
                 p.metrics[key] += n
 
-        best, log = search(env, g, p.feedback, bias, contains=p.window.contains, charge=charge)
+        best, log = search(
+            env,
+            g,
+            p.feedback,
+            bias,
+            allocation=getattr(self, "allocation", None),
+            contains=p.window.contains,
+            charge=charge,
+        )
         if best is None:
             p.skip_count = p.thresholds.skips
             decision = ProtectedReview.after_observation(self, p)

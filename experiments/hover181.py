@@ -61,11 +61,20 @@ def decide(e, p, rng, center, allowance):
     start = perf_counter()
     prev = None
     a = d = reason = None
+    fired = False
+
+    def on_deadline(*args):
+        # A NumPy ufunc may replace the asynchronous Deadline exception
+        # while comparing structured rows. Keep independent evidence of expiry.
+        nonlocal fired
+        fired = True
+        expired(*args)
+
     try:
         if allowance is not None:
             if allowance <= 0:
                 raise Deadline
-            prev = signal.signal(signal.SIGPROF, expired)
+            prev = signal.signal(signal.SIGPROF, on_deadline)
             signal.setitimer(signal.ITIMER_PROF, allowance)
         try:
             if p is None:
@@ -80,11 +89,15 @@ def decide(e, p, rng, center, allowance):
         reason = "cpu"
     except Exhausted:
         reason = "calls"
+    except TypeError as exc:
+        if not (fired and "Cannot compare structured arrays" in str(exc)):
+            raise
+        reason = "cpu"
     finally:
         if prev is not None:
             signal.signal(signal.SIGPROF, prev)
     duration = process_time() - cpu
-    if allowance is not None and duration > allowance:
+    if fired or (allowance is not None and duration > allowance):
         reason = "cpu"
     return a, d, center, reason, duration, perf_counter() - start
 

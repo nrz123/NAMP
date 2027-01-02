@@ -1,0 +1,7 @@
+group,n,changed,gained,lost,Lean_depth,Lean_span,Span_depth,Span_span,plain_hit,new_hit,long_action
+all,860,578,14,18,1,22,686,612,685,696,293
+extended,841,578,14,18,0,22,685,612,685,696,293
+direction,339,309,9,9,0,4,285,241,280,291,290
+same_direction,521,269,5,9,1,18,401,371,405,405,3
+first_action,293,293,9,9,0,4,254,216,247,257,293
+later,285,285,5,9,0,11,244,237,229,229,0
