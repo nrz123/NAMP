@@ -255,6 +255,8 @@ class GroupView(RegionView):
         item = Pair(*self.action(graph, i, row), variance)
         if not isclose(item.value, q, abs_tol=1e-10):
             raise ArithmeticError("signed channels disagree with action score")
+        if hasattr(graph, "blend_route"):
+            item = graph.blend_route(i, item)
         if self.pending is None:
             self.write_layer([(key, 1.0, item)], p)
         else:

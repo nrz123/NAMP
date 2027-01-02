@@ -185,6 +185,9 @@ class PrefixReview(HorizonReview):
         if not rows:
             return None
         base, k, scores = rank(rows)
+        if hasattr(self, "route_scores"):
+            scores = self.route_scores(p, rows, scores)
+            k = int(np.argmax(scores))
         best = self.samples_bank[rows[k][0]]
         u = best.path[0]
         p.audit["ready"] = dict(

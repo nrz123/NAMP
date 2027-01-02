@@ -22,7 +22,7 @@ class Route:
     score: float = 0.0
 
 
-def roll(env, g, starts, policies, winds, *, contains=None, charge=None):
+def roll(env, g, starts, policies, winds, *, contains=None, charge=None, cache=None):
     """Deduplicate identical physical inputs before adding each path's innovation."""
     paths = [Route(f, s) for s, f in zip(starts, policies, strict=True)]
     assert len(paths) == len(winds)
@@ -44,10 +44,24 @@ def roll(env, g, starts, policies, winds, *, contains=None, charge=None):
                 batch.append(r.state)
                 actions.append(u)
             sources.append(ids[k])
-        nominal = env.predict_many(batch, actions)
-        calls += len(batch)
-        if charge:
-            charge(len(batch))
+        if cache is None:
+            n = len(batch)
+            nominal = env.predict_many(batch, actions)
+        else:
+            # Cache only the pre-innovation state. The cache belongs to one
+            # control cycle and cannot carry a previous forecast forward.
+            missing = [i for k, i in ids.items() if k not in cache]
+            n = len(missing)
+            if n:
+                fresh = env.predict_many(
+                    [batch[i] for i in missing], [actions[i] for i in missing]
+                )
+                for i, y in zip(missing, fresh, strict=True):
+                    cache[batch[i].tobytes(), actions[i]] = y
+            nominal = np.asarray([cache[k] for k in ids])
+        calls += n
+        if charge and n:
+            charge(n)
         following = nominal[sources]
         g.kick(following, winds[active, t])
         keep = []
@@ -164,6 +178,8 @@ def search(env, g, current, bias, *, allocation=None, **kwargs):
     side = section[3] if section else 0.0
     used = {}
     paths = []
+    if getattr(allocation, "reuse", False):
+        kwargs["cache"] = {}
     info = dict(bias=float(bias), calls=0, checks=0, extra=0, keep=False, pressure=None)
 
     def evaluate(options):

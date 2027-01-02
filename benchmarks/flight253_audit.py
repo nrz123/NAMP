@@ -44,7 +44,7 @@ def shift_check(key):
     )
 
 
-def inspect(key, cls, seq, j, d, *, added=None, rerank=None):
+def inspect(key, cls, seq, j, d, *, added=None, rerank=None, adjust=None):
     env = cls(*key[1:])
     env.ceiling = 100000
     g = HorizonFlight(env)
@@ -109,6 +109,8 @@ def inspect(key, cls, seq, j, d, *, added=None, rerank=None):
         choices.append(fs[i].action(g, env.s))
         plain.append(v + 0.035 * a)
         aided.append(plain[-1] + 0.07 * b)
+    if adjust is not None:
+        aided = adjust(env, g, fs, d, aided)
     base, k = int(np.argmax(plain)), int(np.argmax(aided))
     assert (base, k) == (q["base"], q["choice"])
     assert q["changed"] == (choices[base] != choices[k])

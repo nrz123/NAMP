@@ -89,6 +89,12 @@ def decide(e, p, rng, center, allowance):
         reason = "cpu"
     except Exhausted:
         reason = "calls"
+    except ValueError as exc:
+        # SciPy may wrap an asynchronous interrupt during CSR construction.
+        # Ordinary conversion errors must remain visible.
+        if not (fired and isinstance(exc.__cause__, Deadline)):
+            raise
+        reason = "cpu"
     except TypeError as exc:
         if not (fired and "Cannot compare structured arrays" in str(exc)):
             raise
