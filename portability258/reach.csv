@@ -1,0 +1,9 @@
+group,n,changed,gained,lost,Pace_depth,Pace_span,Trust_depth,Trust_span,plain_hit,new_hit,segment_action
+all,868,271,2,3,703,631,697,629,724,721,22
+extended,844,271,2,3,698,628,692,626,723,720,22
+probes,749,271,2,3,603,535,597,533,634,631,22
+changed_law,509,271,2,3,423,382,417,380,420,417,22
+direction,24,21,1,1,16,14,15,15,20,17,18
+same_direction,844,250,1,2,687,617,682,614,704,704,4
+first_action,22,22,1,1,16,13,13,14,20,17,22
+later,249,249,1,2,219,204,217,203,209,210,0

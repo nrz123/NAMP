@@ -1,0 +1,7 @@
+stage,n,gained,lost,signed_branches,different_cell,stopped,matches,segment_calls,disputes,kept,vetoes,pressure_calls,plan_additions,adopted,no_hit
+all,960,7,10,2440,751,13,1676,3787,1423,730,674,51804,289,79,194
+unchanged,512,0,0,1120,355,7,758,1732,290,0,0,12428,68,26,99
+veto,407,6,9,1194,355,4,835,1860,1006,641,629,33310,184,44,84
+signed_hold,41,1,1,126,41,2,83,195,127,89,45,6066,37,9,11
+challenger,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+history,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0

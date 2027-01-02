@@ -212,7 +212,9 @@ def search(env, g, current, bias, *, allocation=None, **kwargs):
         return None, info
     best = hits[0]
     late = best.steps == left
-    if not info["keep"] and left >= 3 and best.steps > 1 and (best.gap < 0.22 or late):
+    if hasattr(allocation, "compare"):
+        best = allocation.compare(env, g, paths, current, hits, left, info, **kwargs)
+    elif not info["keep"] and left >= 3 and best.steps > 1 and (best.gap < 0.22 or late):
         rival = next((r for r in hits if r.first != best.first and r.steps > 1), None)
         candidates = [best, rival] if rival else [best]
         j, record = pressure(env, g, candidates, late and best.gap >= 0.22, left, **kwargs)
