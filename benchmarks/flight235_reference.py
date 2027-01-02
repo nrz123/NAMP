@@ -9,7 +9,10 @@ from namp.adaptive_routes import basic_policies
 from scenarios.flight_guidance import RouteGuidance
 
 
-def select(env, guidance, prior, policies=basic_policies):
+def select(env, guidance, prior, policies=basic_policies, *, horizon=None):
+    """Limit evaluation only. Preserve the deadlines used to generate each control."""
+    if horizon is not None and (type(horizon) is not int or horizon < 1):
+        raise ValueError("horizon must be a positive integer")
     choices = list(policies(guidance, env.s, env.limit - env.steps))
     if prior is not None:
         choices.insert(0, prior)
@@ -17,7 +20,8 @@ def select(env, guidance, prior, policies=basic_policies):
     for policy in dict.fromkeys(choices):
         x = env.s.copy()
         margin = 1.0
-        for i in range(policy.remaining):
+        depth = policy.remaining if horizon is None else min(horizon, policy.remaining)
+        for i in range(depth):
             x = env.predict(x, policy.action(guidance, x, i))
             margin = min(margin, guidance.clearance(x))
             event = env.event(x)

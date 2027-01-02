@@ -1,0 +1,9 @@
+arm,pairs,two_starts,same_first,both_toward,both_success
+R236-G,96,96,0,96,95
+short2,96,96,96,0,0
+short4,96,96,96,0,19
+short6,96,96,95,0,88
+delay2,96,96,96,0,74
+delay4,96,96,96,0,42
+reserve,96,96,32,51,92
+pool,96,96,0,96,96

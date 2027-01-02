@@ -1,0 +1,14 @@
+reference,comparison,episodes,both,gained,lost,neither,net_better_seeds,net_worse_seeds,net_tied_seeds
+short2,R236-G,192,0,191,0,1,16,0,0
+short4,R236-G,192,86,105,1,0,16,0,0
+short6,R236-G,192,183,8,1,0,6,0,10
+delay2,R236-G,192,158,33,1,0,14,0,2
+delay4,R236-G,192,91,100,0,1,16,0,0
+reserve,R236-G,192,187,4,1,0,4,1,11
+pool,R236-G,192,191,0,1,0,0,1,15
+short2,short4,192,0,87,0,105,16,0,0
+short4,short6,192,83,101,4,4,16,0,0
+short6,reserve,192,180,8,4,0,5,2,9
+delay2,reserve,192,158,30,1,3,14,0,2
+delay4,reserve,192,89,99,2,2,16,0,0
+reserve,pool,192,188,4,0,0,4,0,12
