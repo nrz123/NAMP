@@ -1,0 +1,9 @@
+scope,reference,comparison,method,n,cuts,old,new,rescued,lost,old_post,new_post
+primary,R245,R246,first,256,0,250,249,1,2,5,6
+primary,R245,R246,both_finished,256,0,250,249,1,2,5,6
+primary,R245,R246,all_finished,256,0,250,249,1,2,5,6
+primary,R245,R246,substituted,256,0,250,249,1,2,5,6
+replication,R245,R246,first,256,1,245,243,7,9,8,10
+replication,R245,R246,both_finished,255,0,244,243,7,8,8,10
+replication,R245,R246,all_finished,255,0,244,243,7,8,8,10
+replication,R245,R246,substituted,256,0,245,244,7,8,8,10

@@ -80,9 +80,12 @@ class AdaptivePassage(SampledPassage):
             self.checked.append((*face, entry[-1]))
             yield entry
 
+    def initial_faces(self, planner, point, exp, faces):
+        return super().sample_faces(planner, point, exp, faces)
+
     def sample_faces(self, planner, point, exp, faces):
         self.checked = []
-        rows = super().sample_faces(planner, point, exp, faces)
+        rows = self.initial_faces(planner, point, exp, faces)
         if self.spent >= planner.refinement_cap:
             return rows
         # Resolve a split vote before spending on apparent dead ends. If a

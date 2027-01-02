@@ -1,0 +1,5 @@
+scene,seed,task,arm,step,alert,at,gap,slack,switched,regional,rank,adjustment,selected,calls
+gust-1,268142,forward,R245,1,0,,,,0,1,0,-0.0567469891589731,,21
+gust-1,268142,forward,R245,4,0,,,,0,1,1,-0.027436190299402478,,11
+gust-1,268142,forward,R246,1,0,,,,0,1,0,-0.04485507570297157,,21
+gust-1,268142,forward,R246,4,0,,,,0,1,4,-0.015176736882649165,,13

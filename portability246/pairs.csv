@@ -1,0 +1,513 @@
+scene,seed,task,reference,comparison,before,after,cut,gain,action_step,policy_step,first_alert,earlier_search,lead,alert_lead,old_action,new_action
+bank+1,267101,forward,R245,R246,success,success,0,0,0,0,0,0,0,0,,
+bank+1,267101,still,R245,R246,success,success,0,0,0,0,0,0,0,0,,
+bank+1,267102,forward,R245,R246,success,success,0,0,0,0,0,0,0,0,,
+bank+1,267102,still,R245,R246,success,success,0,0,0,0,0,0,0,0,,
+bank+1,267103,forward,R245,R246,success,success,0,0,0,0,0,0,0,0,,
+bank+1,267103,still,R245,R246,success,success,0,0,0,0,0,0,0,0,,
+bank+1,267104,forward,R245,R246,success,success,0,0,0,0,0,0,0,0,,
+bank+1,267104,still,R245,R246,success,success,0,0,0,0,0,0,0,0,,
+bank+1,267105,forward,R245,R246,success,success,0,0,0,0,0,0,0,0,,
+bank+1,267105,still,R245,R246,success,success,0,0,0,0,0,0,0,0,,
+bank+1,267106,forward,R245,R246,success,success,0,0,0,0,0,0,0,0,,
+bank+1,267106,still,R245,R246,success,success,0,0,0,0,0,0,0,0,,
+bank+1,267107,forward,R245,R246,success,success,0,0,0,0,0,0,0,0,,
+bank+1,267107,still,R245,R246,success,success,0,0,0,0,0,0,0,0,,
+bank+1,267108,forward,R245,R246,success,success,0,0,0,0,0,0,0,0,,
+bank+1,267108,still,R245,R246,success,success,0,0,0,0,0,0,0,0,,
+bank+1,267109,forward,R245,R246,success,success,0,0,0,0,0,0,0,0,,
+bank+1,267109,still,R245,R246,success,success,0,0,0,0,0,0,0,0,,
+bank+1,267110,forward,R245,R246,success,success,0,0,0,0,0,0,0,0,,
+bank+1,267110,still,R245,R246,success,success,0,0,0,0,0,0,0,0,,
+bank+1,267111,forward,R245,R246,success,success,0,0,0,0,0,0,0,0,,
+bank+1,267111,still,R245,R246,success,success,0,0,0,0,0,0,0,0,,
+bank+1,267112,forward,R245,R246,success,success,0,0,0,0,0,0,0,0,,
+bank+1,267112,still,R245,R246,success,success,0,0,0,0,0,0,0,0,,
+bank+1,267113,forward,R245,R246,success,success,0,0,0,0,0,0,0,0,,
+bank+1,267113,still,R245,R246,success,success,0,0,0,0,0,0,0,0,,
+bank+1,267114,forward,R245,R246,success,success,0,0,0,0,0,0,0,0,,
+bank+1,267114,still,R245,R246,success,success,0,0,0,0,0,0,0,0,,
+bank+1,267115,forward,R245,R246,success,success,0,0,0,0,0,0,0,0,,
+bank+1,267115,still,R245,R246,success,success,0,0,0,0,0,0,0,0,,
+bank+1,267116,forward,R245,R246,success,success,0,0,0,0,0,0,0,0,,
+bank+1,267116,still,R245,R246,success,success,0,0,0,0,0,0,0,0,,
+bank-1,267101,forward,R245,R246,success,success,0,0,0,0,0,0,0,0,,
+bank-1,267101,still,R245,R246,success,success,0,0,0,0,0,0,0,0,,
+bank-1,267102,forward,R245,R246,success,success,0,0,0,0,0,0,0,0,,
+bank-1,267102,still,R245,R246,success,success,0,0,0,0,0,0,0,0,,
+bank-1,267103,forward,R245,R246,success,success,0,0,0,0,0,0,0,0,,
+bank-1,267103,still,R245,R246,success,success,0,0,0,0,0,0,0,0,,
+bank-1,267104,forward,R245,R246,success,success,0,0,0,0,0,0,0,0,,
+bank-1,267104,still,R245,R246,success,success,0,0,0,0,0,0,0,0,,
+bank-1,267105,forward,R245,R246,success,success,0,0,0,0,0,0,0,0,,
+bank-1,267105,still,R245,R246,success,success,0,0,0,0,0,0,0,0,,
+bank-1,267106,forward,R245,R246,success,success,0,0,0,0,0,0,0,0,,
+bank-1,267106,still,R245,R246,success,success,0,0,0,0,0,0,0,0,,
+bank-1,267107,forward,R245,R246,success,success,0,0,0,0,0,0,0,0,,
+bank-1,267107,still,R245,R246,success,success,0,0,0,0,0,0,0,0,,
+bank-1,267108,forward,R245,R246,success,success,0,0,0,0,0,0,0,0,,
+bank-1,267108,still,R245,R246,success,success,0,0,0,0,0,0,0,0,,
+bank-1,267109,forward,R245,R246,success,success,0,0,0,0,0,0,0,0,,
+bank-1,267109,still,R245,R246,success,success,0,0,0,0,0,0,0,0,,
+bank-1,267110,forward,R245,R246,success,success,0,0,0,0,0,0,0,0,,
+bank-1,267110,still,R245,R246,success,success,0,0,0,0,0,0,0,0,,
+bank-1,267111,forward,R245,R246,success,success,0,0,0,0,0,0,0,0,,
+bank-1,267111,still,R245,R246,success,success,0,0,0,0,0,0,0,0,,
+bank-1,267112,forward,R245,R246,success,success,0,0,0,0,0,0,0,0,,
+bank-1,267112,still,R245,R246,success,success,0,0,0,0,0,0,0,0,,
+bank-1,267113,forward,R245,R246,success,success,0,0,0,0,0,0,0,0,,
+bank-1,267113,still,R245,R246,success,success,0,0,0,0,0,0,0,0,,
+bank-1,267114,forward,R245,R246,success,success,0,0,0,0,0,0,0,0,,
+bank-1,267114,still,R245,R246,success,success,0,0,0,0,0,0,0,0,,
+bank-1,267115,forward,R245,R246,success,success,0,0,0,0,0,0,0,0,,
+bank-1,267115,still,R245,R246,success,success,0,0,0,0,0,0,0,0,,
+bank-1,267116,forward,R245,R246,success,success,0,0,0,0,0,0,0,0,,
+bank-1,267116,still,R245,R246,success,success,0,0,0,0,0,0,0,0,,
+gust+1,267101,forward,R245,R246,success,limit,0,-1,1,0,0,0,0,0,0.0440087 0.0395082 -0.5435335 0.0,0.0 0.0 0.0 1.0
+gust+1,267101,still,R245,R246,success,success,0,0,0,0,0,0,0,0,,
+gust+1,267102,forward,R245,R246,post,post,0,0,5,0,0,0,2,0,1.0 0.0 0.0 0.0,1.0 0.0 1.0 -1.0
+gust+1,267102,still,R245,R246,success,success,0,0,0,0,7,0,0,0,,
+gust+1,267103,forward,R245,R246,success,success,0,0,1,1,0,0,0,0,-0.0121797 -0.0564414 0.7435583 0.0,-0.0242949 0.5230625 0.0943669 0.0
+gust+1,267103,still,R245,R246,success,success,0,0,0,0,10,0,0,0,,
+gust+1,267104,forward,R245,R246,success,success,0,0,1,1,0,0,0,0,-0.029705 -0.7093675 0.028439 0.0,-0.0264538 -0.3643802 -0.0162369 0.0
+gust+1,267104,still,R245,R246,success,success,0,0,0,0,8,0,0,0,,
+gust+1,267105,forward,R245,R246,success,success,0,0,7,7,0,0,0,0,0.1621853 -0.2298266 0.0209823 0.0,-0.0 -1.0 -0.0 -0.0
+gust+1,267105,still,R245,R246,success,success,0,0,11,11,8,0,0,0,-1.0 -0.0 -0.0 -0.0,-0.4994792 0.0 0.0 0.0
+gust+1,267106,forward,R245,R246,success,post,0,-1,1,1,0,0,0,0,-0.0 -0.0 -1.0 -0.0,0.003058 0.0170639 -0.7365145 0.0
+gust+1,267106,still,R245,R246,success,success,0,0,0,0,8,0,0,0,,
+gust+1,267107,forward,R245,R246,success,success,0,0,0,0,0,0,0,0,,
+gust+1,267107,still,R245,R246,success,success,0,0,8,8,0,0,0,0,-0.0 -1.0 -0.0 -0.0,-0.0029898 -0.0927811 -0.3142267 0.0
+gust+1,267108,forward,R245,R246,success,success,0,0,1,1,0,0,0,0,-0.0418772 0.0307034 -0.5757561 0.0,-0.0169375 0.378946 0.0359209 0.0
+gust+1,267108,still,R245,R246,success,success,0,0,0,0,5,0,0,0,,
+gust+1,267109,forward,R245,R246,success,success,0,0,0,0,0,0,0,0,,
+gust+1,267109,still,R245,R246,success,success,0,0,0,0,6,0,0,0,,
+gust+1,267110,forward,R245,R246,success,success,0,0,0,0,4,0,0,0,,
+gust+1,267110,still,R245,R246,success,success,0,0,0,0,7,0,0,0,,
+gust+1,267111,forward,R245,R246,success,success,0,0,6,0,6,0,0,0,0.0 0.0 0.0 0.0,1.0 0.0 0.0 0.0
+gust+1,267111,still,R245,R246,success,success,0,0,0,0,8,0,0,0,,
+gust+1,267112,forward,R245,R246,success,success,0,0,0,0,7,0,0,0,,
+gust+1,267112,still,R245,R246,success,success,0,0,0,0,8,0,0,0,,
+gust+1,267113,forward,R245,R246,success,success,0,0,2,1,0,0,0,0,-1.0 -0.0 -0.0 -0.0,0.079982 -0.2469562 0.034858 0.0
+gust+1,267113,still,R245,R246,success,success,0,0,0,0,7,0,0,0,,
+gust+1,267114,forward,R245,R246,success,success,0,0,0,0,6,0,0,0,,
+gust+1,267114,still,R245,R246,success,success,0,0,9,9,9,0,0,0,-0.0 -1.0 -0.0 -0.0,-0.0471822 -0.6647803 -0.3941202 0.0
+gust+1,267115,forward,R245,R246,success,success,0,0,0,0,6,0,0,0,,
+gust+1,267115,still,R245,R246,success,success,0,0,0,0,7,0,0,0,,
+gust+1,267116,forward,R245,R246,success,success,0,0,0,0,5,0,0,0,,
+gust+1,267116,still,R245,R246,success,success,0,0,0,0,0,0,0,0,,
+gust+1,268101,forward,R245,R246,success,limit,0,-1,1,1,0,0,0,0,-0.0447763 0.0192001 -0.5550994 0.0,-0.0205581 0.3747319 0.0457747 0.0
+gust+1,268101,still,R245,R246,success,success,0,0,0,0,6,0,0,0,,
+gust+1,268102,forward,R245,R246,success,success,0,0,0,0,7,0,0,0,,
+gust+1,268102,still,R245,R246,success,success,0,0,0,0,7,0,0,0,,
+gust+1,268103,forward,R245,R246,success,success,0,0,0,0,4,0,0,0,,
+gust+1,268103,still,R245,R246,success,success,0,0,1,1,0,0,0,0,0.0046725 0.2828683 0.9173797 0.0,0.0034609 0.3636817 0.6921512 0.0
+gust+1,268104,forward,R245,R246,success,success,0,0,5,5,5,0,0,0,0.1153699 0.4939462 -0.1688206 0.0,-0.0 -1.0 -0.0 -0.0
+gust+1,268104,still,R245,R246,success,success,0,0,1,1,0,0,0,0,0.0012118 -0.0108169 0.6351903 0.0,0.000224 -0.7030333 0.3691746 0.0
+gust+1,268105,forward,R245,R246,success,success,0,0,4,0,4,0,0,0,-0.034393 0.3978294 0.4086606 0.0,0.0 0.0 0.0 0.0
+gust+1,268105,still,R245,R246,success,success,0,0,1,1,0,0,0,0,0.0 0.0 1.0 0.0,0.0008412 -0.6982747 0.3735985 0.0
+gust+1,268106,forward,R245,R246,success,success,0,0,1,0,0,0,0,0,-0.5 -0.5 0.0 0.0,-0.0144783 -0.0591169 -0.0403134 0.0
+gust+1,268106,still,R245,R246,success,success,0,0,0,0,6,0,0,0,,
+gust+1,268107,forward,R245,R246,post,success,0,1,2,0,0,0,8,0,0.1533298 -0.0240932 -0.6574377 0.0,-0.0 -0.0 -0.0 -1.0
+gust+1,268107,still,R245,R246,success,success,0,0,8,8,0,0,0,0,0.1415413 0.2740518 0.920052 0.0,0.0 0.0 1.0 0.0
+gust+1,268108,forward,R245,R246,post,success,0,1,3,0,0,0,7,0,0.0 0.0 0.0 1.0,-0.0324988 -0.2309409 -0.3936699 0.0
+gust+1,268108,still,R245,R246,success,success,0,0,0,0,6,0,0,0,,
+gust+1,268109,forward,R245,R246,success,success,0,0,1,1,0,0,0,0,0.0127206 0.3895972 -0.005668 0.0,0.013467 0.7263531 -0.0054862 0.0
+gust+1,268109,still,R245,R246,success,success,0,0,0,0,0,0,0,0,,
+gust+1,268110,forward,R245,R246,success,success,0,0,4,4,3,0,0,0,0.248404 -0.322285 0.6437604 0.0,0.2673085 -0.2749405 0.9197868 0.0
+gust+1,268110,still,R245,R246,success,success,0,0,0,0,6,0,0,0,,
+gust+1,268111,forward,R245,R246,success,success,0,0,1,1,0,0,0,0,-0.0258294 -0.0027586 0.7419182 0.0,0.0 0.0 1.0 0.0
+gust+1,268111,still,R245,R246,success,success,0,0,9,9,8,0,0,0,0.2122246 0.2739766 -0.2220089 0.0,-0.0 -0.0 -0.0 -1.0
+gust+1,268112,forward,R245,R246,success,success,0,0,0,0,5,0,0,0,,
+gust+1,268112,still,R245,R246,success,success,0,0,1,1,0,0,0,0,0.0083624 -0.6902766 0.3514852 0.0,0.0 0.0 1.0 0.0
+gust+1,268113,forward,R245,R246,success,success,0,0,1,0,0,0,0,0,0.0 0.0 0.0 0.0,-0.0 -0.0 -0.0 -1.0
+gust+1,268113,still,R245,R246,success,success,0,0,0,0,7,0,0,0,,
+gust+1,268114,forward,R245,R246,success,success,0,0,0,0,0,0,0,0,,
+gust+1,268114,still,R245,R246,success,success,0,0,11,0,5,0,0,0,0.0 0.0 0.0 0.0,0.0 0.0 0.0 1.0
+gust+1,268115,forward,R245,R246,success,success,0,0,1,1,0,0,0,0,-0.0 -1.0 -0.0 -0.0,0.00279 -0.0341395 -0.7272885 0.0
+gust+1,268115,still,R245,R246,success,success,0,0,0,0,8,0,0,0,,
+gust+1,268116,forward,R245,R246,success,success,0,0,4,0,4,0,0,0,0.0 0.0 0.0 0.0,0.0 -1.3e-06 0.0 0.0
+gust+1,268116,still,R245,R246,success,success,0,0,1,1,0,0,0,0,-0.0 -0.0 -1.0 -0.0,0.006376 0.6849794 -0.3656634 0.0
+gust+1,268117,forward,R245,R246,success,success,0,0,0,0,0,0,0,0,,
+gust+1,268117,still,R245,R246,success,success,0,0,0,0,7,0,0,0,,
+gust+1,268118,forward,R245,R246,success,success,0,0,5,5,0,0,0,0,-0.0347403 0.108279 0.3796844 0.0,1.0 1.0 1.0 -1.0
+gust+1,268118,still,R245,R246,success,success,0,0,0,0,8,0,0,0,,
+gust+1,268119,forward,R245,R246,success,success,0,0,0,0,4,0,0,0,,
+gust+1,268119,still,R245,R246,success,success,0,0,1,1,0,0,0,0,0.001955 0.2872052 0.9160312 0.0,0.0010322 0.3712605 0.697366 0.0
+gust+1,268120,forward,R245,R246,success,success,0,0,0,0,7,0,0,0,,
+gust+1,268120,still,R245,R246,success,success,0,0,1,1,0,0,0,0,0.0126128 -0.683944 0.349625 0.0,1.0 1.0 1.0 1.0
+gust+1,268121,forward,R245,R246,success,success,0,0,0,0,7,0,0,0,,
+gust+1,268121,still,R245,R246,success,success,0,0,0,0,7,0,0,0,,
+gust+1,268122,forward,R245,R246,success,success,0,0,0,0,5,0,0,0,,
+gust+1,268122,still,R245,R246,success,success,0,0,7,7,7,0,0,0,0.1336233 -0.262583 0.0178862 0.0,1.0 0.6584543 0.6584543 -0.6584543
+gust+1,268123,forward,R245,R246,success,success,0,0,0,0,0,0,0,0,,
+gust+1,268123,still,R245,R246,success,success,0,0,0,0,8,0,0,0,,
+gust+1,268124,forward,R245,R246,success,success,0,0,0,0,7,0,0,0,,
+gust+1,268124,still,R245,R246,success,post,0,-1,12,12,8,0,0,0,1.0 0.0 0.0 0.0,0.133753 -0.0859304 -0.213714 0.0
+gust+1,268125,forward,R245,R246,success,success,0,0,0,0,6,0,0,0,,
+gust+1,268125,still,R245,R246,success,success,0,0,0,0,9,0,0,0,,
+gust+1,268126,forward,R245,R246,success,success,0,0,0,0,0,0,0,0,,
+gust+1,268126,still,R245,R246,success,success,0,0,6,0,0,0,0,0,0.3489425 0.2565837 0.5657619 0.0,0.0 0.0 0.0 0.0
+gust+1,268127,forward,R245,R246,success,success,0,0,1,1,0,0,0,0,-0.0166465 0.0094975 0.7204463 0.0,-0.0180569 0.0098117 0.3788998 0.0
+gust+1,268127,still,R245,R246,success,success,0,0,0,0,8,0,0,0,,
+gust+1,268128,forward,R245,R246,limit,success,0,1,1,0,0,0,0,0,0.0 0.0 1.0 0.0,0.004681 -0.0801674 0.5685693 0.0
+gust+1,268128,still,R245,R246,success,success,0,0,0,0,8,0,0,0,,
+gust+1,268129,forward,R245,R246,success,success,0,0,1,1,0,0,0,0,-0.3236655 -0.3526689 0.0 0.0,-0.0048514 -0.7445703 -0.0261549 0.0
+gust+1,268129,still,R245,R246,boundary,success,0,1,1,1,0,0,0,0,0.0 0.0 1.0 0.0,0.0017156 -0.694841 0.3748634 0.0
+gust+1,268130,forward,R245,R246,success,success,0,0,2,2,0,0,0,0,0.0835723 -0.0390172 0.3745083 0.0,0.1195439 -0.0316533 -0.3689974 0.0
+gust+1,268130,still,R245,R246,success,success,0,0,0,0,8,0,0,0,,
+gust+1,268131,forward,R245,R246,success,success,0,0,1,1,0,0,0,0,0.030319 -0.5324018 -0.0885108 0.0,0.0164694 0.010079 -0.7407968 0.0
+gust+1,268131,still,R245,R246,success,success,0,0,0,0,7,0,0,0,,
+gust+1,268132,forward,R245,R246,success,success,0,0,1,1,0,0,0,0,0.0608396 0.033322 -0.545519 0.0,0.0348594 0.3731553 0.0388195 0.0
+gust+1,268132,still,R245,R246,success,success,0,0,0,0,7,0,0,0,,
+gust+1,268133,forward,R245,R246,success,post,0,-1,1,1,0,0,0,0,0.0322253 0.7123654 0.0508316 0.0,-0.0 -0.0 -1.0 -0.0
+gust+1,268133,still,R245,R246,success,success,0,0,7,7,0,0,0,0,0.1409187 0.5797516 -0.2637044 0.0,0.1372543 -0.0874274 -0.1637909 0.0
+gust+1,268134,forward,R245,R246,success,success,0,0,3,3,0,0,0,0,0.1484748 0.4137643 -0.2819189 0.0,0.0 0.0 1.0 0.0
+gust+1,268134,still,R245,R246,success,success,0,0,1,1,0,0,0,0,0.0 0.0 1.0 0.0,0.0057202 0.3772144 0.6851931 0.0
+gust+1,268135,forward,R245,R246,success,success,0,0,1,1,0,0,0,0,0.0618977 0.5248346 -0.0031501 0.0,-1.0 -0.0 -0.0 -0.0
+gust+1,268135,still,R245,R246,success,success,0,0,0,0,0,0,0,0,,
+gust+1,268136,forward,R245,R246,success,success,0,0,0,0,5,0,0,0,,
+gust+1,268136,still,R245,R246,success,success,0,0,1,1,0,0,0,0,0.0 0.0 1.0 0.0,0.0062146 -0.7007073 0.349146 0.0
+gust+1,268137,forward,R245,R246,success,success,0,0,3,0,0,0,0,0,1.0 0.0 0.0 0.0,0.1836036 -0.5127736 0.095677 0.0
+gust+1,268137,still,R245,R246,success,success,0,0,1,1,0,0,0,0,0.0 0.0 1.0 0.0,0.0025176 -0.6934569 0.3790698 0.0
+gust+1,268138,forward,R245,R246,success,success,0,0,0,0,5,0,0,0,,
+gust+1,268138,still,R245,R246,success,success,0,0,0,0,7,0,0,0,,
+gust+1,268139,forward,R245,R246,success,success,0,0,0,0,6,0,0,0,,
+gust+1,268139,still,R245,R246,success,success,0,0,0,0,7,0,0,0,,
+gust+1,268140,forward,R245,R246,success,success,0,0,6,6,5,0,0,0,0.0 0.0 1.0 0.0,-1.0 -0.0 -0.0 -0.0
+gust+1,268140,still,R245,R246,success,success,0,0,0,0,0,0,0,0,,
+gust+1,268141,forward,R245,R246,success,success,0,0,1,1,0,0,0,0,-0.0300254 0.3576439 -0.0416772 0.0,-0.0290529 0.7029652 -0.040378 0.0
+gust+1,268141,still,R245,R246,success,success,0,0,1,1,0,0,0,0,0.0022416 0.6972987 -0.3828848 0.0,-0.0 -0.0 -1.0 -0.0
+gust+1,268142,forward,R245,R246,success,success,0,0,0,0,4,0,0,0,,
+gust+1,268142,still,R245,R246,success,success,0,0,0,0,8,0,0,0,,
+gust+1,268143,forward,R245,R246,success,success,0,0,7,7,5,0,0,0,0.2487315 -0.0264823 -0.8195723 0.0,1.0 -1.0 -1.0 1.0
+gust+1,268143,still,R245,R246,success,success,0,0,0,0,7,0,0,0,,
+gust+1,268144,forward,R245,R246,success,success,0,0,1,1,0,0,0,0,0.011437 -0.7369506 0.0245166 0.0,1.0 -1.0 1.0 -1.0
+gust+1,268144,still,R245,R246,success,success,0,0,0,0,10,0,0,0,,
+gust+1,268145,forward,R245,R246,success,success,0,0,1,1,0,0,0,0,-0.0 -0.0 -0.0 -1.0,0.0101052 -0.3500661 -0.0343404 0.0
+gust+1,268145,still,R245,R246,success,success,0,0,1,1,0,0,0,0,0.0 0.0 1.0 0.0,0.0065823 -0.7116992 0.3473039 0.0
+gust+1,268146,forward,R245,R246,success,success,0,0,5,5,5,0,0,0,0.0623271 -0.0624097 0.159028 0.0,-0.0 -1.0 -0.0 -0.0
+gust+1,268146,still,R245,R246,success,success,0,0,0,0,7,0,0,0,,
+gust+1,268147,forward,R245,R246,success,success,0,0,0,0,5,0,0,0,,
+gust+1,268147,still,R245,R246,success,success,0,0,0,0,0,0,0,0,,
+gust+1,268148,forward,R245,R246,success,success,0,0,3,0,0,0,0,0,0.0 -0.3210812 0.0 -0.3578377,-0.0 -0.0 -0.0 -1.0
+gust+1,268148,still,R245,R246,success,success,0,0,0,0,7,0,0,0,,
+gust+1,268149,forward,R245,R246,success,success,0,0,11,0,6,0,0,0,-0.4761792 0.0 0.0 0.0,-0.4939258 0.0 0.0 0.0
+gust+1,268149,still,R245,R246,success,success,0,0,0,0,9,0,0,0,,
+gust+1,268150,forward,R245,R246,success,success,0,0,2,0,0,0,0,0,0.2188487 0.4481933 -0.1727419 0.0,0.1902962 -0.0060575 -0.1019558 0.0
+gust+1,268150,still,R245,R246,success,success,0,0,0,0,8,0,0,0,,
+gust+1,268151,forward,R245,R246,success,success,0,0,1,1,0,0,0,0,0.0257314 -0.0262257 0.3658228 0.0,0.0 1.0 0.0 0.0
+gust+1,268151,still,R245,R246,success,success,0,0,0,0,0,0,0,0,,
+gust+1,268152,forward,R245,R246,success,success,0,0,8,0,5,0,0,0,1.0 1.0 1.0 1.0,1.0 1.0 1.0 -1.0
+gust+1,268152,still,R245,R246,success,success,0,0,0,0,7,0,0,0,,
+gust+1,268153,forward,R245,R246,success,success,0,0,0,0,6,0,0,0,,
+gust+1,268153,still,R245,R246,success,success,0,0,0,0,7,0,0,0,,
+gust+1,268154,forward,R245,R246,success,success,0,0,1,1,0,0,0,0,0.0044632 0.0545855 -0.3519404 0.0,0.008045 0.0529263 -0.6937315 0.0
+gust+1,268154,still,R245,R246,success,success,0,0,0,0,7,0,0,0,,
+gust+1,268155,forward,R245,R246,success,success,0,0,1,1,0,0,0,0,-0.0273406 -0.0063395 -0.7072964 0.0,-0.0262669 -0.0065449 -0.3631302 0.0
+gust+1,268155,still,R245,R246,success,success,0,0,0,0,8,0,0,0,,
+gust+1,268156,forward,R245,R246,success,success,0,0,0,0,5,0,0,0,,
+gust+1,268156,still,R245,R246,success,success,0,0,8,8,6,0,0,0,-1.0 -0.0 -0.0 -0.0,-0.0 -0.0 -0.0 -1.0
+gust+1,268157,forward,R245,R246,success,post,0,-1,1,0,0,0,0,0,0.0150198 0.052208 -0.0497783 0.0,-0.0 -0.0 -1.0 -0.0
+gust+1,268157,still,R245,R246,success,success,0,0,0,0,0,0,0,0,,
+gust+1,268158,forward,R245,R246,success,success,0,0,4,0,4,0,0,0,0.0 0.0 0.0 0.0,0.104803 -0.0794148 -0.3953404 0.0
+gust+1,268158,still,R245,R246,success,success,0,0,0,0,0,0,0,0,,
+gust+1,268159,forward,R245,R246,success,success,0,0,1,0,0,0,0,0,-0.0 -0.0 -0.0 -1.0,0.0 1.0 0.0 0.0
+gust+1,268159,still,R245,R246,success,success,0,0,0,0,7,0,0,0,,
+gust+1,268160,forward,R245,R246,success,success,0,0,11,11,9,0,0,0,0.1193851 0.9563142 -0.084043 0.0,1.0 1.0 -1.0 1.0
+gust+1,268160,still,R245,R246,success,success,0,0,1,1,0,0,0,0,0.0 0.0 1.0 0.0,0.0064712 -0.7132495 0.3478272 0.0
+gust+1,268161,forward,R245,R246,success,success,0,0,1,1,0,0,0,0,0.0096514 -0.0844142 0.6010827 0.0,0.0036463 -0.9598058 0.0193093 0.0
+gust+1,268161,still,R245,R246,success,success,0,0,0,0,8,0,0,0,,
+gust+1,268162,forward,R245,R246,success,post,0,-1,1,1,0,0,0,0,0.0376331 0.0326674 -0.3337173 0.0,0.679771 -0.3246827 -0.3246827 -0.6449117
+gust+1,268162,still,R245,R246,success,success,0,0,0,0,7,0,0,0,,
+gust+1,268163,forward,R245,R246,success,success,0,0,1,0,0,0,0,0,-1.0 -0.0 -0.0 -0.0,0.0195854 0.0057791 0.0112015 0.0
+gust+1,268163,still,R245,R246,success,success,0,0,0,0,6,0,0,0,,
+gust+1,268164,forward,R245,R246,success,success,0,0,0,0,4,0,0,0,,
+gust+1,268164,still,R245,R246,success,success,0,0,0,0,7,0,0,0,,
+gust-1,267101,forward,R245,R246,success,success,0,0,9,9,7,0,0,0,1.0 -1.0 -1.0 1.0,0.1925082 -0.5274851 -0.8020969 0.0
+gust-1,267101,still,R245,R246,success,success,0,0,0,0,10,0,0,0,,
+gust-1,267102,forward,R245,R246,limit,success,0,1,1,1,0,0,0,0,0.0 0.0 0.0 1.0,0.0164825 -0.047227 -0.3482211 0.0
+gust-1,267102,still,R245,R246,success,success,0,0,0,0,0,0,0,0,,
+gust-1,267103,forward,R245,R246,success,success,0,0,0,0,7,0,0,0,,
+gust-1,267103,still,R245,R246,success,success,0,0,0,0,7,0,0,0,,
+gust-1,267104,forward,R245,R246,success,success,0,0,0,0,5,0,0,0,,
+gust-1,267104,still,R245,R246,success,success,0,0,0,0,8,0,0,0,,
+gust-1,267105,forward,R245,R246,post,post,0,0,7,7,6,0,3,0,-0.0 -1.0 -0.0 -0.0,0.2940689 -0.9490816 -0.1443752 0.0
+gust-1,267105,still,R245,R246,post,post,0,0,0,0,9,0,0,0,,
+gust-1,267106,forward,R245,R246,success,success,0,0,0,0,6,0,0,0,,
+gust-1,267106,still,R245,R246,success,success,0,0,1,0,0,0,0,0,1.0 1.0 1.0 1.0,0.0 0.0 1.0 0.0
+gust-1,267107,forward,R245,R246,success,success,0,0,10,9,7,0,0,0,0.133613 -0.1439468 -0.1725002 0.0,0.1118906 -0.3141048 0.1708477 0.0
+gust-1,267107,still,R245,R246,success,success,0,0,0,0,9,0,0,0,,
+gust-1,267108,forward,R245,R246,success,success,0,0,0,0,3,0,0,0,,
+gust-1,267108,still,R245,R246,success,success,0,0,0,0,5,0,0,0,,
+gust-1,267109,forward,R245,R246,success,success,0,0,0,0,3,0,0,0,,
+gust-1,267109,still,R245,R246,post,post,0,0,0,0,6,0,0,0,,
+gust-1,267110,forward,R245,R246,success,success,0,0,0,0,4,0,0,0,,
+gust-1,267110,still,R245,R246,success,success,0,0,0,0,7,0,0,0,,
+gust-1,267111,forward,R245,R246,success,success,0,0,10,0,7,0,0,0,0.0 0.0 1.0 0.0,0.161159 -0.151868 0.8058139 0.0
+gust-1,267111,still,R245,R246,success,success,0,0,8,8,7,0,0,0,0.185835 0.2075207 0.9373021 0.0,0.1792962 0.4722124 0.5302107 0.0
+gust-1,267112,forward,R245,R246,success,success,0,0,1,1,0,0,0,0,0.0120528 0.3617495 -0.0173237 0.0,0.0067149 -0.7030047 0.0265424 0.0
+gust-1,267112,still,R245,R246,success,success,0,0,0,0,9,0,0,0,,
+gust-1,267113,forward,R245,R246,success,success,0,0,0,0,6,0,0,0,,
+gust-1,267113,still,R245,R246,success,success,0,0,0,0,9,0,0,0,,
+gust-1,267114,forward,R245,R246,success,success,0,0,0,0,6,0,0,0,,
+gust-1,267114,still,R245,R246,success,success,0,0,1,1,0,0,0,0,0.0 0.0 1.0 0.0,0.0101769 -0.3568818 0.6825817 0.0
+gust-1,267115,forward,R245,R246,success,success,0,0,1,0,0,0,0,0,0.0249708 0.0165905 0.7337262 0.0,0.0295129 -0.0205986 0.959779 0.0
+gust-1,267115,still,R245,R246,success,success,0,0,0,0,7,0,0,0,,
+gust-1,267116,forward,R245,R246,success,success,0,0,0,0,5,0,0,0,,
+gust-1,267116,still,R245,R246,success,success,0,0,10,10,6,0,0,0,0.0 1.0 0.0 0.0,0.1371719 0.9402093 0.1939237 0.0
+gust-1,268101,forward,R245,R246,post,post,0,0,1,1,0,0,7,0,-0.0183472 -0.3577537 0.0458229 0.0,-0.0 -0.0 -0.0 -1.0
+gust-1,268101,still,R245,R246,success,success,0,0,0,0,6,0,0,0,,
+gust-1,268102,forward,R245,R246,success,success,0,0,1,1,0,0,0,0,-0.009533 0.0329573 -0.030316 0.0,-0.0061385 -0.0131033 -0.3896318 0.0
+gust-1,268102,still,R245,R246,success,success,0,0,0,0,7,0,0,0,,
+gust-1,268103,forward,R245,R246,success,success,0,0,5,5,5,0,0,0,-0.0069847 0.3200862 0.4399741 0.0,0.0507623 -0.0240899 -0.4617223 0.0
+gust-1,268103,still,R245,R246,success,success,0,0,8,0,0,0,0,0,-0.120927 0.4850974 -0.4885677 0.0,0.0 0.0 0.0 0.0
+gust-1,268104,forward,R245,R246,success,success,0,0,0,0,5,0,0,0,,
+gust-1,268104,still,R245,R246,success,success,0,0,1,1,0,0,0,0,0.0012118 -0.0108169 0.6351903 0.0,0.0042613 0.6881502 0.3698451 0.0
+gust-1,268105,forward,R245,R246,success,success,0,0,0,0,4,0,0,0,,
+gust-1,268105,still,R245,R246,success,success,0,0,0,0,0,0,0,0,,
+gust-1,268106,forward,R245,R246,success,success,0,0,3,3,0,0,0,0,0.0314611 0.0697986 -0.8224959 0.0,1.0 0.0 0.0 0.0
+gust-1,268106,still,R245,R246,success,success,0,0,0,0,0,0,0,0,,
+gust-1,268107,forward,R245,R246,success,success,0,0,1,1,0,0,0,0,-0.0 -1.0 -0.0 -0.0,0.0323379 0.0504833 0.3435925 0.0
+gust-1,268107,still,R245,R246,success,success,0,0,0,0,8,0,0,0,,
+gust-1,268108,forward,R245,R246,success,post,0,-1,3,3,0,0,0,0,0.1628277 -0.5065749 0.0819556 0.0,1.0 1.0 -1.0 -1.0
+gust-1,268108,still,R245,R246,success,success,0,0,8,8,6,0,0,0,0.2277619 -0.3788377 0.0128867 0.0,0.2215859 -0.9327758 -0.2270006 0.0
+gust-1,268109,forward,R245,R246,success,success,0,0,0,0,0,0,0,0,,
+gust-1,268109,still,R245,R246,success,success,0,0,0,0,8,0,0,0,,
+gust-1,268110,forward,R245,R246,success,success,0,0,0,0,4,0,0,0,,
+gust-1,268110,still,R245,R246,success,success,0,0,7,7,6,0,0,0,0.1303646 0.0771996 -0.3104548 0.0,0.0 0.0 0.0 0.0
+gust-1,268111,forward,R245,R246,success,success,0,0,0,0,4,0,0,0,,
+gust-1,268111,still,R245,R246,success,success,0,0,0,0,8,0,0,0,,
+gust-1,268112,forward,R245,R246,success,success,0,0,0,0,7,0,0,0,,
+gust-1,268112,still,R245,R246,success,success,0,0,1,1,0,0,0,0,0.0050499 0.7024279 0.3509639 0.0,0.0 0.0 1.0 0.0
+gust-1,268113,forward,R245,R246,success,success,0,0,1,0,0,0,0,0,0.0223007 -0.0611182 0.5240157 0.0,-1.0 -0.0 -0.0 -0.0
+gust-1,268113,still,R245,R246,success,success,0,0,0,0,0,0,0,0,,
+gust-1,268114,forward,R245,R246,success,success,0,0,2,1,0,0,0,0,0.1100434 0.0809984 0.3095538 0.0,-1.0 -0.0 -0.0 -0.0
+gust-1,268114,still,R245,R246,success,success,0,0,0,0,5,0,0,0,,
+gust-1,268115,forward,R245,R246,success,success,0,0,0,0,6,0,0,0,,
+gust-1,268115,still,R245,R246,success,success,0,0,10,10,8,0,0,0,-0.07112 -0.5691072 0.5514335 0.0,-1.0 -0.0 -0.0 -0.0
+gust-1,268116,forward,R245,R246,success,success,0,0,0,0,4,0,0,0,,
+gust-1,268116,still,R245,R246,post,success,0,1,1,1,0,0,11,0,-0.0 -0.0 -1.0 -0.0,0.0005178 -0.7065474 -0.3647027 0.0
+gust-1,268117,forward,R245,R246,success,success,0,0,1,0,0,0,0,0,0.0637548 -0.0101784 -0.4963417 0.0,0.0300062 -0.7001538 0.0607932 0.0
+gust-1,268117,still,R245,R246,success,success,0,0,0,0,7,0,0,0,,
+gust-1,268118,forward,R245,R246,success,success,0,0,9,0,9,0,0,0,0.0 0.0 1.0 0.0,1.0 1.0 1.0 1.0
+gust-1,268118,still,R245,R246,success,post,0,-1,1,1,0,0,0,0,0.0025315 0.2782448 -0.9187926 0.0,0.0021765 0.359588 -0.7004548 0.0
+gust-1,268119,forward,R245,R246,success,success,0,0,1,1,0,0,0,0,0.0 0.0 0.0 1.0,0.005875 -0.0475329 -0.7087313 0.0
+gust-1,268119,still,R245,R246,success,success,0,0,7,7,5,0,0,0,-0.1087262 -0.1291925 -0.4130182 0.0,-1.0 -0.0 -0.0 -0.0
+gust-1,268120,forward,R245,R246,success,success,0,0,1,1,0,0,0,0,0.0 0.0 1.0 0.0,0.006935 0.3793141 0.0101133 0.0
+gust-1,268120,still,R245,R246,success,success,0,0,0,0,7,0,0,0,,
+gust-1,268121,forward,R245,R246,success,success,0,0,7,7,7,0,0,0,0.2597192 -0.3216492 0.2359779 0.0,0.2234951 -0.2512375 0.102233 0.0
+gust-1,268121,still,R245,R246,success,success,0,0,0,0,7,0,0,0,,
+gust-1,268122,forward,R245,R246,success,success,0,0,5,5,4,0,0,0,0.102195 0.0588615 -0.9581938 0.0,1.0 0.0 0.0 0.0
+gust-1,268122,still,R245,R246,success,success,0,0,1,1,0,0,0,0,0.0082058 -0.2730696 0.9203439 0.0,0.0074383 -0.3505186 0.6937434 0.0
+gust-1,268123,forward,R245,R246,success,success,0,0,0,0,0,0,0,0,,
+gust-1,268123,still,R245,R246,success,success,0,0,0,0,8,0,0,0,,
+gust-1,268124,forward,R245,R246,success,success,0,0,0,0,5,0,0,0,,
+gust-1,268124,still,R245,R246,success,success,0,0,0,0,8,0,0,0,,
+gust-1,268125,forward,R245,R246,success,success,0,0,1,0,0,0,0,0,-0.0198711 -0.0353428 -0.5536746 0.0,1.0 0.0 0.0 0.0
+gust-1,268125,still,R245,R246,success,success,0,0,0,0,0,0,0,0,,
+gust-1,268126,forward,R245,R246,success,success,0,0,0,0,3,0,0,0,,
+gust-1,268126,still,R245,R246,success,success,0,0,0,0,7,0,0,0,,
+gust-1,268127,forward,R245,R246,success,success,0,0,0,0,8,0,0,0,,
+gust-1,268127,still,R245,R246,success,success,0,0,2,2,0,0,0,0,0.2824873 0.2582937 -0.2399741 0.0,0.0 0.0 0.0 0.0
+gust-1,268128,forward,R245,R246,success,success,0,0,0,0,5,0,0,0,,
+gust-1,268128,still,R245,R246,success,success,0,0,0,0,7,0,0,0,,
+gust-1,268129,forward,R245,R246,success,success,0,0,0,0,4,0,0,0,,
+gust-1,268129,still,R245,R246,success,success,0,0,0,0,6,0,0,0,,
+gust-1,268130,forward,R245,R246,success,success,0,0,0,0,0,0,0,0,,
+gust-1,268130,still,R245,R246,success,success,0,0,1,1,0,0,0,0,0.0 0.0 1.0 0.0,0.0100548 -0.3737944 0.6778976 0.0
+gust-1,268131,forward,R245,R246,success,success,0,0,1,1,0,0,0,0,0.0 0.0 0.0 1.0,0.0160276 0.0499314 0.3224526 0.0
+gust-1,268131,still,R245,R246,success,success,0,0,0,0,6,0,0,0,,
+gust-1,268132,forward,R245,R246,success,success,0,0,0,0,4,0,0,0,,
+gust-1,268132,still,R245,R246,success,success,0,0,12,12,0,0,0,0,1.0 -1.0 -1.0 1.0,-0.0011444 -0.8048002 -0.4984087 0.0
+gust-1,268133,forward,R245,R246,success,success,0,0,0,0,4,0,0,0,,
+gust-1,268133,still,R245,R246,success,success,0,0,7,7,7,0,0,0,0.4897514 0.7491201 -0.0702525 0.0,0.5576307 0.9039141 -0.3137119 0.0
+gust-1,268134,forward,R245,R246,success,success,0,0,0,0,0,0,0,0,,
+gust-1,268134,still,R245,R246,success,success,0,0,0,0,8,0,0,0,,
+gust-1,268135,forward,R245,R246,limit,limit,0,0,0,0,0,0,0,0,,
+gust-1,268135,still,R245,R246,post,post,0,0,0,0,0,0,0,0,,
+gust-1,268136,forward,R245,R246,success,success,0,0,0,0,2,0,0,0,,
+gust-1,268136,still,R245,R246,success,success,0,0,1,1,0,0,0,0,0.0 0.0 1.0 0.0,0.0085471 0.6921564 0.349511 0.0
+gust-1,268137,forward,R245,R246,success,success,0,0,1,1,0,0,0,0,-0.0127823 0.3667642 -0.0063689 0.0,-0.0130884 -0.7058097 0.0392794 0.0
+gust-1,268137,still,R245,R246,success,success,0,0,1,1,0,0,0,0,0.0 0.0 1.0 0.0,0.0015762 0.6969301 0.3789095 0.0
+gust-1,268138,forward,R245,R246,success,success,0,0,5,5,5,0,0,0,-0.0 -0.0 -0.0 -1.0,0.0344577 0.0269009 -0.2068103 0.0
+gust-1,268138,still,R245,R246,success,success,0,0,7,0,7,0,0,0,1.0 0.0 0.0 0.0,-0.0 -0.0 -0.0 -1.0
+gust-1,268139,forward,R245,R246,success,success,0,0,1,1,0,0,0,0,0.0 0.0 0.0 0.0,-0.0277129 0.0496403 0.7450924 0.0
+gust-1,268139,still,R245,R246,success,success,0,0,0,0,7,0,0,0,,
+gust-1,268140,forward,R245,R246,success,success,0,0,2,1,0,0,0,0,0.0692593 -0.2986524 0.133251 0.0,0.0714524 -0.2935491 0.1209929 0.0
+gust-1,268140,still,R245,R246,success,success,0,0,3,3,0,0,0,0,0.0393593 -0.2375368 -0.1728713 0.0,0.0 0.0 0.0 0.0
+gust-1,268141,forward,R245,R246,success,success,0,0,0,0,6,0,0,0,,
+gust-1,268141,still,R245,R246,success,success,0,0,1,1,0,0,0,0,0.0034785 -0.6927369 -0.3830975 0.0,-0.0 -0.0 -1.0 -0.0
+gust-1,268142,forward,R245,R246,success,cpu,1,-1,0,0,0,0,0,0,,
+gust-1,268142,still,R245,R246,success,success,0,0,0,0,7,0,0,0,,
+gust-1,268143,forward,R245,R246,success,success,0,0,1,1,0,0,0,0,0.0 1.0 0.0 0.0,0.032563 0.000678 -0.3618895 0.0
+gust-1,268143,still,R245,R246,success,success,0,0,0,0,0,0,0,0,,
+gust-1,268144,forward,R245,R246,success,success,0,0,0,0,6,0,0,0,,
+gust-1,268144,still,R245,R246,success,success,0,0,0,0,0,0,0,0,,
+gust-1,268145,forward,R245,R246,success,success,0,0,0,0,4,0,0,0,,
+gust-1,268145,still,R245,R246,success,success,0,0,1,1,0,0,0,0,0.0 0.0 1.0 0.0,0.0149261 0.6811971 0.3486007 0.0
+gust-1,268146,forward,R245,R246,success,success,0,0,0,0,3,0,0,0,,
+gust-1,268146,still,R245,R246,success,success,0,0,0,0,7,0,0,0,,
+gust-1,268147,forward,R245,R246,success,success,0,0,0,0,0,0,0,0,,
+gust-1,268147,still,R245,R246,success,success,0,0,0,0,9,0,0,0,,
+gust-1,268148,forward,R245,R246,post,success,0,1,1,1,0,0,10,0,-0.0262955 -0.7527963 -0.0028354 0.0,1.0 -1.0 1.0 1.0
+gust-1,268148,still,R245,R246,success,success,0,0,0,0,7,0,0,0,,
+gust-1,268149,forward,R245,R246,success,success,0,0,0,0,0,0,0,0,,
+gust-1,268149,still,R245,R246,success,success,0,0,0,0,8,0,0,0,,
+gust-1,268150,forward,R245,R246,success,success,0,0,1,1,0,0,0,0,0.0179243 0.0211766 -0.326447 0.0,0.0182891 0.0694099 0.7351555 0.0
+gust-1,268150,still,R245,R246,success,success,0,0,0,0,7,0,0,0,,
+gust-1,268151,forward,R245,R246,success,success,0,0,6,5,5,0,0,0,0.1074627 -0.0564103 -0.1109558 0.0,0.1190323 -0.0005149 -0.0716457 0.0
+gust-1,268151,still,R245,R246,success,success,0,0,0,0,9,0,0,0,,
+gust-1,268152,forward,R245,R246,success,success,0,0,0,0,7,0,0,0,,
+gust-1,268152,still,R245,R246,success,success,0,0,0,0,0,0,0,0,,
+gust-1,268153,forward,R245,R246,success,success,0,0,1,0,0,0,0,0,-0.0 -0.0 -0.0 -1.0,0.0 0.0 1.0 0.0
+gust-1,268153,still,R245,R246,success,success,0,0,9,9,9,0,0,0,-0.0398334 0.6917264 0.4403574 0.0,-0.0435704 0.0757723 0.4875443 0.0
+gust-1,268154,forward,R245,R246,success,success,0,0,0,0,4,0,0,0,,
+gust-1,268154,still,R245,R246,success,success,0,0,0,0,6,0,0,0,,
+gust-1,268155,forward,R245,R246,success,success,0,0,0,0,7,0,0,0,,
+gust-1,268155,still,R245,R246,success,success,0,0,1,1,0,0,0,0,0.0098854 -0.3693732 0.6785026 0.0,0.0 0.0 1.0 0.0
+gust-1,268156,forward,R245,R246,success,success,0,0,0,0,5,0,0,0,,
+gust-1,268156,still,R245,R246,success,success,0,0,0,0,6,0,0,0,,
+gust-1,268157,forward,R245,R246,success,success,0,0,1,1,0,0,0,0,-0.0 -0.0 -1.0 -0.0,0.0162346 -0.3177665 -0.001537 0.0
+gust-1,268157,still,R245,R246,success,success,0,0,0,0,7,0,0,0,,
+gust-1,268158,forward,R245,R246,success,success,0,0,1,1,0,0,0,0,0.0 0.0 0.0 0.0,0.0088135 -0.021277 -0.7225286 0.0
+gust-1,268158,still,R245,R246,success,success,0,0,0,0,7,0,0,0,,
+gust-1,268159,forward,R245,R246,success,success,0,0,1,1,0,0,0,0,0.0034018 0.0012052 0.3759566 0.0,0.0057763 0.0012072 -0.3489272 0.0
+gust-1,268159,still,R245,R246,success,success,0,0,0,0,7,0,0,0,,
+gust-1,268160,forward,R245,R246,success,success,0,0,1,0,0,0,0,0,0.0 0.0 1.0 0.0,0.0263198 -0.011653 0.5050504 0.0
+gust-1,268160,still,R245,R246,success,success,0,0,1,1,0,0,0,0,0.0 0.0 1.0 0.0,0.0156832 0.679581 0.3492611 0.0
+gust-1,268161,forward,R245,R246,success,success,0,0,8,8,8,0,0,0,-0.1762239 -0.22626 0.3487052 0.0,-0.1809458 -0.5985714 0.2651744 0.0
+gust-1,268161,still,R245,R246,success,success,0,0,8,0,8,0,0,0,-1.0 -0.0 -0.0 -0.0,1.0 0.0 0.0 0.0
+gust-1,268162,forward,R245,R246,success,success,0,0,1,1,0,0,0,0,0.0675568 -0.5591606 0.0547519 0.0,0.0332714 0.0325703 0.3828105 0.0
+gust-1,268162,still,R245,R246,success,post,0,-1,11,11,7,0,0,0,-0.025984 -0.1839512 -0.9422112 0.0,1.0 1.0 -1.0 -1.0
+gust-1,268163,forward,R245,R246,success,success,0,0,1,1,0,0,0,0,0.0253657 0.0055344 0.7098043 0.0,0.0207864 0.0455724 0.3704331 0.0
+gust-1,268163,still,R245,R246,success,success,0,0,0,0,7,0,0,0,,
+gust-1,268164,forward,R245,R246,post,post,0,0,0,0,4,0,0,0,,
+gust-1,268164,still,R245,R246,post,success,0,1,10,10,8,0,2,0,0.2036062 0.7395936 -0.0076488 0.0,1.0 1.0 1.0 -1.0
+slot+1,267101,forward,R245,R246,success,success,0,0,1,0,0,0,0,0,0.0440087 0.0395082 -0.5435335 0.0,0.0 0.0 0.0 1.0
+slot+1,267101,still,R245,R246,success,success,0,0,0,0,0,0,0,0,,
+slot+1,267102,forward,R245,R246,success,success,0,0,0,0,0,0,0,0,,
+slot+1,267102,still,R245,R246,success,success,0,0,0,0,0,0,0,0,,
+slot+1,267103,forward,R245,R246,success,success,0,0,1,1,0,0,0,0,-0.0121797 -0.0564414 0.7435583 0.0,-0.0242949 0.5230625 0.0943669 0.0
+slot+1,267103,still,R245,R246,success,success,0,0,0,0,0,0,0,0,,
+slot+1,267104,forward,R245,R246,success,success,0,0,1,1,0,0,0,0,-0.029705 -0.7093675 0.028439 0.0,-0.0264538 -0.3643802 -0.0162369 0.0
+slot+1,267104,still,R245,R246,success,success,0,0,0,0,0,0,0,0,,
+slot+1,267105,forward,R245,R246,success,success,0,0,0,0,0,0,0,0,,
+slot+1,267105,still,R245,R246,success,success,0,0,0,0,0,0,0,0,,
+slot+1,267106,forward,R245,R246,success,success,0,0,1,1,0,0,0,0,-0.0 -0.0 -1.0 -0.0,0.003058 0.0170639 -0.7365145 0.0
+slot+1,267106,still,R245,R246,success,success,0,0,0,0,0,0,0,0,,
+slot+1,267107,forward,R245,R246,success,success,0,0,0,0,0,0,0,0,,
+slot+1,267107,still,R245,R246,success,success,0,0,0,0,0,0,0,0,,
+slot+1,267108,forward,R245,R246,success,success,0,0,1,1,0,0,0,0,-0.0418772 0.0307034 -0.5757561 0.0,-0.0169375 0.378946 0.0359209 0.0
+slot+1,267108,still,R245,R246,success,success,0,0,0,0,0,0,0,0,,
+slot+1,267109,forward,R245,R246,success,success,0,0,0,0,0,0,0,0,,
+slot+1,267109,still,R245,R246,success,success,0,0,0,0,0,0,0,0,,
+slot+1,267110,forward,R245,R246,success,success,0,0,0,0,5,0,0,0,,
+slot+1,267110,still,R245,R246,success,success,0,0,0,0,0,0,0,0,,
+slot+1,267111,forward,R245,R246,success,success,0,0,0,0,0,0,0,0,,
+slot+1,267111,still,R245,R246,success,success,0,0,0,0,0,0,0,0,,
+slot+1,267112,forward,R245,R246,success,success,0,0,0,0,0,0,0,0,,
+slot+1,267112,still,R245,R246,success,success,0,0,0,0,0,0,0,0,,
+slot+1,267113,forward,R245,R246,success,success,0,0,2,1,0,0,0,0,0.0813967 0.1465161 0.5857143 0.0,0.1292877 -0.290257 0.0249341 0.0
+slot+1,267113,still,R245,R246,success,success,0,0,0,0,0,0,0,0,,
+slot+1,267114,forward,R245,R246,success,success,0,0,0,0,0,0,0,0,,
+slot+1,267114,still,R245,R246,success,success,0,0,0,0,0,0,0,0,,
+slot+1,267115,forward,R245,R246,success,success,0,0,0,0,6,0,0,0,,
+slot+1,267115,still,R245,R246,success,success,0,0,0,0,0,0,0,0,,
+slot+1,267116,forward,R245,R246,success,success,0,0,0,0,0,0,0,0,,
+slot+1,267116,still,R245,R246,success,success,0,0,0,0,0,0,0,0,,
+slot-1,267101,forward,R245,R246,success,success,0,0,0,0,0,0,0,0,,
+slot-1,267101,still,R245,R246,success,success,0,0,0,0,0,0,0,0,,
+slot-1,267102,forward,R245,R246,success,success,0,0,1,1,0,0,0,0,0.0 0.0 0.0 1.0,0.0164825 -0.047227 -0.3482211 0.0
+slot-1,267102,still,R245,R246,success,success,0,0,0,0,0,0,0,0,,
+slot-1,267103,forward,R245,R246,success,success,0,0,0,0,0,0,0,0,,
+slot-1,267103,still,R245,R246,success,success,0,0,0,0,0,0,0,0,,
+slot-1,267104,forward,R245,R246,success,success,0,0,0,0,0,0,0,0,,
+slot-1,267104,still,R245,R246,success,success,0,0,0,0,0,0,0,0,,
+slot-1,267105,forward,R245,R246,success,success,0,0,8,8,0,0,0,0,1.0 -1.0 1.0 1.0,0.4124303 -0.9351231 -0.2171286 0.0
+slot-1,267105,still,R245,R246,success,success,0,0,0,0,0,0,0,0,,
+slot-1,267106,forward,R245,R246,success,success,0,0,0,0,0,0,0,0,,
+slot-1,267106,still,R245,R246,success,success,0,0,1,0,0,0,0,0,1.0 1.0 1.0 1.0,0.0 0.0 1.0 0.0
+slot-1,267107,forward,R245,R246,success,success,0,0,0,0,0,0,0,0,,
+slot-1,267107,still,R245,R246,success,success,0,0,0,0,0,0,0,0,,
+slot-1,267108,forward,R245,R246,success,success,0,0,0,0,0,0,0,0,,
+slot-1,267108,still,R245,R246,success,success,0,0,0,0,9,0,0,0,,
+slot-1,267109,forward,R245,R246,success,success,0,0,0,0,0,0,0,0,,
+slot-1,267109,still,R245,R246,success,success,0,0,0,0,0,0,0,0,,
+slot-1,267110,forward,R245,R246,success,success,0,0,0,0,0,0,0,0,,
+slot-1,267110,still,R245,R246,success,success,0,0,0,0,0,0,0,0,,
+slot-1,267111,forward,R245,R246,success,success,0,0,0,0,0,0,0,0,,
+slot-1,267111,still,R245,R246,success,success,0,0,0,0,0,0,0,0,,
+slot-1,267112,forward,R245,R246,success,success,0,0,1,1,0,0,0,0,0.0120528 0.3617495 -0.0173237 0.0,0.0067149 -0.7030047 0.0265424 0.0
+slot-1,267112,still,R245,R246,success,success,0,0,0,0,0,0,0,0,,
+slot-1,267113,forward,R245,R246,success,success,0,0,0,0,0,0,0,0,,
+slot-1,267113,still,R245,R246,success,success,0,0,0,0,0,0,0,0,,
+slot-1,267114,forward,R245,R246,success,success,0,0,0,0,0,0,0,0,,
+slot-1,267114,still,R245,R246,success,success,0,0,1,1,0,0,0,0,0.0 0.0 1.0 0.0,0.0101769 -0.3568818 0.6825817 0.0
+slot-1,267115,forward,R245,R246,success,success,0,0,1,0,0,0,0,0,0.0249708 0.0165905 0.7337262 0.0,0.0295129 -0.0205986 0.959779 0.0
+slot-1,267115,still,R245,R246,success,success,0,0,0,0,0,0,0,0,,
+slot-1,267116,forward,R245,R246,success,success,0,0,0,0,5,0,0,0,,
+slot-1,267116,still,R245,R246,success,success,0,0,0,0,7,0,0,0,,
+window+1,267101,forward,R245,R246,success,success,0,0,0,0,0,0,0,0,,
+window+1,267101,still,R245,R246,success,success,0,0,0,0,0,0,0,0,,
+window+1,267102,forward,R245,R246,success,success,0,0,0,0,5,0,0,0,,
+window+1,267102,still,R245,R246,success,success,0,0,0,0,0,0,0,0,,
+window+1,267103,forward,R245,R246,success,success,0,0,0,0,5,0,0,0,,
+window+1,267103,still,R245,R246,success,success,0,0,0,0,0,0,0,0,,
+window+1,267104,forward,R245,R246,success,success,0,0,1,0,0,0,0,0,-0.0586373 0.0068157 0.6220447 0.0,-1.0 -0.0 -0.0 -0.0
+window+1,267104,still,R245,R246,success,success,0,0,0,0,0,0,0,0,,
+window+1,267105,forward,R245,R246,success,success,0,0,1,1,0,0,0,0,0.0084732 -0.6639808 0.0740449 0.0,0.0 0.0 1.0 0.0
+window+1,267105,still,R245,R246,success,success,0,0,0,0,0,0,0,0,,
+window+1,267106,forward,R245,R246,success,success,0,0,0,0,0,0,0,0,,
+window+1,267106,still,R245,R246,success,success,0,0,0,0,0,0,0,0,,
+window+1,267107,forward,R245,R246,success,success,0,0,1,1,0,0,0,0,0.0325329 -0.0154544 -0.9598756 0.0,0.0612305 -0.5813548 0.0233159 0.0
+window+1,267107,still,R245,R246,success,success,0,0,0,0,0,0,0,0,,
+window+1,267108,forward,R245,R246,success,success,0,0,0,0,5,0,0,0,,
+window+1,267108,still,R245,R246,success,success,0,0,0,0,0,0,0,0,,
+window+1,267109,forward,R245,R246,success,success,0,0,1,1,0,0,0,0,0.0359378 0.6748055 0.0019923 0.0,0.0589557 -0.0444776 -0.539415 0.0
+window+1,267109,still,R245,R246,success,success,0,0,0,0,0,0,0,0,,
+window+1,267110,forward,R245,R246,success,success,0,0,0,0,0,0,0,0,,
+window+1,267110,still,R245,R246,success,success,0,0,0,0,0,0,0,0,,
+window+1,267111,forward,R245,R246,success,success,0,0,0,0,0,0,0,0,,
+window+1,267111,still,R245,R246,success,success,0,0,0,0,0,0,0,0,,
+window+1,267112,forward,R245,R246,success,success,0,0,1,1,0,0,0,0,-0.0 -1.0 -0.0 -0.0,0.0095978 -0.000738 0.0276924 0.0
+window+1,267112,still,R245,R246,success,success,0,0,0,0,0,0,0,0,,
+window+1,267113,forward,R245,R246,success,success,0,0,0,0,5,0,0,0,,
+window+1,267113,still,R245,R246,success,success,0,0,0,0,0,0,0,0,,
+window+1,267114,forward,R245,R246,success,success,0,0,0,0,0,0,0,0,,
+window+1,267114,still,R245,R246,success,success,0,0,0,0,0,0,0,0,,
+window+1,267115,forward,R245,R246,success,success,0,0,0,0,0,0,0,0,,
+window+1,267115,still,R245,R246,success,success,0,0,0,0,0,0,0,0,,
+window+1,267116,forward,R245,R246,success,success,0,0,0,0,0,0,0,0,,
+window+1,267116,still,R245,R246,success,success,0,0,0,0,0,0,0,0,,
+window-1,267101,forward,R245,R246,success,success,0,0,0,0,0,0,0,0,,
+window-1,267101,still,R245,R246,success,success,0,0,0,0,0,0,0,0,,
+window-1,267102,forward,R245,R246,success,success,0,0,0,0,0,0,0,0,,
+window-1,267102,still,R245,R246,success,success,0,0,0,0,0,0,0,0,,
+window-1,267103,forward,R245,R246,success,success,0,0,0,0,0,0,0,0,,
+window-1,267103,still,R245,R246,success,success,0,0,0,0,0,0,0,0,,
+window-1,267104,forward,R245,R246,success,success,0,0,0,0,0,0,0,0,,
+window-1,267104,still,R245,R246,success,success,0,0,0,0,0,0,0,0,,
+window-1,267105,forward,R245,R246,post,post,0,0,0,0,0,0,0,0,,
+window-1,267105,still,R245,R246,success,success,0,0,0,0,8,0,0,0,,
+window-1,267106,forward,R245,R246,success,success,0,0,0,0,0,0,0,0,,
+window-1,267106,still,R245,R246,success,success,0,0,0,0,0,0,0,0,,
+window-1,267107,forward,R245,R246,success,success,0,0,1,1,0,0,0,0,0.0612305 -0.5813548 0.0233159 0.0,0.0403442 -0.0188349 0.7062981 0.0
+window-1,267107,still,R245,R246,success,success,0,0,0,0,9,0,0,0,,
+window-1,267108,forward,R245,R246,success,success,0,0,0,0,0,0,0,0,,
+window-1,267108,still,R245,R246,success,success,0,0,0,0,0,0,0,0,,
+window-1,267109,forward,R245,R246,success,success,0,0,0,0,0,0,0,0,,
+window-1,267109,still,R245,R246,success,success,0,0,0,0,0,0,0,0,,
+window-1,267110,forward,R245,R246,success,success,0,0,0,0,0,0,0,0,,
+window-1,267110,still,R245,R246,success,success,0,0,0,0,0,0,0,0,,
+window-1,267111,forward,R245,R246,success,success,0,0,0,0,5,0,0,0,,
+window-1,267111,still,R245,R246,success,success,0,0,0,0,0,0,0,0,,
+window-1,267112,forward,R245,R246,success,success,0,0,0,0,0,0,0,0,,
+window-1,267112,still,R245,R246,success,success,0,0,0,0,0,0,0,0,,
+window-1,267113,forward,R245,R246,success,success,0,0,1,1,0,0,0,0,-0.0143546 -0.0409278 0.0476996 0.0,-0.0146466 0.6709995 0.0459029 0.0
+window-1,267113,still,R245,R246,success,success,0,0,0,0,0,0,0,0,,
+window-1,267114,forward,R245,R246,success,success,0,0,0,0,0,0,0,0,,
+window-1,267114,still,R245,R246,success,success,0,0,0,0,0,0,0,0,,
+window-1,267115,forward,R245,R246,success,success,0,0,0,0,5,0,0,0,,
+window-1,267115,still,R245,R246,success,success,0,0,0,0,0,0,0,0,,
+window-1,267116,forward,R245,R246,success,success,0,0,0,0,0,0,0,0,,
+window-1,267116,still,R245,R246,success,success,0,0,0,0,0,0,0,0,,

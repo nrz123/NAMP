@@ -1,0 +1,7 @@
+scope,reference,comparison,seeds,pairs,cuts,gained,lost,clean_gained,clean_lost,pp,lo,hi,action_changed,earlier,post,post_early,post_early_won,changed_early,changed_early_won,post_won,new_post
+primary,R245,R246,16,256,0,1,2,1,2,-0.3906,-1.5625,0.7812,42,0,5,0,0,1,0,0,1
+replication,R245,R246,64,256,1,7,9,7,8,-0.7812,-3.9062,2.3438,123,0,8,0,0,5,4,5,7
+bank,R245,R246,16,64,0,0,0,0,0,0.0,0.0,0.0,0,0,0,0,0,0,0,0,0
+window,R245,R246,16,64,0,0,0,0,0,0.0,0.0,0.0,7,0,1,0,0,0,0,0,0
+slot,R245,R246,16,64,0,0,0,0,0,0.0,0.0,0.0,12,0,0,0,0,0,0,0,0
+gust,R245,R246,16,64,0,1,2,1,2,-1.5625,-6.25,3.125,23,0,4,0,0,1,0,0,1

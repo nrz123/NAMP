@@ -147,6 +147,9 @@ class EntryPassage(AdaptivePassage):
                 self.sources[point, dest, exp] = cells
         return rows
 
+    def entry_paths(self, key, cell):
+        return self.probes[cell]
+
     def routes_from(self, planner, source, point, exp):
         key = source, point, exp
         if key not in self.routes:
@@ -157,7 +160,7 @@ class EntryPassage(AdaptivePassage):
                 w = planner.window
                 for cell in cells:
                     directions, unknown = exits(
-                        *self.probes[cell], lo, hi, w.origin, w.rules.radii
+                        *self.entry_paths(key, cell), lo, hi, w.origin, w.rules.radii
                     )
                     routes.append((directions, unknown))
                     planner.metrics["entry_draws"] += 1
