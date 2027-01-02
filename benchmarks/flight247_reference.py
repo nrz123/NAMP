@@ -45,7 +45,7 @@ def scores(env, g, plans, left):
     return rank
 
 
-def optimize(env, g, prior, rng, population=POPULATION, *, evaluate=scores):
+def optimize(env, g, prior, rng, population=POPULATION, *, evaluate=scores, rounds=ROUNDS):
     if population < 8 or population % 4:
         raise ValueError("need at least eight candidates in groups of four")
     left = env.limit - env.steps
@@ -53,7 +53,9 @@ def optimize(env, g, prior, rng, population=POPULATION, *, evaluate=scores):
     mu = np.array([0.0, 0.0, 0.0, min(2, lead)])
     sd = np.array([1.0, 0.9, 0.6, 1.0])
     best, value = prior, -np.inf
-    for j in range(ROUNDS):
+    if rounds < 1:
+        raise ValueError("at least one prediction round is required")
+    for j in range(rounds):
         plans = rng.normal(mu, sd, (population, 4))
         plans[0] = mu
         plans[1] = best if best is not None else (0, 0, 0, 0)

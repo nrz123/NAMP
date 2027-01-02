@@ -270,6 +270,9 @@ class InterfaceUpdates(SoftUpdates):
     def admitted_rows(self, planner, graph, edges, point, exp):
         return self.rows_at(planner, point, exp)
 
+    def admission_order(self, planner, graph, masses):
+        return masses.most_common()
+
     def partition_model(self, planner, lower, exp):
         """Every scale samples the original grid, even for cells absent from the finer chain."""
         sim = planner.boundary
@@ -281,7 +284,7 @@ class InterfaceUpdates(SoftUpdates):
             masses, _ = edges.admissions()
             limit = planner.grid_rules.limit(len(chain.layers))
             added = {}
-            for key, weight in masses.most_common():
+            for key, weight in self.admission_order(planner, graph, masses):
                 if weight > 0 and key not in chain.seen_unknown and len(added) < limit:
                     if not self.expand(planner, weight, fine=False):
                         continue

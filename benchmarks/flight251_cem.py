@@ -40,9 +40,9 @@ def conditional(env, g, plans, left):
     return scores(ConditionalWorld(env, g), g, plans, left)
 
 
-def rollout(base, scene, cls, seed, task, arm):
+def rollout(base, scene, cls, seed, task, arm, *, rounds=ROUNDS, budget=None):
     env = cls(seed, task)
-    env.call_budget = 8000
+    env.call_budget, seconds = budget or (8000, 3.0)
     population = int(arm[1:])
     last = expected = None
     for step in range(env.limit):
@@ -53,11 +53,20 @@ def rollout(base, scene, cls, seed, task, arm):
             g = ChanceFlight(env)
         g.observe(env.s, expected)
         g.endpoints = {}
-        u, last = optimize(env, g, last, rng, population, evaluate=conditional)
+        # If a reduced budget is supplied, reserve enough calls for a whole
+        # population before starting another iteration.
+        available = (
+            rounds
+            if budget is None
+            else min(rounds, env.call_budget // (population * (env.limit - step)))
+        )
+        u, last = optimize(
+            env, g, last, rng, population, evaluate=conditional, rounds=available
+        )
         expected = g.endpoints[u]
         cpu = process_time() - start
         calls = env.calls - env.steps - env.start_calls
-        assert calls <= population * ROUNDS * (env.limit - step) <= env.call_budget
+        assert calls <= population * available * (env.limit - step) <= env.call_budget
         row = dict(
             scene=scene,
             seed=seed,
@@ -68,7 +77,7 @@ def rollout(base, scene, cls, seed, task, arm):
             cpu=round(cpu, 8),
             cut="",
         )
-        if cpu > 3.0:
+        if cpu > seconds:
             yield dict(row, cut="cpu")
             return
         env.step(u)

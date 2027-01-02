@@ -1,0 +1,7 @@
+stage,n,gained,lost,pressure,switched,prior_lost
+conditional,409,49,11,30,2,154
+discovery,33,4,1,0,0,0
+other_screen,2,0,0,0,0,0
+replan,3,0,0,0,0,0
+same,157,0,0,0,0,0
+zero_mean,356,20,4,60,3,116
