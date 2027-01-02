@@ -65,13 +65,13 @@ class Measured(Exact):
         return levels, path, rescan
 
 
-def flight(base, scene, cls, seed, task, arm):
+def flight(base, scene, cls, seed, task, arm, *, factory=make, counters=()):
     env = cls(seed, task)
-    p = make(seed, env, arm, Measured)
+    p = factory(seed, env, arm, Measured)
     if arm == "R245":
         p.updates_factory = Reference
     p.span2 = 0.0
-    fields = REPORT + tuple(EXTRA + DIAGNOSTICS) + TIMING + tuple(COUNTS)
+    fields = REPORT + tuple(EXTRA + DIAGNOSTICS) + TIMING + tuple(COUNTS) + counters
     for row in evaluate(p, base, arm, fields):
         if not row["cut"]:
             row["action"] = " ".join(str(float(u)) for u in p.executed)
@@ -82,6 +82,8 @@ def flight(base, scene, cls, seed, task, arm):
                     row["examined_faces"] = row["interfaces"]
                 log["engine"] = [int(row[k]) for k in TIMING]
                 log["demand"] = [int(row[k]) for k in COUNTS]
+                if counters:
+                    log["sharing"] = [int(row[k]) for k in counters]
                 log["span"] = round(sqrt(p.span2), 8)
             row["digest"], row["audit"] = trace(log)
         row["post_hit"] = int(not row["cut"] and env.clearance(env.s) <= 0)

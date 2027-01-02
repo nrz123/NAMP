@@ -1,0 +1,9 @@
+scene,seed,task,reference,comparison,before,after,cut,gain,action_step,policy_step,first_alert,earlier_search,lead,alert_lead,old_action,new_action
+gates,271105,forward,R246,R247,success,success,0,0,0,0,2,0,0,0,,
+gates,271105,forward,R245,R247,success,success,0,0,0,0,2,0,0,0,,
+gates,271105,forward,pool,R247,success,success,0,0,5,1,2,0,0,0,-0.0238898 0.9565633 0.0811583 0.0,-0.0249033 0.9595223 -0.0302823 0.0
+gates,271105,forward,CEM,R247,success,success,0,0,1,1,0,0,0,0,-0.0101893 -0.9596757 0.0249504 0.0,-0.0111994 -0.9586338 0.0511983 0.0
+window-1,269109,forward,R246,R247,success,success,0,0,0,0,0,0,0,0,,
+window-1,269109,forward,R245,R247,success,success,0,0,0,0,0,0,0,0,,
+window-1,269109,forward,pool,R247,success,success,0,0,0,1,0,0,0,0,,
+window-1,269109,forward,CEM,R247,success,success,0,0,1,1,0,0,0,0,0.0291222 -0.24842 -0.0220995 0.0,0.0319863 -0.6680852 -0.0706595 0.0

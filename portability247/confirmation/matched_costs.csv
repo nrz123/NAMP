@@ -1,0 +1,9 @@
+scope,reference,metric,pairs,before,after,pct,lo,hi
+confirmation,R246,calls,128,847.5078125,834.03125,-1.5901,-3.2635,-0.0725
+confirmation,R246,cpu,128,0.6516854,0.63469502,-2.6071,-10.9822,6.0466
+confirmation,R246,face_calls,128,302.234375,298.328125,-1.2925,-2.7675,-0.231
+confirmation,R246,graph_ns,128,279398660.046875,277959906.0703125,-0.5149,-11.7734,11.8923
+confirmation,R246,depth,128,7.828125,7.75,-0.998,-3.112,0.0
+confirmation,R246,span,128,0.9352426,0.9352426,0.0,0.0,0.0
+confirmation,R246,coarse_goal,128,0.0,0.0,,,
+confirmation,R246,changed,128,0.0234375,0.0234375,0.0,0.0,0.0

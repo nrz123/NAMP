@@ -113,11 +113,14 @@ class ReuseBallots:
                 if self.probes[c] is not None:
                     store[c] = self.probes[c], self.extrema[c]
 
+    def evidence_key(self, p, c, exp, dest, box):
+        return c, exp, dest
+
     def edge_votes(self, p, exp, faces):
         faces = [(a, s, b, tuple(dict.fromkeys(draws))) for a, s, b, draws in faces]
         self.prepare_paths(p, dict.fromkeys(c for *_, draws in faces for c in draws))
         w, view, store = p.window, p.regions.view(exp), self.store
-        pairs, boxes, votes = [], [], {}
+        pairs, boxes, votes, keys = [], [], {}, []
         for axis, sign, dest, draws in faces:
             key = exp, dest
             lower, upper, _ = w._bounds(axis, dest[axis], view.width[axis])
@@ -130,12 +133,14 @@ class ReuseBallots:
                 box = store.boxes.get(key)
                 if box is None:
                     box = store.boxes[key] = w.grid.box(view.center(dest), view.width)
-                old = store.edges.get((c, exp, dest))
+                token = self.evidence_key(p, c, exp, dest, box)
+                old = store.edges.get(token)
                 if old is not None and self.inside(p, c):
                     votes[c, dest] = old[0]
                     p.metrics["passage_only_votes"] += old[1]
                     p.metrics["retained_votes"] += 1
                 else:
+                    keys.append(token)
                     pairs.append((c, dest))
                     boxes.append(box)
         if pairs:
@@ -151,12 +156,12 @@ class ReuseBallots:
             )
             p.metrics["passage_only_votes"] += int(only.sum())
             p.metrics["fresh_votes"] += len(pairs)
-            for (c, dest), label, flag in zip(pairs, labels, only, strict=True):
+            for (c, dest), token, label, flag in zip(pairs, keys, labels, only, strict=True):
                 votes[c, dest] = label
                 # Both the old and new window must enclose all physical substeps.
                 # A clipped passage must be classified again at its current origin.
                 if self.inside(p, c):
-                    store.edges[c, exp, dest] = label, int(flag)
+                    store.edges[token] = label, int(flag)
         for a, s, d, cells in faces:
             yield a, s, d, [votes.get((c, d)) for c in cells]
 

@@ -98,6 +98,7 @@ def stress(p, options, *, capture=None):
 class DistantPassage(GuardedPassage):
     model_type = SparseFine
     coarse_model_type = SparseFaces
+    commit_first = False
 
     def __init__(self):
         super().__init__()
@@ -220,7 +221,8 @@ class DistantPassage(GuardedPassage):
                 audit = self.wind_check(p, options)
                 if audit:
                     p.audit["wind"] = audit
-                    if audit["choice"]:
+                    # A promoted first option can itself be a new action.
+                    if audit["choice"] or self.commit_first:
                         hits = [options[audit["choice"]][0]]
         best = super().select_hit(p, hits, q, report)
         if id(best) in self.new:

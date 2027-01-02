@@ -44,6 +44,8 @@ class PathCache:
             for j, k in enumerate(missing):
                 block = slice(n * j, n * (j + 1))
                 self.bank[k] = paths[block], steps[:, block]
+        stats["path_requests"] += len(x) * n
+        stats["path_hits"] += (len(x) - len(missing)) * n
         stats["translated_predictions"] += (len(x) - len(missing)) * n
         paths = np.stack([self.bank[k][0] for k in keys])
         if self.axes:

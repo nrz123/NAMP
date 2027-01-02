@@ -21,10 +21,10 @@ REFS = (ARMS,)
 FIELDS = (*paired.FIELDS, *timed.EXTRA, *old.EXTRA, *COUNTS, "depth", "span", "fine_calls")
 
 
-def audit_episode(key, cls, arm, rows, details):
+def audit_episode(key, cls, arm, rows, details, *, guarded=False):
     # Both arms have the identical R245 recovery, timing and wind contract.
     extra = []
-    result = old.audit_episode(key, cls, "R245", rows, extra)
+    result = old.audit_episode(key, cls, "R245", rows, extra, guarded=guarded)
     details.extend(dict(r, arm=arm) for r in extra)
     result["arm"] = arm
     counts = Counter()

@@ -84,7 +84,7 @@ def without_credit(local):
     return pick(held, {rec["indices"][0]: 1.0})
 
 
-def audit_episode(key, cls, arm, rows, details, *, ignore_credit=False):
+def audit_episode(key, cls, arm, rows, details, *, ignore_credit=False, guarded=False):
     if arm != "R245":
         result = previous.audit_episode(key, cls, arm, rows, details)
         return {**result, **{k: 0 for k in EXTRA if k not in result}}
@@ -123,7 +123,12 @@ def audit_episode(key, cls, arm, rows, details, *, ignore_credit=False):
         d = read(r)
         if "wind" in d:
             count.update(
-                previous.validate_wind(d["wind"], d["timing"], 17 - i, check_near=False)
+                previous.validate_wind(
+                    d["wind"],
+                    d["timing"],
+                    17 - i,
+                    check_near=guarded and d.get("guard", {}).get("conflict", False),
+                )
             )
     assert count["bypass"] + count["probes"] == result["local_accepted"] + count["vetoes"]
     result.update({k: count[k] for k in EXTRA})

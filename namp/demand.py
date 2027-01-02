@@ -36,6 +36,8 @@ def witnessed(labels):
 
 
 class DemandReview(RecoveryReview):
+    block_type = Block
+
     def __init__(self):
         super().__init__()
         self.prefix = None
@@ -71,8 +73,8 @@ class DemandReview(RecoveryReview):
         idle = next(a for a in controls if not any(a))
         j = max((i for i, a in enumerate(controls) if a != idle), key=values.__getitem__)
         first = (idle, controls[j])
-        self.prefix = Block(p, first)
-        self.suffix_block = Block(p, tuple(a for a in controls if a not in first))
+        self.prefix = self.block_type(p, first)
+        self.suffix_block = self.block_type(p, tuple(a for a in controls if a not in first))
         self.motion_prior = {}
         for sign in (-1, 1):
             motion = np.clip(sign * displacement, 0, 1)
