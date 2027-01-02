@@ -86,7 +86,7 @@ def investigate(env, g, z, prior, r, totals):
     return winner
 
 
-def planning(key, cls, a, seq):
+def planning(key, cls, a, seq, *, discovery_check=checks.inspect):
     env = cls(*key[1:])
     env.ceiling = 100000
     g = HorizonFlight(env)
@@ -122,7 +122,7 @@ def planning(key, cls, a, seq):
         if int(r["full"]):
             assert int(r["iterations"]) >= 3
             if "discovery" in d:
-                checks.inspect(env, r, d["discovery"], g, "R251")
+                discovery_check(env, r, d["discovery"], g, "R251")
             if not totals["full"]:
                 totals.update(
                     first_cpu=float(r["cpu"]),
@@ -151,11 +151,11 @@ def planning(key, cls, a, seq):
     return {k: totals[k] for k in FIELDS}
 
 
-def episode(key, cls, a, seq):
+def episode(key, cls, a, seq, *, discovery_check=checks.inspect):
     outcome, error = replay(cls, *key[1:], a, seq)
     detail = {k: "" for k in FIELDS}
     if a in NAMP:
-        detail = planning(key, cls, a, seq)
+        detail = planning(key, cls, a, seq, discovery_check=discovery_check)
     else:
         width = int(a[1:]) * (2 if a[0] == "D" else 1)
         for i, r in enumerate(seq):

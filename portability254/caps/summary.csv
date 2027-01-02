@@ -1,0 +1,16 @@
+budget,arm,n,success,post,limit,boundary,calls,cpu
+default,R253,64,62,2,0,0,0,0
+default,Geom,64,61,3,0,0,0,0
+default,R254,64,61,3,0,0,0,0
+default,D24,64,62,1,1,0,0,0
+default,S12,64,59,4,1,0,0,0
+calls,R253,64,60,3,1,0,0,0
+calls,Geom,64,61,2,1,0,0,0
+calls,R254,64,61,2,1,0,0,0
+calls,D24,64,60,2,2,0,0,0
+calls,S12,64,59,4,1,0,0,0
+cpu,R253,64,34,1,0,0,0,29
+cpu,Geom,64,42,3,0,0,0,19
+cpu,R254,64,39,2,0,0,0,23
+cpu,D24,64,53,1,1,0,0,9
+cpu,S12,64,59,4,1,0,0,0

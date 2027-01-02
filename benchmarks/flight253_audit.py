@@ -44,12 +44,17 @@ def shift_check(key):
     )
 
 
-def inspect(key, cls, seq, j, d):
+def inspect(key, cls, seq, j, d, *, added=None):
     env = cls(*key[1:])
     env.ceiling = 100000
-    for r in seq[:j]:
-        env.step(action(r))
     g = HorizonFlight(env)
+    g.observe(env.s, None)
+    for r in seq[:j]:
+        # A delayed first search has observed residuals before discovery.
+        expected = env.predict_many([env.s.copy()], [action(r)])[0]
+        env.step(action(r))
+        g.observe(env.s, expected)
+    assert abs(g.rho - d["rho"]) < 1e-10
     z = d["discovery"]
     left = env.limit - env.steps
     fs = list(dict.fromkeys(guarded_recovery(left, (-1, 1))))
@@ -86,11 +91,12 @@ def inspect(key, cls, seq, j, d):
         rerank=0,
         direct=0,
     )
+    extra = added(env, g, fs, d, seq[j]) if added else []
     if not q:
         return out
     assert not q["tight"]
     # Recompute the final ranking using measured arrivals and logged Q terms.
-    hits = {i: (gap, slack, m) for i, gap, slack, m in z["hits"]}
+    hits = {i: (gap, slack, m) for i, gap, slack, m in [*z["hits"], *extra]}
     choices = []
     plain = []
     aided = []
