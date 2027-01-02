@@ -62,7 +62,7 @@ def validate_probe(local, scores):
     return max(viable, key=viable.get, default=-1)
 
 
-def validate_wind(w, timing, left):
+def validate_wind(w, timing, left, *, check_near=True):
     ids = w["indices"]
     assert len(ids) == len(set(ids)) == len(w["roots"])
     scores = [v - exposure(g, m, s, left) for v, g, m, s in timing["rows"]]
@@ -70,6 +70,8 @@ def validate_wind(w, timing, left):
     d = w.get("duel")
     first = d["initial"] if d else w["choice"]
     expected = duel([scores[i] for i in ids], ids[0], old, timing["new"], w["roots"], first)
+    if not check_near and expected and expected[2] == "near":
+        expected = None
     if not d:
         assert not expected
         return {}
@@ -146,7 +148,7 @@ def divergences(folder):
         left, right = (data[(*key, a)][index] for a in (r["reference"], r["comparison"]))
         d = read(right)
         local = d.get("local", {})
-        probe = local.get("probe", {})
+        probe = local.get("probe") or local.get("recovery", {})
         w = d.get("wind", {})
         u = w.get("duel", {})
         yield dict(

@@ -47,6 +47,8 @@ def local_winner(indices, scores, wins, safe, n):
 
 
 class ConfidenceReview(TimedReview):
+    check_near = True
+
     def choose_local(self, p, trials, scores, log):
         indices = local_order(scores)
         options = [(trials[j], trials[j].policy) for j in indices]
@@ -95,7 +97,7 @@ class ConfidenceReview(TimedReview):
             [scores[i] for i in ids], ids[0], old, timing["new"], w["roots"], w["choice"]
         )
         w["indices"] = ids
-        if check is None:
+        if check is None or (not self.check_near and check[2] == "near"):
             return w
         a, b, reason = check
         outcome, gap, _ = initial[0]

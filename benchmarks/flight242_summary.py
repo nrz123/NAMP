@@ -48,7 +48,7 @@ def audit_episode(key, cls, arm, rows, details):
             legacy.append(dict(r, arm="joint"))
             continue
         d = read(r)
-        active = arm in ("R242", "rebuild", "R243", "R244")
+        active = arm in ("R242", "rebuild", "R243", "R244", "R245")
         full = int(r["full"])
         assert ("engine" in d) == bool(full)
         if full:
@@ -58,7 +58,7 @@ def audit_episode(key, cls, arm, rows, details):
                 and min(eng) >= 0
                 and eng[0] <= 1e9 * (float(r["cpu"]) + 1e-5)
             )
-            if arm not in ("R242", "R243", "R244"):
+            if arm not in ("R242", "R243", "R244", "R245"):
                 assert not any(eng[1:])
             counters.update(dict(zip(TIMING, eng)))
             counters.update(
@@ -75,7 +75,9 @@ def audit_episode(key, cls, arm, rows, details):
         if "entry" in d:
             evidence("reach", d)
         preview = d.get("preview", {})
-        resolved = arm in ("R243", "R244") and d.get("local", {}).get("accepted", -1) >= 0
+        resolved = (
+            arm in ("R243", "R244", "R245") and d.get("local", {}).get("accepted", -1) >= 0
+        )
         escalated = int(alert(r) and not resolved)
         if preview:
             assert active and 3 <= preview["depth"] <= 5

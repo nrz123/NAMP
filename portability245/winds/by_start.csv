@@ -1,0 +1,12 @@
+scene,seed,task,step,before,after,duel,adjusted,veto,local_change,draws,cuts,before_wins,after_wins,gain,loss,gain_clean,loss_clean,before_posts,after_posts,before_limits,after_limits
+gust+1,266104,forward,2,success,post,,0,0,1,4,0,4,4,0,0,0,0,0,0,0,0
+gust+1,266147,still,4,success,success,,0,0,1,4,0,4,4,0,0,0,0,0,0,0,0
+gust+1,266157,still,7,success,success,,0,0,1,4,0,3,3,0,0,0,0,1,1,0,0
+gust+1,266158,forward,1,success,success,,0,0,0,4,0,4,4,0,0,0,0,0,0,0,0
+gust-1,266115,still,4,success,success,,0,0,0,4,0,4,4,0,0,0,0,0,0,0,0
+gust-1,266118,still,3,success,success,,0,0,0,4,0,4,4,0,0,0,0,0,0,0,0
+gust-1,266132,forward,3,success,success,,0,0,0,4,0,3,4,1,0,1,0,1,0,0,0
+gust-1,266158,forward,1,success,post,,0,0,0,4,0,4,4,0,0,0,0,0,0,0,0
+window+1,265102,forward,1,success,success,,0,0,0,4,0,4,4,0,0,0,0,0,0,0,0
+window-1,265106,forward,1,success,success,,0,0,0,4,0,4,4,0,0,0,0,0,0,0,0
+window-1,265111,forward,1,success,success,,0,0,0,4,0,4,4,0,0,0,0,0,0,0,0

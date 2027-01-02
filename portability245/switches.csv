@@ -1,0 +1,13 @@
+scope,mode,predicted,n,draws,original,switched,rescued,lost
+all,all,0,187,2992,1873,1153,192,912
+all,all,1,199,3184,1979,2196,892,675
+all,chosen,0,150,2400,1536,869,124,791
+all,chosen,1,178,2848,1808,1955,761,614
+primary,all,0,38,608,368,226,39,181
+primary,all,1,41,656,401,473,180,108
+primary,chosen,0,31,496,306,168,22,160
+primary,chosen,1,32,512,328,364,124,88
+replication,all,0,149,2384,1505,927,153,731
+replication,all,1,158,2528,1578,1723,712,567
+replication,chosen,0,119,1904,1230,701,102,631
+replication,chosen,1,146,2336,1480,1591,637,526

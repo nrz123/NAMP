@@ -65,7 +65,11 @@ def observe(env, g, expected, local, offset):
         env.wind[env.steps :] = actual
     selected = local["accepted"]
     first = proof["indices"][0] if proof else selected
-    for j in dict.fromkeys((first, selected)):
+    recovery = local.get("recovery")
+    if recovery:
+        first = recovery["indices"][0]
+    extra = recovery["indices"] if recovery else ()
+    for j in dict.fromkeys((first, selected, *extra)):
         if j < 0:
             continue
         y, gap = follow(env, g, opts[j], winds)
@@ -133,6 +137,10 @@ def collect(data):
 
 def run(folder, dest):
     rows = list(collect(trials(folder.glob("*.csv"), COLUMNS)))
+    save(rows, dest)
+
+
+def save(rows, dest):
     dest.mkdir(exist_ok=True, parents=True)
     write(dest / "local.csv", rows)
     groups = defaultdict(list)

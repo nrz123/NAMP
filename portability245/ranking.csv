@@ -1,0 +1,16 @@
+scope,rating,n,better,tied,worse,net,pp
+primary,nominal,15,6,4,5,7,2.9167
+primary,prior,15,8,4,3,19,7.9167
+primary,probability,15,8,4,3,17,7.0833
+primary,value,15,5,4,6,3,1.25
+primary,used,15,6,4,5,7,2.9167
+replication,nominal,40,25,8,7,42,6.5625
+replication,prior,40,22,8,10,26,4.0625
+replication,probability,40,21,8,11,24,3.75
+replication,value,40,22,8,10,26,4.0625
+replication,used,40,22,8,10,24,3.75
+all,nominal,55,31,12,12,49,5.5682
+all,prior,55,30,12,13,45,5.1136
+all,probability,55,29,12,14,41,4.6591
+all,value,55,27,12,16,29,3.2955
+all,used,55,28,12,15,31,3.5227

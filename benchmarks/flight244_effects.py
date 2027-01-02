@@ -34,10 +34,10 @@ def triples(folder):
             yield dict(scope=scope, **dict(zip(TRIO, pattern)), n=groups[pattern])
 
 
-def intervals(folder):
+def intervals(folder, groups=GROUPS, arms=("R243", "R244")):
     data = table(folder, "local")
-    for scope, seeds in GROUPS:
-        local = [r for r in data if r["scope"] == scope and int(r["used"])]
+    for scope, seeds in groups:
+        local = [r for r in data if r["scope"] == scope and int(r["used"]) and r["arm"] in arms]
         weights = np.random.default_rng(244).multinomial(
             len(seeds), np.full(len(seeds), 1 / len(seeds)), 20000
         )
@@ -47,7 +47,7 @@ def intervals(folder):
                 if r[metric] == "":
                     continue
                 i = int(r["seed"]) - seeds.start
-                j = 0 if r["arm"] == "R243" else 2
+                j = 0 if r["arm"] == arms[0] else 2
                 values[i, j] += int(r[metric])
                 values[i, j + 1] += DRAWS if metric == "new_wins" else 1
             sampled = weights @ values

@@ -1,0 +1,13 @@
+scene,seed,task,step,no_credit,credit,changed_control,without,with_credit,delta,calls,cpu
+gust+1,266104,forward,2,3,4,1,success,post,-1,3951,1.614438
+gust+1,266117,still,3,0,3,1,success,post,-1,1334,0.694218
+gust+1,266153,still,3,-1,0,1,success,success,0,3665,1.764159
+gust+1,266155,forward,2,-1,3,1,success,success,0,3037,2.479306
+gust+1,266157,still,7,1,2,1,success,success,0,2955,1.474864
+gust+1,266162,still,2,-1,3,1,success,success,0,2854,0.989521
+gust-1,265104,still,7,3,4,1,success,success,0,2615,1.474961
+gust-1,265112,still,6,3,0,1,success,success,0,3809,2.109911
+gust-1,266121,still,2,-1,2,1,success,success,0,3106,1.697767
+gust-1,266150,forward,3,1,2,1,success,success,0,3201,0.956875
+gust-1,266155,forward,2,-1,2,1,limit,success,1,7530,5.384287
+gust-1,266159,still,2,-1,0,1,success,success,0,2044,0.825581

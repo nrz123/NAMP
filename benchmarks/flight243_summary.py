@@ -78,7 +78,7 @@ def audit_episode(key, cls, arm, rows, details, *, validate=None):
         preview = d.get("preview", {})
         count.update(warnings=int(bool(preview.get("alert"))))
         if "local" in d:
-            assert arm in ("R243", "R244") and i - last >= 3 and i <= 13
+            assert arm in ("R243", "R244", "R245") and i - last >= 3 and i <= 13
             assert preview or seen
             local = d["local"]
             if check_local(r, 17 - i, local, preview, validate=validate):
@@ -87,7 +87,7 @@ def audit_episode(key, cls, arm, rows, details, *, validate=None):
                 count["warning_accepted" if preview else "rejected_accepted"] += 1
             count.update(local_attempts=1, local_calls=local["calls"])
         if "timing" in d:
-            assert arm in ("R243", "R244") and r["full"] == "1"
+            assert arm in ("R243", "R244", "R245") and r["full"] == "1"
             count.update(check_scores(d["timing"], 17 - i))
         seen |= bool(int(r["full"]))
     result = prior.audit_episode(key, cls, arm, rows, details)
