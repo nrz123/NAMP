@@ -158,6 +158,9 @@ class PassageUpdates(ReusingInterfaces):
             self.extrema[cell] = lower[i], upper[i]
 
     def ballots(self, planner, exp, faces):
+        if hasattr(self, "edge_votes"):
+            yield from self.edge_votes(planner, exp, faces)
+            return
         # If fewer than m cells exist, use each exactly once. A sample may
         # belong to several faces, but its trajectory is obtained only once.
         faces = [(a, s, b, tuple(dict.fromkeys(draws))) for a, s, b, draws in faces]

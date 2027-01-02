@@ -83,7 +83,8 @@ def check_plan(arm, rows):
             continue
         assert x["prefix"] + x["refreshed"] + x["proposed"] + x["full"] == 1
         assert (x["iterations"] > 0) == bool(x["full"])
-        assert x["tight"] + x["no_hit"] == x["full"]
+        # R242 can escalate an accepted screen after a separate risk preview.
+        assert x["tight"] + x["no_hit"] + r.get("escalated", 0) == x["full"]
         assert x["repair_selected"] <= min(x["repairs"], x["full"])
         assert x["repairs"] <= 14 * x["full"]
         assert x["proposed"] + x["refreshed"] <= x["screen_hits"] <= 1 - x["full"]
@@ -93,7 +94,7 @@ def check_plan(arm, rows):
         if not x["full"]:
             assert not any(x[k] for k in (*COSTS, *DETAILS, "repair_calls"))
         if x["prefix"]:
-            assert 0 < x["screen_calls"] <= 2
+            assert 0 < x["screen_calls"] - r.get("preview_calls", 0) <= 2
         streak = streak + 1 if x["prefix"] else 0
         assert streak <= 2
 
