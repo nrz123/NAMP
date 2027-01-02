@@ -235,14 +235,14 @@ def differences(scope, rows):
     } | dict(sign_p=sign_test(rows))
 
 
-def ratios(scope, seeds, ref, rows, fields):
+def ratios(scope, seeds, ref, rows, fields, *, target="R247"):
     totals = defaultdict(Counter)
     for r in rows:
         totals[r["seed"], r["arm"]].update({k: r[k] for k in fields})
     assert len(rows) % 2 == 0
     n = len(rows) // 2
     for name in fields:
-        values = [[totals[s, a][name] for a in (ref, "R247")] for s in seeds]
+        values = [[totals[s, a][name] for a in (ref, target)] for s in seeds]
         before, after = np.sum(values, axis=0) / n
         pct, lo, hi = cost_interval(values)
         yield dict(
@@ -258,7 +258,7 @@ def ratios(scope, seeds, ref, rows, fields):
         )
 
 
-def totals(scope, a, rows):
+def totals(scope, a, rows, *, metrics=METRICS):
     counts = Counter(r["outcome"] for r in rows)
     out = dict(
         scope=scope,
@@ -273,7 +273,7 @@ def totals(scope, a, rows):
         cpu_cut=counts["cpu"],
         error=max(r["error"] for r in rows),
     )
-    for k in METRICS:
+    for k in metrics:
         out[k] = round(sum(r[k] for r in rows), 8) if rows[0].get(k, "") != "" else ""
     return out
 

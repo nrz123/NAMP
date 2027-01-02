@@ -1,0 +1,3 @@
+scene,seed,task,reference,comparison,before,after,cut,gain,action_step,policy_step,first_alert,earlier_search,lead,alert_lead,old_action,new_action,old_full,new_full,rolled,accepted,held,source,bias,gap,stress
+gust-1,274129,forward,R247,R248,success,success,0,0,4,4,0,0,0,0,-0.0 -1.0 -0.0 -0.0,0.1599507 -0.246201 -0.0621865 0.0,1,0,1,1,False,8,0.05354275729940917,0.3159581802258393,0
+gust-1,274129,forward,R246,R248,post,success,0,1,4,4,0,0,6,0,-0.0 -1.0 -0.0 -0.0,0.1599507 -0.246201 -0.0621865 0.0,1,0,1,1,False,8,0.05354275729940917,0.3159581802258393,0

@@ -21,6 +21,9 @@ class RecoveryReview(ConfidenceReview):
 
     def screen(self, p):
         p.guidance.observe(p.boundary.env.s, p.expected)
+        return self.after_observation(p)
+
+    def after_observation(self, p):
         return super().screen(p)
 
     def choose_local(self, p, trials, scores, log):

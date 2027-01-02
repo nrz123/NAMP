@@ -1,0 +1,5 @@
+scene,seed,task,reference,comparison,before,after,cut,gain,action_step,policy_step,first_alert,earlier_search,lead,alert_lead,old_action,new_action
+gust-1,274129,forward,R247,R248,success,success,0,0,4,4,0,0,0,0,-0.0 -1.0 -0.0 -0.0,0.1599507 -0.246201 -0.0621865 0.0
+gust-1,274129,forward,R246,R248,post,success,0,1,4,4,0,0,6,0,-0.0 -1.0 -0.0 -0.0,0.1599507 -0.246201 -0.0621865 0.0
+gust-1,274129,forward,CEM8,R248,post,success,0,1,1,1,0,0,9,0,0.025378 0.5210134 -0.0108518 0.0,0.0234908 0.0280966 0.0135805 0.0
+gust-1,274129,forward,CEM,R248,success,success,0,0,1,1,0,0,0,0,0.0223025 0.0582275 -0.011101 0.0,0.0234908 0.0280966 0.0135805 0.0
