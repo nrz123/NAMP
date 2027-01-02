@@ -1,0 +1,9 @@
+scope,arm,group,n,next_checked,next_full,draws,first,first_safe,first_three,held,held_failure,new_wins,new_failures
+primary,R243,nominal,92,,,1472,89,83,76,75,17,1123,348
+primary,R243,used,92,92,24,1472,89,83,76,75,17,1123,348
+primary,R244,nominal,95,,,1520,92,84,77,75,20,1155,364
+primary,R244,used,95,95,23,1520,92,85,78,75,20,1160,359
+replication,R243,nominal,271,,,4336,246,227,196,180,91,3000,1336
+replication,R243,used,271,271,87,4336,246,227,196,180,91,3000,1336
+replication,R244,nominal,272,,,4352,245,225,196,181,91,3002,1350
+replication,R244,used,272,272,86,4352,246,226,198,182,90,3005,1346

@@ -28,7 +28,7 @@ def destination(candidates, values, guided, risk):
     return b, d, float(q[i])
 
 
-def stress(p, options):
+def stress_samples(p, options, wind=None, phase="repair_calls"):
     """Simulate each policy with common innovations after the same first action it proposed."""
     sim = p.boundary
     env = sim.env
@@ -37,7 +37,8 @@ def stress(p, options):
         return f.remaining if f else len(t.path)
 
     horizon = max(length(t, f) for t, f in options)
-    wind = p.guidance.shocks(env.steps, horizon)
+    if wind is None:
+        wind = p.guidance.shocks(env.steps, horizon)
     draws = len(wind)
     if draws * sum(length(t, f) - 1 for t, f in options) > p.remaining_calls(env):
         return None
@@ -60,7 +61,7 @@ def stress(p, options):
         next_states = env.predict_many(x[active], actions)
         p.metrics["batch_launches"] += 1
         calls += len(active)
-        for key in ("oracle_samples", "batch_queries", "repair_calls"):
+        for key in ("oracle_samples", "batch_queries", phase):
             p.metrics[key] += len(active)
         p.guidance.kick(next_states, wind[active % draws, i])
         x[active] = next_states
@@ -68,6 +69,17 @@ def stress(p, options):
         gaps[active] = np.minimum(gaps[active], [p.guidance.clearance(s) for s in next_states])
     outcome = event.reshape(len(options), draws)
     minimum = gaps.reshape(len(options), draws)
+    return outcome, minimum, calls
+
+
+def stress(p, options, *, capture=None):
+    batch = stress_samples(p, options)
+    if batch is None:
+        return None
+    outcome, minimum, calls = batch
+    draws = outcome.shape[1]
+    if capture is not None:
+        capture.append(batch)
     scores = outcome.mean(axis=1) + 0.25 * np.clip(minimum, 0, 1).mean(axis=1)
     best = int(np.argmax(scores))
     use = best if scores[best] - scores[0] > 0.12 else 0
@@ -198,11 +210,14 @@ class DistantPassage(GuardedPassage):
             p.metrics = metrics
         return options
 
+    def wind_check(self, p, options):
+        return stress(p, options)
+
     def select_hit(self, p, hits, q, report):
         if p.robust and len(hits) > 1:
             options = self.alternatives(p, hits, q, report)
             if len(options) > 1:
-                audit = stress(p, options)
+                audit = self.wind_check(p, options)
                 if audit:
                     p.audit["wind"] = audit
                     if audit["choice"]:

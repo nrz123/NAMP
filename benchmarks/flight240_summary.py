@@ -91,7 +91,9 @@ def check_log(r):
         )
         score = (wins - losses) / 4 + 0.25 * margins
         np.testing.assert_array_equal(score, w["scores"])
-        assert w["choice"] == (int(score.argmax()) if score.max() - score[0] > 0.12 else 0)
+        # R244 audits any second-stage challenge separately.
+        initial = w.get("duel", {}).get("initial", w["choice"])
+        assert initial == (int(score.argmax()) if score.max() - score[0] > 0.12 else 0)
         count.update(
             wind_checks=1,
             wind_choices=int(w["choice"] != 0),

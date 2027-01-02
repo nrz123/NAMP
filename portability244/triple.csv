@@ -1,0 +1,17 @@
+scope,R242,R243,R244,n
+primary,0,0,0,3
+primary,0,0,1,0
+primary,0,1,0,1
+primary,0,1,1,0
+primary,1,0,0,1
+primary,1,0,1,0
+primary,1,1,0,0
+primary,1,1,1,251
+replication,0,0,0,12
+replication,0,0,1,1
+replication,0,1,0,0
+replication,0,1,1,15
+replication,1,0,0,5
+replication,1,0,1,2
+replication,1,1,0,1
+replication,1,1,1,220

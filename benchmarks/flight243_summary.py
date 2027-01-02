@@ -21,7 +21,7 @@ EXTRA = (
 ).split()
 
 
-def check_local(r, left, local, preview):
+def check_local(r, left, local, preview, *, validate=None):
     assert local["reason"] in ("warning", "no_hit", "tight")
     assert (local["reason"] == "warning") == bool(preview)
     if preview:
@@ -40,7 +40,10 @@ def check_local(r, left, local, preview):
                 - exposure(g, m, spare, left)
             )
     j = local["accepted"]
-    assert j == max(scores, key=scores.get, default=-1)
+    if validate:
+        assert j == validate(local, scores)
+    else:
+        assert j == max(scores, key=scores.get, default=-1)
     assert int(r["full"]) == int(j < 0)
     if j >= 0:
         assert roots[j] == action(r) and r["screen_hits"] == r["proposed"] == "1"
@@ -65,7 +68,7 @@ def check_scores(d, left):
     )
 
 
-def audit_episode(key, cls, arm, rows, details):
+def audit_episode(key, cls, arm, rows, details, *, validate=None):
     count = Counter()
     last, seen = -3, False
     for i, r in enumerate(rows, 1):
@@ -75,16 +78,16 @@ def audit_episode(key, cls, arm, rows, details):
         preview = d.get("preview", {})
         count.update(warnings=int(bool(preview.get("alert"))))
         if "local" in d:
-            assert arm == "R243" and i - last >= 3 and i <= 13
+            assert arm in ("R243", "R244") and i - last >= 3 and i <= 13
             assert preview or seen
             local = d["local"]
-            if check_local(r, 17 - i, local, preview):
+            if check_local(r, 17 - i, local, preview, validate=validate):
                 last = i
                 count.update(local_accepted=1)
                 count["warning_accepted" if preview else "rejected_accepted"] += 1
             count.update(local_attempts=1, local_calls=local["calls"])
         if "timing" in d:
-            assert arm == "R243" and r["full"] == "1"
+            assert arm in ("R243", "R244") and r["full"] == "1"
             count.update(check_scores(d["timing"], 17 - i))
         seen |= bool(int(r["full"]))
     result = prior.audit_episode(key, cls, arm, rows, details)

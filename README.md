@@ -24,7 +24,11 @@ python -m scenarios.walkthrough
 
 复现 R211 至 R214 时，先读对应轮次的配置，如 [flight214.py](experiments/flight214.py)。四轮共用[续训和断点恢复](experiments/flight_training.py)、[冻结评测](experiments/flight_evaluation.py)与[存档核验](benchmarks/flight_archive.py)。各轮的命令、训练流和输出目录保持独立。
 
-## 飞行规划新实验　R243 分级避障、剩余时间与到达余量
+## 飞行规划新实验　R244 行为选择置信度与自适应预算
+
+[R244 实验与复现](portability244/README.md) 在 256 个新任务和另 256 个强风任务上对照四种完整 NAMP 配置。相对 R243，主实验损失 1 条，独立强风挽救 3 条、损失 1 条。R244 两批合计 CPU 比 R242 低 24.50%，比 R243 高 3.34%。局部路线持续可达性未稳定提高，保留原默认入口。
+
+## 飞行规划实验　R243 分级避障、剩余时间与到达余量
 
 [R243 实验与复现](portability243/README.md) 在 256 个新任务和 128 个独立强风任务上对照四种完整规划配置。相对 R242，主实验 CPU 降低 22.01%，挽救 2 条、损失 4 条。强风复验 CPU 降低 31.62%，挽救 4 条、损失 2 条。两批均未显示稳定的成功率优势，保留原默认入口。
 

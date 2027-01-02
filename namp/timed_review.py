@@ -40,6 +40,9 @@ class TimedReview(IncrementalReview):
             )
         return hits[new]
 
+    def choose_local(self, p, trials, scores, log):
+        return max(scores, key=scores.get)
+
     def screen(self, p):
         last = p.last_warning
         tight_before = p.metrics["tight"]
@@ -106,7 +109,10 @@ class TimedReview(IncrementalReview):
             )
         if not scores:
             return None
-        j = log["accepted"] = max(scores, key=scores.get)
+        j = self.choose_local(p, trials, scores, log)
+        if j is None:
+            return None
+        log["accepted"] = j
         t = trials[j]
         action = t.path[0]
         if self.alert is None:

@@ -1,0 +1,13 @@
+scope,measure,before,prior_n,after,new_n,pp,lo,hi
+primary,next_full,24,92,23,95,-1.8764,-5.303,0.6803
+primary,first,89,92,92,95,0.103,-0.0986,0.5259
+primary,first_safe,83,92,85,95,-0.7437,-4.6228,2.7925
+primary,first_three,76,92,78,95,-0.5034,-3.0,1.5395
+primary,held,75,92,75,95,-2.5744,-5.8407,-0.2165
+primary,new_wins,1123,1472,1160,1520,0.025,-1.2387,1.3393
+replication,next_full,87,271,86,272,-0.4857,-3.448,2.5077
+replication,first,246,271,246,272,-0.3337,-2.3289,1.5763
+replication,first_safe,227,271,226,272,-0.6756,-3.0119,1.5527
+replication,first_three,196,271,198,272,0.4694,-2.146,3.0952
+replication,held,180,271,182,272,0.4911,-1.8963,2.8904
+replication,new_wins,3000,4336,3005,4352,-0.1395,-0.9524,0.6429
