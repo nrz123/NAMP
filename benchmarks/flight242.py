@@ -31,9 +31,9 @@ def cases(shard):
                 yield name, cls, seed, task, order if (seed // 8) % 2 else order[::-1]
 
 
-def flight(base, scene, cls, seed, task, arm):
+def flight(base, scene, cls, seed, task, arm, *, factory=make):
     env = cls(seed, task)
-    p = make(seed, env, arm, Exact)
+    p = factory(seed, env, arm, Exact)
     for row in evaluate(p, base, arm, REPORT + tuple(EXTRA + DIAGNOSTICS) + TIMING):
         if not row["cut"]:
             row["action"] = " ".join(str(float(u)) for u in p.executed)

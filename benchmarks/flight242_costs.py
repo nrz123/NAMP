@@ -53,7 +53,7 @@ def divergences(folder):
         )
 
 
-def run(folder):
+def run(folder, *, arms=ARMS, refs=REFS, primary=SEEDS, stress=STRESS, differences=divergences):
     def load(f):
         return {
             (r["scene"], int(r["seed"]), r["task"], r["arm"]): r for r in read(f, "episodes")
@@ -63,12 +63,12 @@ def run(folder):
     cut = ("cpu", "calls")
     affected = {k[:3] for k, r in main.items() if r["outcome"] in cut}
     retry = load(folder / "recheck") if affected else {}
-    assert set(retry) == {(*k, a) for k in affected for a in ARMS}
+    assert set(retry) == {(*k, a) for k in affected for a in arms}
     costs = []
     checks = []
-    for scope, seeds in (("primary", SEEDS), ("replication", STRESS)):
+    for scope, seeds in (("primary", primary), ("replication", stress)):
         keys = sorted({k[:3] for k in main if k[1] in seeds})
-        for a, b in REFS:
+        for a, b in refs:
             complete = [
                 k for k in keys if all(main[(*k, x)]["outcome"] not in cut for x in (a, b))
             ]
@@ -123,7 +123,7 @@ def run(folder):
                 )
     write(folder / "costs.csv", costs)
     write(folder / "sensitivity.csv", checks)
-    rows = list(divergences(folder))
+    rows = list(differences(folder))
     if rows:
         write(folder / "divergences.csv", rows)
 

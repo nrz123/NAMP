@@ -20,21 +20,21 @@ ARMS = ("reach", "R242")
 DRAWS = 16
 
 
-def settings(folder):
+def settings(folder, arms=ARMS):
     for r in read(folder, "pairs"):
-        if (r["reference"], r["comparison"]) != ARMS or int(r["cut"]):
+        if (r["reference"], r["comparison"]) != arms or int(r["cut"]):
             continue
         step = int(r["action_step"])
         if step and int(r["gain"]):
             yield r["scene"], int(r["seed"]), r["task"], step
 
 
-def variants(folder):
+def variants(folder, arms=ARMS, offset=242000000):
     scenes = dict(courses())
-    for scene, seed, task, step in settings(folder):
+    for scene, seed, task, step in settings(folder, arms):
         for draw in range(DRAWS):
             noise = (
-                242000000
+                offset
                 + seed * 128
                 + (64 if scene.endswith("+1") else 0)
                 + (32 if task == "still" else 0)
@@ -44,22 +44,22 @@ def variants(folder):
             yield scene, seed, task, step, draw, noise, cls
 
 
-def run(base, out, shard, *, folder):
+def run(base, out, shard, *, folder, arms=ARMS, design=variants, rollout=flight):
     with (out / f"wind{shard}.csv").open("w", newline="") as fp:
         log = csv.DictWriter(
             fp, fieldnames=["draw", *COLUMNS], extrasaction="ignore", lineterminator="\n"
         )
         log.writeheader()
-        for scene, seed, task, step, draw, noise, cls in variants(folder):
+        for scene, seed, task, step, draw, noise, cls in design(folder):
             if (seed - 1) % 2 + 2 * (draw % 4) != shard:
                 continue
-            for arm in ARMS if (draw // 4) % 2 else ARMS[::-1]:
-                for r in flight(base, scene, cls, seed, task, arm):
+            for arm in arms if (draw // 4) % 2 else arms[::-1]:
+                for r in rollout(base, scene, cls, seed, task, arm):
                     log.writerow(dict(r, draw=draw))
                 fp.flush()
 
 
-def audit(folder, out, dest):
+def audit(folder, out, dest, *, arms=ARMS, design=variants, checker=audit_episode):
     original = trials((folder / "traces").glob("*.csv"), COLUMNS)
     data = defaultdict(list)
     for path in out.glob("wind*.csv"):
@@ -67,10 +67,10 @@ def audit(folder, out, dest):
             for r in csv.DictReader(fp):
                 data[r["scene"], int(r["seed"]), r["task"], int(r["draw"]), r["arm"]].append(r)
     scores = []
-    for scene, seed, task, step, draw, noise, cls in variants(folder):
+    for scene, seed, task, step, draw, noise, cls in design(folder):
         key = scene, seed, task
         row = dict(scene=scene, seed=seed, task=task, step=step, draw=draw, noise=noise)
-        for arm in ARMS:
+        for arm in arms:
             seq = data.pop((*key, draw, arm))
             before = original[(*key, arm)]
             for j, r in enumerate(seq[:step]):
@@ -82,7 +82,7 @@ def audit(folder, out, dest):
                 assert u == v
                 for field in ("action", "policy", "digest", "calls"):
                     assert r[field] == before[j][field], (key, step, j, field)
-            result = audit_episode(key, cls, arm, seq, [])
+            result = checker(key, cls, arm, seq, [])
             for k in ("outcome", "calls", "cpu"):
                 row[arm + "_" + k] = result[k]
         scores.append(row)

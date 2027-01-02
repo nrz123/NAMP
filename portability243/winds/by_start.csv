@@ -1,0 +1,13 @@
+scene,seed,task,step,before,after,local,accepted,changed_ranking,draws,cuts,before_wins,after_wins,gain,loss,before_posts,after_posts,before_limits,after_limits
+gust+1,261106,still,7,success,post,warning,1,0,16,0,14,15,2,1,2,1,0,0
+gust+1,261114,forward,1,success,post,,0,1,16,0,16,15,0,1,0,1,0,0
+gust+1,262109,forward,6,post,success,warning,1,0,16,0,11,16,5,0,2,0,3,0
+gust+1,262125,forward,2,post,success,tight,1,0,16,0,3,14,12,1,11,2,2,0
+gust-1,261101,forward,5,success,post,no_hit,1,0,16,0,15,14,1,2,0,2,1,0
+gust-1,261112,forward,4,post,success,warning,1,0,16,0,16,13,0,3,0,2,0,1
+gust-1,261113,forward,2,post,success,no_hit,1,0,16,0,15,15,1,1,1,1,0,0
+gust-1,261114,forward,3,success,post,tight,1,0,16,0,13,14,1,0,1,0,2,2
+gust-1,262112,forward,4,success,limit,tight,1,0,16,0,14,13,0,1,2,3,0,0
+gust-1,262118,still,2,limit,success,tight,1,0,16,0,14,15,2,1,1,0,1,1
+gust-1,262120,forward,1,success,post,,0,1,16,0,14,11,1,4,2,2,0,3
+gust-1,262120,still,6,post,success,no_hit,1,0,16,0,11,16,5,0,3,0,2,0

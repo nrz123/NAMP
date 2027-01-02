@@ -144,6 +144,9 @@ class FeedbackPassage(RoutePassage):
                 p.metrics["directional_scales"] += int(live[1] != live[-1])
         return rows
 
+    def rank_hits(self, p, hits, score):
+        return max(hits, key=score)
+
     def select_hit(self, p, hits, q, report):
         bias = sum(self.support.values()) / max(1, len(self.support))
         old = next((t for t in hits if t.source == "suffix"), None)
@@ -157,7 +160,7 @@ class FeedbackPassage(RoutePassage):
                 + min(0.05, p.review_weight) * tanh(q(t.index))
             )
 
-        best = max(hits, key=score)
+        best = self.rank_hits(p, hits, score)
         if old is not None:
             p.metrics["verified_choices"] += 1
             if best is not old:

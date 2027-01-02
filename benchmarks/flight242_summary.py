@@ -48,7 +48,7 @@ def audit_episode(key, cls, arm, rows, details):
             legacy.append(dict(r, arm="joint"))
             continue
         d = read(r)
-        active = arm in ("R242", "rebuild")
+        active = arm in ("R242", "rebuild", "R243")
         full = int(r["full"])
         assert ("engine" in d) == bool(full)
         if full:
@@ -58,7 +58,7 @@ def audit_episode(key, cls, arm, rows, details):
                 and min(eng) >= 0
                 and eng[0] <= 1e9 * (float(r["cpu"]) + 1e-5)
             )
-            if arm != "R242":
+            if arm not in ("R242", "R243"):
                 assert not any(eng[1:])
             counters.update(dict(zip(TIMING, eng)))
             counters.update(
@@ -75,15 +75,16 @@ def audit_episode(key, cls, arm, rows, details):
         if "entry" in d:
             evidence("reach", d)
         preview = d.get("preview", {})
-        escalated = int(alert(r))
+        resolved = arm == "R243" and d.get("local", {}).get("accepted", -1) >= 0
+        escalated = int(alert(r) and not resolved)
         if preview:
             assert active and 3 <= preview["depth"] <= 5
             assert 0 < preview["at"] <= preview["depth"]
-            assert bool(escalated) == (preview["slack"] <= 0)
+            assert alert(r) == (preview["slack"] <= 0)
             assert full == escalated and i - prev >= 3
             if escalated:
                 prev = i
-            else:
+            elif not resolved:
                 assert preview["first"] == action(r) and int(r[preview["mode"]])
             assert 0 <= preview["calls"] <= int(r["screen_calls"])
             counters.update(
@@ -178,7 +179,7 @@ def compare(key, a, b, seq, results):
             same_history(left, r, ("arm",))
         if not early and alert(r):
             early = i
-        if not advanced and alert(r) and left["full"] == "0":
+        if not advanced and alert(r) and r["full"] == "1" and left["full"] == "0":
             advanced = i
         if not feedback and left["policy"] != r["policy"]:
             feedback = i
@@ -209,9 +210,9 @@ def compare(key, a, b, seq, results):
     )
 
 
-def analyze(groups, keys, out):
+def analyze(groups, keys, out, *, arms=ARMS, refs=REFS, checker=audit_episode):
     designs = dict(courses())
-    assert set(groups) == {(*k, a) for k in keys for a in ARMS}
+    assert set(groups) == {(*k, a) for k in keys for a in arms}
     episodes, pairs, details = [], [], []
     for key in keys:
         scene, seed, task = key
@@ -224,10 +225,10 @@ def analyze(groups, keys, out):
             for attr in ("s", "goal", "centers"):
                 np.testing.assert_array_equal(getattr(quiet, attr), getattr(strong, attr))
             np.testing.assert_array_equal(3 * quiet.wind, strong.wind)
-        seq = {a: groups[(*key, a)] for a in ARMS}
-        results = {a: audit_episode(key, cls, a, seq[a], details) for a in ARMS}
+        seq = {a: groups[(*key, a)] for a in arms}
+        results = {a: checker(key, cls, a, seq[a], details) for a in arms}
         episodes.extend(results.values())
-        pairs.extend(compare(key, a, b, seq, results) for a, b in REFS)
+        pairs.extend(compare(key, a, b, seq, results) for a, b in refs)
     out.mkdir(parents=True, exist_ok=True)
     for k, rows in (("episodes", episodes), ("pairs", pairs), ("decisions", details)):
         if rows:
@@ -239,17 +240,22 @@ def audit(paths, out):
     data = trials(paths, COLUMNS)
     keys = sorted((scene, s, t) for i in range(8) for scene, _, s, t, _ in cases(i))
     episodes, pairs = analyze(data, keys, out)
+    summarize(episodes, pairs, out, SEEDS, STRESS, ARMS, REFS, FIELDS)
+    save_traces(data, out, STRESS)
+
+
+def summarize(episodes, pairs, out, primary, stress, arms, refs, fields):
     summary, changes = [], []
     for scope, seeds, course in [
-        ("primary", SEEDS, ""),
-        ("replication", STRESS, ""),
-        *((k, SEEDS, k) for k in ("bank", "window", "slot", "gust")),
+        ("primary", primary, ""),
+        ("replication", stress, ""),
+        *((k, primary, k) for k in ("bank", "window", "slot", "gust")),
     ]:
 
         def inside(r):
             return r["seed"] in seeds and r["scene"].startswith(course)
 
-        for arm in ARMS:
+        for arm in arms:
             part = [r for r in episodes if inside(r) and r["arm"] == arm]
             counts = Counter(
                 r["outcome"] + ("_cut" if r["outcome"] in ("cpu", "calls") else "")
@@ -263,10 +269,10 @@ def audit(paths, out):
                     **{e: counts[e] for e in EVENTS},
                     cpu=round(sum(r["cpu"] for r in part), 6),
                     max_error=max(r["error"] for r in part),
-                    **{k: sum(r[k] for r in part) for k in FIELDS},
+                    **{k: sum(r[k] for r in part) for k in fields},
                 )
             )
-        for a, b in REFS:
+        for a, b in refs:
             part = [
                 r for r in pairs if inside(r) and (r["reference"], r["comparison"]) == (a, b)
             ]
@@ -298,9 +304,12 @@ def audit(paths, out):
                 del changes[-1][k]
     write(out / "summary.csv", summary)
     write(out / "contrasts.csv", changes)
+
+
+def save_traces(data, out, stress):
     traces = defaultdict(list)
     for (scene, s, t, a), seq in sorted(data.items()):
-        traces[("stress_" if s in STRESS else "") + scene + "_" + a].extend(seq)
+        traces[("stress_" if s in stress else "") + scene + "_" + a].extend(seq)
     (out / "traces").mkdir(exist_ok=True)
     for k, seq in traces.items():
         write(out / "traces" / (k + ".csv"), seq)

@@ -1,0 +1,4 @@
+scene,seed,task,reference,comparison,before,after,cut,gain,action_step,policy_step,first_alert,earlier_search,lead,alert_lead,old_action,new_action
+gust+1,261103,still,R242,R243,success,success,0,0,5,5,0,0,0,0,-0.0712897 0.032744 -0.9594414 0.0,-0.0706714 0.0827121 -0.9564302 0.0
+gust+1,261103,still,reach,R243,success,success,0,0,5,5,0,0,0,0,-0.0712897 0.032744 -0.9594414 0.0,-0.0706714 0.0827121 -0.9564302 0.0
+gust+1,261103,still,wind,R243,success,success,0,0,5,5,0,0,0,0,-0.0712897 0.032744 -0.9594414 0.0,-0.0706714 0.0827121 -0.9564302 0.0
