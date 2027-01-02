@@ -11,6 +11,9 @@ class PassageFlight(RecoveryFlight):
         norm = max(hypot(dx, dy), 1.0e-9)
         return dx / norm, dy / norm, norm
 
+    def lateral_offset(self, dx, dy, t):
+        return 0.0
+
     def section(self, x, left):
         """One projected cross section is a proposal, never a proof of passage."""
         dx, dy, d = self.bearing(x)
@@ -44,6 +47,7 @@ class PassageFlight(RecoveryFlight):
         t = max(2 * self.dt, min(left * self.dt, s / max(0.4, speed, d / (left * self.dt))))
         lag = self.dt
         drift = t * lateral - 9.81 * (x[3] * dx + x[4] * dy) * lag * (t - lag / 2)
+        drift += self.lateral_offset(dx, dy, t)
         candidates = [merged[0][0] - 0.21, merged[-1][1] + 0.21]
         for (_, a), (b, _) in zip(merged, merged[1:]):
             candidates.append(

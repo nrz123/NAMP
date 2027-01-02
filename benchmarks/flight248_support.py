@@ -141,11 +141,12 @@ def validate(z, r, env, g, prior, forecasts, counts, *, score=merit):
     )
 
 
-def support(key, cls, arm, rows, *, score=merit, expected_arm="R248"):
+def support(key, cls, arm, rows, *, score=merit, expected_arm="R248", guidance=None):
     """Missing stored feedback counts as unavailable. Fixed open-loop suffixes are distinct."""
     env = cls(key[1], key[2])
     env.ceiling = 8000
-    g = PassageFlight(env)
+    g = guidance(env) if guidance else PassageFlight(env)
+    expected = None
     totals = Counter()
     prior = None
     forecasts = {}
@@ -153,6 +154,10 @@ def support(key, cls, arm, rows, *, score=merit, expected_arm="R248"):
     for i, r in enumerate(rows):
         if r["cut"]:
             break
+        if guidance:
+            g.observe(env.s, expected)
+            expected = env.predict_many([env.s.copy()], [action(r)])[0]
+            assert abs(g.rho - read(r)["rho"]) < 1e-10
         if i:
             totals.update(carry_slots=1)
             if prior is not None:

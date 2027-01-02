@@ -66,9 +66,9 @@ def evidence(env, g, options):
     return hits
 
 
-def verify(env, row, z):
+def verify(env, row, z, *, guidance=None, caps=None):
     left = env.limit - env.steps
-    g = PassageFlight(env)
+    g = guidance or PassageFlight(env)
     policies = list(dict.fromkeys(guarded_recovery(left, (-1, 1))))
     n = len(policies)
     assert n == z["count"] and z["calls"] <= int(row["repair_calls"])
@@ -97,10 +97,12 @@ def verify(env, row, z):
     selected = set(range(n)) | {n + j for _, j in swaps}
     limits = resolution([hits[k] for k in selected if k in hits])
     assert (list(limits) if limits else None) == z["limits"]
-    level_count, nodes = (limits[0], limits[2]) if limits else (3, 18)
     assert len(z["levels"]) == int(row["iterations"]) >= 3
     assert sum(map(len, z["levels"])) == int(row["coarse_graphs"])
-    for sizes in z["levels"]:
+    if caps is None:
+        caps = [limits] * len(z["levels"])
+    for sizes, cap in zip(z["levels"], caps, strict=True):
+        level_count, nodes = (cap[0], cap[2]) if cap else (3, 18)
         assert 1 <= len(sizes) <= level_count and all(1 <= s <= 1 + nodes for s in sizes)
     if limits and limits[2] == 1:
         assert len(z["levels"]) == 3
@@ -139,14 +141,17 @@ def parts(rows):
     return out
 
 
-def episode(key, cls, arm, rows):
-    if arm != "R249":
+def episode(key, cls, arm, rows, *, guidance=None, inspect=None):
+    adaptive = arm == "R249" or guidance is not None
+    if not adaptive:
         item = prior.episode(key, cls, arm, rows)
     else:
         item = historical.audit_episode(key, cls, "R247", rows)
         item["arm"] = arm
         item.update(
-            retained.support(key, cls, arm, rows, score=arrival_score, expected_arm="R249")
+            retained.support(
+                key, cls, arm, rows, score=arrival_score, expected_arm=arm, guidance=guidance
+            )
         )
         other = describe(rows)
         item.update(
@@ -155,19 +160,23 @@ def episode(key, cls, arm, rows):
             missing_run=int(other["first_two_misses"] > 0),
             unsupported_tail=other["unsupported_tail"],
         )
-    if arm in NAMP:
+    if arm in NAMP or adaptive:
         c = parts(rows)
-        if arm == "R249":
+        if adaptive:
             env = cls(key[1], key[2])
             env.ceiling = 8000
             seen = False
+            g = guidance(env) if guidance else None
+            predicted = None
             for r in rows:
                 if r["cut"]:
                     break
+                if g and not seen:
+                    g.observe(env.s, predicted)
                 z = read(r).get("discovery")
                 assert bool(z) == (not seen and int(r["full"]) and env.limit - env.steps >= 4)
                 if z:
-                    tier = verify(env, r, z)
+                    tier = inspect(env, r, z, g, arm) if inspect else verify(env, r, z)
                     c.update(
                         preview_count=1,
                         preview_cost=z["calls"],
@@ -177,6 +186,8 @@ def episode(key, cls, arm, rows):
                     )
                     c[tier] += 1
                 seen |= bool(int(r["full"]))
+                if g and not seen:
+                    predicted = env.predict_many([env.s.copy()], [action(r)])[0]
                 env.step(action(r))
         item.update({k: c[k] for k in COUNTS})
     return {k: item.get(k, "") for k in (*prior.LABELS, *FIELDS)}
@@ -277,9 +288,9 @@ def analyze(data, keys, out, workers):
     return records[:3]
 
 
-def first_table(rows, out):
+def first_table(rows, out, *, scopes=SCOPES, arms=NAMP):
     measurements = []
-    for name, seeds in SCOPES:
+    for name, seeds in scopes:
         items = [r for r in rows if r["seed"] in seeds]
         if not items:
             continue
@@ -294,10 +305,10 @@ def first_table(rows, out):
         ):
             block = Counter()
             for r in items:
-                for arm in NAMP:
+                for arm in arms:
                     block[r["seed"], arm] += float(r[arm + "_" + metric])
-            pct, lo, hi = cost_interval([[block[s, a] for a in NAMP] for s in seeds])
-            x, y = [np.array([float(r[a + "_" + metric]) for r in items]) for a in NAMP]
+            pct, lo, hi = cost_interval([[block[s, a] for a in arms] for s in seeds])
+            x, y = [np.array([float(r[a + "_" + metric]) for r in items]) for a in arms]
             measurements.append(
                 dict(
                     scope=name,
