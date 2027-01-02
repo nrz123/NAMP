@@ -1,0 +1,6 @@
+scope,decisions,score_changed,winner_changed,unique_flights,neither_in_review,both_in_review,hit_when_shifted,repair_when_shifted,action_when_shifted,action_changed
+all,300,221,110,94,98,5,104,95,0,1
+standard,115,96,53,51,49,3,50,48,0,0
+window,25,22,15,15,13,2,14,13,0,0
+slot,90,74,38,36,36,1,36,35,0,0
+gust,185,125,57,43,49,2,54,47,0,1

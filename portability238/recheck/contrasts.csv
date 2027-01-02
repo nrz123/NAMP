@@ -1,0 +1,3 @@
+scope,reference,comparison,n,matched,cut_pairs,wins_including_cuts,losses_including_cuts,both,gained,lost,neither,changed,reviews,ref_calls,ref_cpu_seconds,ref_build_seconds,ref_backup_seconds,alt_calls,alt_cpu_seconds,alt_build_seconds,alt_backup_seconds
+all,original,optimized,4,4,0,0,0,4,0,0,0,0,0,7289,6.179466,3.496187,0.623085,7289,6.640782,4.087372,0.347956
+all,local,optimized,4,4,0,0,0,4,0,0,0,0,8,7289,6.141169,3.710871,0.366479,7289,6.640782,4.087372,0.347956

@@ -221,7 +221,7 @@ class RegionPlanner(IncrementalPlanner):
         if hasattr(self, "grid_rules"):
             from .fixed_grid import Window
 
-            self.window = Window(self)
+            self.window = getattr(self, "window_type", Window)(self)
             self.scale_limits = self.window.limits
         if self.engine == "direct":
             self.root_predictions.clear()

@@ -1,0 +1,9 @@
+scene,seed,task,reference,comparison,before,after,cut,first_action,first_route,matched_reviews,gain
+slot+1,251103,forward,original,optimized,success,success,0,0,0,0,0
+slot+1,251103,forward,local,optimized,success,success,0,0,0,2,0
+slot+1,251103,still,original,optimized,success,success,0,0,0,0,0
+slot+1,251103,still,local,optimized,success,success,0,0,0,3,0
+slot+1,251104,forward,original,optimized,success,success,0,0,0,0,0
+slot+1,251104,forward,local,optimized,success,success,0,0,0,1,0
+slot+1,251105,still,original,optimized,success,success,0,0,0,0,0
+slot+1,251105,still,local,optimized,success,success,0,0,0,2,0

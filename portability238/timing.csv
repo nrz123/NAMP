@@ -1,0 +1,4 @@
+metric,seeds,pairs,lower_cost_seeds,saving_pct,low_pct,high_pct
+cpu,16,253,15,14.7738,10.5773,18.8443
+build_ns,16,253,15,17.5606,11.2586,24.4456
+backup_ns,16,253,16,45.4083,40.3007,49.9222

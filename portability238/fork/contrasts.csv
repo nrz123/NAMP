@@ -1,0 +1,4 @@
+scope,reference,comparison,n,matched,cut_pairs,wins_including_cuts,losses_including_cuts,both,gained,lost,neither,changed,reviews,ref_calls,ref_cpu_seconds,ref_build_seconds,ref_backup_seconds,alt_calls,alt_cpu_seconds,alt_build_seconds,alt_backup_seconds
+all,raw_local,raw_full,51,51,0,1,1,48,1,1,1,51,0,100367,70.666068,,,106573,86.515729,,
+window,raw_local,raw_full,15,15,0,0,0,14,0,0,1,15,0,16849,9.107706,,,20357,11.279106,,
+slot,raw_local,raw_full,36,36,0,1,1,34,1,1,0,36,0,83518,61.558362,,,86216,75.236623,,

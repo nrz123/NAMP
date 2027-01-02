@@ -1,0 +1,7 @@
+scope,arm,n,success,post,boundary,limit,cpu_cut,calls_cut,cpu_seconds,build_seconds,backup_seconds,shadow_seconds,executed,calls,over150ms,height_fail,full,coarse_graphs,fine_goal,coarse_goal,repair_selected,max_error
+all,raw_full,51,49,2,0,0,0,0,86.515729,,,,713,106573,117,0,121,1644,1,1,92,4.999e-07
+all,raw_local,51,49,1,0,1,0,0,70.666068,,,,705,100367,116,0,121,1524,5,2,90,4.999e-07
+window,raw_full,15,14,1,0,0,0,0,11.279106,,,,199,20357,25,0,27,327,0,0,20,4.999e-07
+window,raw_local,15,14,1,0,0,0,0,9.107706,,,,201,16849,23,0,25,288,0,0,17,4.98e-07
+slot,raw_full,36,35,1,0,0,0,0,75.236623,,,,514,86216,92,0,94,1317,1,1,72,4.998e-07
+slot,raw_local,36,35,0,0,1,0,0,61.558362,,,,504,83518,93,0,96,1236,5,2,73,4.999e-07

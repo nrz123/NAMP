@@ -52,10 +52,15 @@ class FocusedFaces(LimitedLayers, MixedModel):
     connectivity_prior = True
 
     def policy_weights(self, scores):
+        FocusedFaces.apply_preferences(self, scores)
+        return concentrate(scores, self.policy, self.iteration, self.focus.concentration)
+
+    def apply_preferences(self, scores, start=0):
         # Apply the prior BEFORE restricting support. Neither the measured
         # connectivity nor the individual Q rows are modified.
         temp = self.policy.temperature * self.policy.decay**self.iteration
-        for i, rows in enumerate(self.rows):
+        for i in range(start, len(self.rows)):
+            rows = self.rows[i]
             backward = []
             onward = False
             for j, r in enumerate(rows):
@@ -80,7 +85,6 @@ class FocusedFaces(LimitedLayers, MixedModel):
                             onward = True
             if backward and onward:
                 scores[i, backward] = -np.inf
-        return concentrate(scores, self.policy, self.iteration, self.focus.concentration)
 
 
 def shortlist(actions, ranked, count, offset):

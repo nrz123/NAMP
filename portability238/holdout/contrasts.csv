@@ -1,0 +1,5 @@
+scope,reference,comparison,n,matched,cut_pairs,wins_including_cuts,losses_including_cuts,both,gained,lost,neither,changed,reviews,ref_calls,ref_cpu_seconds,ref_build_seconds,ref_backup_seconds,alt_calls,alt_cpu_seconds,alt_build_seconds,alt_backup_seconds
+all,R236-G,R238,96,96,0,0,0,94,0,0,2,0,0,61600,44.734885,,,61600,40.888339,,
+bank,R236-G,R238,32,32,0,0,0,32,0,0,0,0,0,4134,1.523729,,,4134,1.526154,,
+window,R236-G,R238,32,32,0,0,0,31,0,0,1,0,0,13333,10.639273,,,13333,8.853043,,
+slot,R236-G,R238,32,32,0,0,0,31,0,0,1,0,0,44133,32.571883,,,44133,30.509142,,

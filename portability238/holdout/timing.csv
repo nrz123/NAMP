@@ -1,0 +1,2 @@
+metric,seeds,pairs,lower_cost_seeds,saving_pct,low_pct,high_pct
+cpu,8,96,5,8.5985,0.8604,15.625

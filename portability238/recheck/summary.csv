@@ -1,0 +1,4 @@
+scope,arm,n,success,post,boundary,limit,cpu_cut,calls_cut,cpu_seconds,build_seconds,backup_seconds,shadow_seconds,executed,calls,over150ms,height_fail,full,coarse_graphs,fine_goal,coarse_goal,repair_selected,max_error
+all,original,4,4,0,0,0,0,0,6.179466,3.496187,0.623085,0.193988,59,7289,8,0,8,99,0,0,5,4.834e-07
+all,optimized,4,4,0,0,0,0,0,6.640782,4.087372,0.347956,0.199967,59,7289,8,0,8,99,0,0,5,4.834e-07
+all,local,4,4,0,0,0,0,0,6.141169,3.710871,0.366479,0.149445,59,7289,8,0,8,99,0,0,5,4.834e-07
