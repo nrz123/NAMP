@@ -44,7 +44,7 @@ def shift_check(key):
     )
 
 
-def inspect(key, cls, seq, j, d, *, added=None):
+def inspect(key, cls, seq, j, d, *, added=None, rerank=None):
     env = cls(*key[1:])
     env.ceiling = 100000
     g = HorizonFlight(env)
@@ -112,6 +112,8 @@ def inspect(key, cls, seq, j, d, *, added=None):
     base, k = int(np.argmax(plain)), int(np.argmax(aided))
     assert (base, k) == (q["base"], q["choice"])
     assert q["changed"] == (choices[base] != choices[k])
+    if rerank is not None:
+        k = rerank(env, g, fs, d, seq[j], hits, choices, aided, k)
     assert action(seq[j]) == list(choices[k])
     advance = fs[q["rows"][k][0]].advance()
     if not int(seq[j]["event"]):
