@@ -55,35 +55,35 @@ def trace(log):
     return digest, text(data) if data else ""
 
 
-def flight(base, scene, cls, seed, task, arm):
+def flight(base, scene, cls, seed, task, arm, *, factory=make, encode=trace):
     if arm in ("pool", "R239"):
         for r in previous(base, scene, cls, seed, task, "value" if arm == "R239" else arm):
             r["arm"] = arm
             yield r
         return
     env = cls(seed, task)
-    p = make(seed, env, arm, Exact)
+    p = factory(seed, env, arm, Exact)
     for row in evaluate(p, base, arm, REPORT + tuple(EXTRA + DIAGNOSTICS)):
         if not row["cut"]:
             row["action"] = " ".join(str(float(u)) for u in p.executed)
             row["policy"] = text(p.feedback.tolist()) if p.feedback else ""
-            row["digest"], row["audit"] = trace(p.audit)
+            row["digest"], row["audit"] = encode(p.audit)
         row["post_hit"] = int(not row["cut"] and env.clearance(env.s) <= 0)
         yield dict(scene=scene, **row)
 
 
-def run(base, folder, shard):
+def run(base, folder, shard, *, design=cases, rollout=flight):
     with (folder / f"{shard}.csv").open("w", newline="") as fp:
         out = csv.DictWriter(fp, fieldnames=COLUMNS, extrasaction="ignore", lineterminator="\n")
         out.writeheader()
-        for scene, cls, seed, task, order in cases(shard):
+        for scene, cls, seed, task, order in design(shard):
             for arm in order:
-                for row in flight(base, scene, cls, seed, task, arm):
+                for row in rollout(base, scene, cls, seed, task, arm):
                     out.writerow(row)
                 fp.flush()
 
 
-def main(root, folder, parity, shard):
+def main(root, folder, parity, shard, *, runner=run):
     preload()
     folder.mkdir(parents=True, exist_ok=True)
     base = restore(root, 226101 + parity)
@@ -91,10 +91,10 @@ def main(root, folder, parity, shard):
     # Read-only checkpoint pages stay shared. All writable nodes are private per episode.
     gc.freeze()
     if shard is not None:
-        run(base, folder, shard)
+        runner(base, folder, shard)
         return
     ctx = get_context("fork")
-    workers = [ctx.Process(target=run, args=(base, folder, s)) for s in range(parity, 8, 2)]
+    workers = [ctx.Process(target=runner, args=(base, folder, s)) for s in range(parity, 8, 2)]
     for worker in workers:
         worker.start()
     for worker in workers:

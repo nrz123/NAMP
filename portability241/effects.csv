@@ -1,0 +1,17 @@
+scope,reference,comparison,metric,decisions,multi,changes,new_set,aa,ab,ba,bb,target,path,delta
+primary,joint,fixed,pos,119,55,10,5,27,27,27,27,0.0,0.0,0
+primary,joint,fixed,speed,119,55,10,5,7,8,7,8,1.0,0.0,1
+primary,joint,support,pos,117,53,7,6,26,29,25,29,3.5,-0.5,3
+primary,joint,support,speed,117,53,7,6,7,7,7,7,0.0,0.0,0
+primary,joint,reach,pos,117,53,16,11,26,26,25,26,0.5,-0.5,0
+primary,joint,reach,speed,117,53,16,11,7,8,7,8,1.0,0.0,1
+primary,support,reach,pos,118,53,15,11,29,26,29,26,-3.0,0.0,-3
+primary,support,reach,speed,118,53,15,11,7,8,7,8,1.0,0.0,1
+replication,joint,fixed,pos,62,38,8,4,22,22,22,22,0.0,0.0,0
+replication,joint,fixed,speed,62,38,8,4,1,1,1,2,0.5,0.5,1
+replication,joint,support,pos,65,40,7,4,22,22,20,21,0.5,-1.5,-1
+replication,joint,support,speed,65,40,7,4,1,1,1,1,0.0,0.0,0
+replication,joint,reach,pos,62,39,17,9,20,21,18,19,1.0,-2.0,-1
+replication,joint,reach,speed,62,39,17,9,1,1,1,2,0.5,0.5,1
+replication,support,reach,pos,62,39,14,8,19,19,19,19,0.0,0.0,0
+replication,support,reach,speed,62,39,14,8,1,1,1,2,0.5,0.5,1

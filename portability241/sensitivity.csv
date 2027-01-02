@@ -1,0 +1,17 @@
+scope,arm,n,first,common,common_success,replaced,substituted_success,substituted_cuts
+primary,R238,256,242,256,242,0,242,0
+primary,wind,256,244,256,244,0,244,0
+primary,joint,256,241,256,241,0,241,0
+primary,fixed,256,241,256,241,0,241,0
+primary,support,256,242,256,242,0,242,0
+primary,reach,256,242,256,242,0,242,0
+primary,gate,256,242,256,242,0,242,0
+primary,pool,256,241,256,241,0,241,0
+replication,R238,64,53,62,51,2,53,0
+replication,wind,64,55,62,53,2,55,0
+replication,joint,64,57,62,55,2,57,0
+replication,fixed,64,56,62,55,2,57,0
+replication,support,64,57,62,55,2,57,0
+replication,reach,64,56,62,54,2,56,0
+replication,gate,64,54,62,53,2,55,0
+replication,pool,64,54,62,53,2,54,0

@@ -1,0 +1,27 @@
+scene,seed,task,reference,comparison,before,after,cut,gain,action_step,policy_step,checks,repicked,retargeted,bypassed,old_action,new_action
+gust-1,258105,still,joint,fixed,success,success,0,0,0,0,3,0,0,0,,
+gust-1,258105,still,joint,support,success,success,0,0,0,0,3,0,1,0,,
+gust-1,258105,still,joint,reach,success,success,0,0,0,0,3,0,1,0,,
+gust-1,258105,still,support,reach,success,success,0,0,0,0,3,0,0,0,,
+gust-1,258105,still,reach,gate,success,success,0,0,0,0,0,0,0,3,,
+gust-1,258105,still,joint,gate,success,success,0,0,0,0,0,0,0,3,,
+gust-1,258105,still,wind,reach,success,success,0,0,0,0,0,0,0,0,,
+gust-1,258105,still,wind,gate,success,success,0,0,0,0,0,0,0,0,,
+gust-1,258105,still,R238,wind,success,success,0,0,5,5,0,0,0,0,-0.4994792 0.5005208 0.0 0.0,0.0745208 0.2251639 0.3948149 0.0
+gust-1,258105,still,R238,reach,success,success,0,0,5,5,0,0,0,0,-0.4994792 0.5005208 0.0 0.0,0.0745208 0.2251639 0.3948149 0.0
+gust-1,258105,still,R238,gate,success,success,0,0,5,5,0,0,0,0,-0.4994792 0.5005208 0.0 0.0,0.0745208 0.2251639 0.3948149 0.0
+gust-1,258105,still,pool,reach,success,success,0,0,2,0,0,0,0,0,0.1337874 0.1934953 0.3553678 0.0,0.142964 0.5200931 0.4687795 0.0
+gust-1,258105,still,pool,gate,success,success,0,0,2,0,0,0,0,0,0.1337874 0.1934953 0.3553678 0.0,0.142964 0.5200931 0.4687795 0.0
+gust-1,258113,still,joint,fixed,success,success,0,0,0,0,2,0,0,0,,
+gust-1,258113,still,joint,support,success,success,0,0,0,0,2,0,0,0,,
+gust-1,258113,still,joint,reach,success,success,0,0,0,0,2,0,0,0,,
+gust-1,258113,still,support,reach,success,success,0,0,0,0,2,0,0,0,,
+gust-1,258113,still,reach,gate,success,success,0,0,11,11,0,0,0,2,1.0 -1.0 -1.0 -1.0,0.6872957 -0.9464317 -0.1608322 0.0
+gust-1,258113,still,joint,gate,success,success,0,0,11,11,0,0,0,2,1.0 -1.0 -1.0 -1.0,0.6872957 -0.9464317 -0.1608322 0.0
+gust-1,258113,still,wind,reach,success,success,0,0,11,11,0,0,0,0,0.6872957 -0.9464317 -0.1608322 0.0,1.0 -1.0 -1.0 -1.0
+gust-1,258113,still,wind,gate,success,success,0,0,0,0,0,0,0,0,,
+gust-1,258113,still,R238,wind,success,success,0,0,11,11,0,0,0,0,0.8599972 -0.7896075 0.5460037 0.0,0.6872957 -0.9464317 -0.1608322 0.0
+gust-1,258113,still,R238,reach,success,success,0,0,11,11,0,0,0,0,0.8599972 -0.7896075 0.5460037 0.0,1.0 -1.0 -1.0 -1.0
+gust-1,258113,still,R238,gate,success,success,0,0,11,11,0,0,0,0,0.8599972 -0.7896075 0.5460037 0.0,0.6872957 -0.9464317 -0.1608322 0.0
+gust-1,258113,still,pool,reach,post,success,0,1,11,0,0,0,0,0,0.8599972 -0.7896075 0.5460037 0.0,1.0 -1.0 -1.0 -1.0
+gust-1,258113,still,pool,gate,post,success,0,1,11,0,0,0,0,0,0.8599972 -0.7896075 0.5460037 0.0,0.6872957 -0.9464317 -0.1608322 0.0

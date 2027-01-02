@@ -18,7 +18,7 @@ def cases(primary):
     return sorted({key[:3] for key, seq in primary.items() if seq[-1]["cut"]})
 
 
-def run(root, keys, output, parity):
+def run(root, keys, output, parity, *, arms=ARMS, rollout=flight):
     keys = [key for key in keys if (key[1] - 1) % 2 == parity]
     if not keys:
         return
@@ -30,7 +30,7 @@ def run(root, keys, output, parity):
     children = []
     for part in range(min(2, len(keys))):
         work = get_context("fork").Process(
-            target=repeat, args=(base, keys[part::2], output, parity, part)
+            target=repeat, args=(base, keys[part::2], output, parity, part, arms, rollout)
         )
         work.start()
         children.append(work)
@@ -40,18 +40,18 @@ def run(root, keys, output, parity):
         raise RuntimeError("recheck failed")
 
 
-def repeat(base, keys, output, parity, part):
+def repeat(base, keys, output, parity, part, arms=ARMS, rollout=flight):
     with (output / f"retry{parity}_{part}.csv").open("w", newline="") as fp:
         out = csv.DictWriter(fp, fieldnames=COLUMNS, extrasaction="ignore", lineterminator="\n")
         out.writeheader()
         for scene, seed, task in keys:
-            for arm in reversed(ARMS):
-                for row in flight(base, scene, dict(courses())[scene], seed, task, arm):
+            for arm in reversed(arms):
+                for row in rollout(base, scene, dict(courses())[scene], seed, task, arm):
                     out.writerow(row)
                 fp.flush()
 
 
-def review(primary, output, dest):
+def review(primary, output, dest, *, audit=analyze):
     keys = cases(primary)
     if not keys:
         return
@@ -62,7 +62,7 @@ def review(primary, output, dest):
             if x["cut"] or y["cut"]:
                 break
             assert all(x[col] == y[col] for col in COLUMNS if col != "cpu"), (k, x["step"])
-    analyze(groups, keys, dest)
+    audit(groups, keys, dest)
 
 
 if __name__ == "__main__":

@@ -10,15 +10,20 @@ from .joint_fast import SparseFaces, SparseFine
 from .region_routes import Launch
 
 
-def destination(candidates, values, guided, risk):
-    if not candidates:
-        return None
+def destination_scores(candidates, values, guided, risk):
     q = np.array(
         [v.value - risk * sqrt(v.variance) for v in (values[b] for b, _, _ in candidates)]
     )
     geometry = np.array([s for b, d, s in candidates])
     bonus = np.tanh((q - np.median(q)) / max(0.03, float(q.std())))
-    i = int(np.argmax(geometry + (0.65 if guided else 0) * bonus))
+    return geometry + (0.65 if guided else 0) * bonus, q
+
+
+def destination(candidates, values, guided, risk):
+    if not candidates:
+        return None
+    scores, q = destination_scores(candidates, values, guided, risk)
+    i = int(np.argmax(scores))
     b, d, _ = candidates[i]
     return b, d, float(q[i])
 
@@ -92,6 +97,11 @@ class DistantPassage(GuardedPassage):
             p.regions.hints.clear()
         return super().screen(p)
 
+    def lock(self, p, candidates):
+        return destination(
+            candidates, p.regions.hints, p.target_mode == "value", p.c.risk_weight
+        )
+
     def repair(self, p, rows, safe, trials, left):
         extra = super().repair(p, rows, safe, trials, left)
         if not p.target_mode or not safe or left < 4:
@@ -101,9 +111,7 @@ class DistantPassage(GuardedPassage):
         candidates = p.guidance.forward(x, p.regions.hints)
         log = p.audit
         log.update(eligible=len(candidates))
-        locked = destination(
-            candidates, p.regions.hints, p.target_mode == "value", p.c.risk_weight
-        )
+        locked = self.lock(p, candidates)
         if not locked:
             return extra
         box, near, q = locked
