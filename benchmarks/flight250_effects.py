@@ -84,11 +84,11 @@ def mechanism(rows):
     )
 
 
-def warnings(folder):
+def warnings(folder, *, arms=NAMP):
     """Absence of a nominal goal witness is known after planning, before execution."""
     data = trials((folder / "traces").glob("*.csv"), COLUMNS)
     for r in read(folder, "episodes"):
-        if r["arm"] not in NAMP or r["outcome"] in ("cpu", "calls"):
+        if r["arm"] not in arms or r["outcome"] in ("cpu", "calls"):
             continue
         key = r["scene"], int(r["seed"]), r["task"], r["arm"]
         rows = data[key]
@@ -115,8 +115,8 @@ def warnings(folder):
         )
 
 
-def warning_summary(signals):
-    for arm in NAMP:
+def warning_summary(signals, *, arms=NAMP):
+    for arm in arms:
         for label in ("success", "post", "limit", "boundary", "fail"):
             group = [
                 r

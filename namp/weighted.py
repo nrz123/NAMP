@@ -167,7 +167,8 @@ def rescore_root(planner, graph, controls):
     from .policy import root_missing
 
     rows = graph.rows.copy()
-    rows[graph.root] = controls
+    adjust = getattr(getattr(planner, "increment", None), "conditional_controls", None)
+    rows[graph.root] = adjust(planner, controls) if adjust else controls
     model = type(graph) if getattr(planner.boundary, "exact_nodes", False) else DirectModel
     graph = model(graph.groups, rows, graph.exp, graph.points, None, graph.root)
     graph.stats = planner.metrics

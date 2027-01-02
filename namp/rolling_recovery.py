@@ -101,6 +101,22 @@ def winner(rows, ids, draws):
 class RollingRecovery(ProtectedReview):
     trajectory_score = staticmethod(merit)
 
+    def extend_programs(self, p, left, side, bias, trials, templates, log):
+        return templates
+
+    def select_route(self, p, hits, rows, ids, log, secure, left):
+        env, g = p.boundary.env, p.guidance
+        if ids and not secure and rows[ids[0]][2] < 0.22 and left >= 3:
+            pair = [(hits[i], hits[i].policy) for i in ids]
+            batch = stress_samples(p, pair, g.sequence(env.s, left), "screen_calls")
+            if batch is not None:
+                outcomes, minimum, calls = batch
+                log.update(
+                    draws=[[y.tolist(), h.tolist()] for y, h in zip(outcomes, minimum)],
+                    stress=calls,
+                )
+        return winner(rows, ids, log["draws"])
+
     def after_observation(self, p):
         sim = p.boundary
         env = sim.env
@@ -132,6 +148,7 @@ class RollingRecovery(ProtectedReview):
         if not secure:
             variants = [f for f in templates if f != current]
             trials.extend(self.forecast(p, variants, "screen_calls"))
+            templates = self.extend_programs(p, left, side, bias, trials, templates, log)
         hits = [q for q in trials if q.hit and not q.failed]
         rows = []
         for q in hits:
@@ -141,16 +158,7 @@ class RollingRecovery(ProtectedReview):
                 [float(self.trajectory_score(n, q.gap, m, left)), n, float(q.gap), m, q.path[0]]
             )
         ids = rank(rows)
-        if ids and not secure and rows[ids[0]][2] < 0.22 and left >= 3:
-            pair = [(hits[i], hits[i].policy) for i in ids]
-            batch = stress_samples(p, pair, g.sequence(env.s, left), "screen_calls")
-            if batch is not None:
-                outcomes, minimum, calls = batch
-                log.update(
-                    draws=[[y.tolist(), h.tolist()] for y, h in zip(outcomes, minimum)],
-                    stress=calls,
-                )
-        chosen = winner(rows, ids, log["draws"])
+        chosen = self.select_route(p, hits, rows, ids, log, secure, left)
         log.update(
             calls=p.metrics["screen_calls"] - before,
             count=len(trials),

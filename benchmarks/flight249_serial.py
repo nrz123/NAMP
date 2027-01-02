@@ -24,12 +24,16 @@ def subset(parity):
                 yield case
 
 
-def check(source, folder):
+def check(source, folder, *, design=subset, arms=ARMS, expected=64, extra_source=None):
     initial = trials(source.glob("*.csv"), COLUMNS)
+    if extra_source is not None:
+        extra = trials(extra_source.glob("*.csv"), COLUMNS)
+        assert initial.keys().isdisjoint(extra)
+        initial.update(extra)
     data = trials(folder.glob("stream*.csv"), COLUMNS)
-    keys = [(name, s, t) for i in (0, 1) for name, _, s, t, _ in subset(i)]
-    assert len(set(keys)) == len(keys) == 64
-    assert set(data) == {(*k, a) for k in keys for a in ARMS}
+    keys = [(name, s, t) for i in (0, 1) for name, _, s, t, _ in design(i)]
+    assert len(set(keys)) == len(keys) == expected
+    assert set(data) == {(*k, a) for k in keys for a in arms}
     records = []
     for key in sorted(data):
         before, after = initial[key], data[key]
@@ -61,14 +65,14 @@ def check(source, folder):
     return records
 
 
-def rerun(root, folder):
+def rerun(root, folder, *, design=subset, rollout=flight):
     os.sched_setaffinity(0, {max(os.sched_getaffinity(0))})
     folder.mkdir(exist_ok=True, parents=True)
     preload()
     for i in (0, 1):
         model = restore(root, 226101 + i)
         gc.collect()
-        run(model, folder, f"stream{i}", design=lambda _, i=i: subset(i), rollout=flight)
+        run(model, folder, f"stream{i}", design=lambda _, i=i: design(i), rollout=rollout)
         del model
 
 

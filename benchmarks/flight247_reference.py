@@ -45,7 +45,7 @@ def scores(env, g, plans, left):
     return rank
 
 
-def optimize(env, g, prior, rng, population=POPULATION):
+def optimize(env, g, prior, rng, population=POPULATION, *, evaluate=scores):
     if population < 8 or population % 4:
         raise ValueError("need at least eight candidates in groups of four")
     left = env.limit - env.steps
@@ -63,7 +63,7 @@ def optimize(env, g, prior, rng, population=POPULATION):
                 plans[4 + i] = (0.5 * side, 0, 0, 1)
                 plans[6 + i] = (1.7 * side, side, -side, 2)
         plans = np.clip(plans, [-2, -2, -2, 0], [2, 2, 2, lead])
-        y = scores(env, g, plans, left)
+        y = evaluate(env, g, plans, left)
         order = np.argsort(-y, kind="stable")
         if y[order[0]] > value:
             best, value = plans[order[0]], y[order[0]]

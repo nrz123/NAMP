@@ -206,10 +206,10 @@ def forecasts():
         )
 
 
-def save_traces(data, out):
+def save_traces(data, out, *, scopes=SCOPES):
     partitioned = defaultdict(list)
     for (scene, seed, task, arm), seq in sorted(data.items()):
-        group, seeds = next((k, x) for k, x in SCOPES if seed in x)
+        group, seeds = next((k, x) for k, x in scopes if seed in x)
         index = (seed - seeds.start) // 32
         partitioned[f"{group}_{scene}_{arm}_{index}"].extend(seq)
     (out / "traces").mkdir(exist_ok=True)

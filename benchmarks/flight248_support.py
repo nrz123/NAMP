@@ -71,24 +71,26 @@ def repeat(env, g, forecasts):
     return results
 
 
-def validate(z, r, env, g, prior, forecasts, counts, *, score=merit):
+def validate(z, r, env, g, prior, forecasts, counts, *, score=merit, review=None):
     left = env.limit - env.steps
     np.testing.assert_allclose(z["section"], g.section(env.s, left), rtol=0, atol=1.0e-10)
     assert 0.085 <= z["scale"] <= 0.255 and abs(z["bias"]) <= 1.0 and z["age"] >= 0
     assert z["age"] < 4 or z["bias"] == 0.0
     assert 0 <= z["stress"] <= z["calls"] <= int(r["screen_calls"])
-    assert z["calls"] <= 14 * left and z["prior"] == (prior is not None)
+    assert z["calls"] <= (24 if review else 14) * left and z["prior"] == (prior is not None)
     variants = list(programs(left, z["section"][3], z["bias"]))
+    if review:
+        review.extend(z, variants, prior, left)
     options = [] if prior is None else [prior]
     if not z["secure"]:
         options.extend(variants)
-    assert len(set(options)) == z["count"] <= 10
+    assert len(set(options)) == z["count"] <= 1 + len(variants)
     rows, ids, draws = z["rows"], z["ids"], z["draws"]
     assert (-1 in z["sources"]) == z["held"]
     assert len(set(z["sources"])) == len(rows) <= z["count"]
     for i, (line, src) in enumerate(zip(rows, z["sources"], strict=True)):
         value, n, gap, m, u = line
-        assert -1 <= src < 9 and 1 <= n <= left and 0 <= m <= 1
+        assert -1 <= src < len(variants) and 1 <= n <= left and 0 <= m <= 1
         assert abs(score(n, gap, m, left) - value) < 1.0e-11
         f = prior if src == -1 else variants[src]
         assert list(f.action(g, env.s)) == u
@@ -98,15 +100,22 @@ def validate(z, r, env, g, prior, forecasts, counts, *, score=merit):
         assert z["held"] and len(rows) == 1 and z["sources"] == [-1]
         assert rows[0][2] >= min(0.38, 0.21 + 0.7 * z["scale"] * z["section"][1])
         assert rows[0][1] < left or rows[0][3] >= 0.3
-    expected = bool(ids and not z["secure"] and rows[ids[0]][2] < 0.22 and left >= 3)
-    assert (draws is not None) == expected
-    if expected:
-        assert len(draws) == len(ids) and 0 <= z["stress"] <= len(ids) * 2 * (left - 1)
-        for y, gaps in draws:
-            assert len(y) == len(gaps) == 2 and set(y) <= {-1, 0, 1} and np.isfinite(gaps).all()
+    if review:
+        expected, j = review.choice(z, env, g, forecasts)
     else:
-        assert z["stress"] == 0
-    j = winner(rows, ids, draws)
+        expected = bool(ids and not z["secure"] and rows[ids[0]][2] < 0.22 and left >= 3)
+        assert (draws is not None) == expected
+        if expected:
+            assert len(draws) == len(ids) and 0 <= z["stress"] <= len(ids) * 2 * (left - 1)
+            for y, gaps in draws:
+                assert (
+                    len(y) == len(gaps) == 2
+                    and set(y) <= {-1, 0, 1}
+                    and np.isfinite(gaps).all()
+                )
+        else:
+            assert z["stress"] == 0
+        j = winner(rows, ids, draws)
     assert j == z["chosen"]
     counts.update(
         rolls=1,
@@ -141,7 +150,9 @@ def validate(z, r, env, g, prior, forecasts, counts, *, score=merit):
     )
 
 
-def support(key, cls, arm, rows, *, score=merit, expected_arm="R248", guidance=None):
+def support(
+    key, cls, arm, rows, *, score=merit, expected_arm="R248", guidance=None, review=None
+):
     """Missing stored feedback counts as unavailable. Fixed open-loop suffixes are distinct."""
     env = cls(key[1], key[2])
     env.ceiling = 8000
@@ -167,7 +178,7 @@ def support(key, cls, arm, rows, *, score=merit, expected_arm="R248", guidance=N
         z = read(r).get("roll")
         if z:
             assert arm == expected_arm and discovered
-            validate(z, r, env, g, prior, forecasts, totals, score=score)
+            validate(z, r, env, g, prior, forecasts, totals, score=score, review=review)
         discovered |= bool(int(r["full"]))
         env.step(action(r))
         prior = decode(json.loads(r["policy"])) if r["policy"] else None

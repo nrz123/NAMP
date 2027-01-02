@@ -141,7 +141,7 @@ def parts(rows):
     return out
 
 
-def episode(key, cls, arm, rows, *, guidance=None, inspect=None):
+def episode(key, cls, arm, rows, *, guidance=None, inspect=None, review=None):
     adaptive = arm == "R249" or guidance is not None
     if not adaptive:
         item = prior.episode(key, cls, arm, rows)
@@ -150,7 +150,14 @@ def episode(key, cls, arm, rows, *, guidance=None, inspect=None):
         item["arm"] = arm
         item.update(
             retained.support(
-                key, cls, arm, rows, score=arrival_score, expected_arm=arm, guidance=guidance
+                key,
+                cls,
+                arm,
+                rows,
+                score=arrival_score,
+                expected_arm=arm,
+                guidance=guidance,
+                review=review,
             )
         )
         other = describe(rows)
