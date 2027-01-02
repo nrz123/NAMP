@@ -1,0 +1,5 @@
+scene,seed,task,arm,outcome,cpu,error,executed,calls,over150ms,full,searches,offered,live,selected,predicted,joint,spatial,late_joint,late_spatial,adopted,extra_calls
+gust+1,253103,still,pool,success,0.4035907,4.998e-07,15,1345,0,0,0,0,0,0,0,0,0,0,0,0,0
+gust+1,253103,still,value,success,2.048212,4.998e-07,15,2767,2,2,2,110,109,8,1,6,8,0,0,0,161
+gust+1,253103,still,geometry,success,2.007248,4.998e-07,15,2772,2,2,2,110,109,8,3,7,8,0,0,1,167
+gust+1,253103,still,R238,success,2.003717,4.998e-07,15,2606,2,2,0,0,0,0,0,0,0,0,0,0,0
